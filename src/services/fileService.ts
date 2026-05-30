@@ -12,6 +12,10 @@ export async function chooseExportDirectory(): Promise<string | null> {
   return fileApi().chooseExportDirectory();
 }
 
+export async function chooseOpenFile(options?: { title?: string; filters?: { name: string; extensions: string[] }[] }): Promise<string | null> {
+  return fileApi().chooseOpenFile(options);
+}
+
 export async function writeTextExportFile(
   directory: string,
   filename: string,

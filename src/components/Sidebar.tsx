@@ -25,10 +25,10 @@ import { useDialogs } from '../store/dialogs';
 import { useGroups, groupConnections } from '../store/groups';
 import { dropDatabase, dropTable, truncateTable, duplicateTable, renameTable } from '../services/dbService';
 import { isMongoLike, tableTerm } from '../utils/dbCapability';
-import type { DialogKey } from '../App';
+import type { DialogContext, DialogKey } from '../App';
 
 interface Props {
-  onOpenDialog: (k: DialogKey) => void;
+  onOpenDialog: (k: DialogKey, ctx?: DialogContext) => void;
   width: number;
 }
 
@@ -159,7 +159,20 @@ const Sidebar: React.FC<Props> = ({ onOpenDialog, width }) => {
         { type: 'divider' },
         {
           key: 'open', label: isOn ? '关闭连接' : '打开连接',
-          onClick: () => conn && (isOn ? closeConnection(conn) : openConnection(conn))
+          onClick: () => {
+            if (!conn) return;
+            if (isOn) {
+              void closeConnection(conn);
+              return;
+            }
+            void openConnection(conn).catch((e: any) => {
+              message.error(`打开连接失败: ${e?.message ?? e}`);
+            });
+          }
+        },
+        {
+          key: 'edit', label: '编辑连接...', disabled: !conn,
+          onClick: () => conn && onOpenDialog('edit-connection', { conn })
         },
         {
           key: 'delete', label: '删除连接', danger: true, disabled: !conn,
@@ -847,7 +860,9 @@ const Sidebar: React.FC<Props> = ({ onOpenDialog, width }) => {
 
     if (kind === 'c') {
       const conn = parts[1];
-      openConnection(conn);
+      void openConnection(conn).catch((e: any) => {
+        message.error(`打开连接失败: ${e?.message ?? e}`);
+      });
     } else if (kind === 'd') {
       const [, conn, db] = parts;
       // 默认拉表（最常用），其余分组节点点开时按需拉
