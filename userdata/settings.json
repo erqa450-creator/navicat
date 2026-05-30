@@ -1,0 +1,9 @@
+{
+  "theme": "light",
+  "showSidebar": true,
+  "showInspector": true,
+  "sizes": {
+    "sidebar": 220,
+    "inspector": 457
+  }
+}

@@ -1,0 +1,138 @@
+/**
+ * 测试 connections store 的 hydrate 规范化逻辑：
+ *   - 已识别 runtimeType 的连接被保留
+ *   - 未识别 type 的连接被丢弃（不会再回退到 MySQL）
+ *   - addConnection 拒绝重名 / 空名 / 非法类型
+ *
+ * 我们 mock 掉持久化层，避免触碰真实磁盘 / IPC。
+ */
+
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+vi.mock('../services/storageService', () => ({
+  loadConnections: vi.fn(),
+  saveConnections: vi.fn(),
+  debounce: <T extends (...a: any[]) => any>(fn: T) => fn
+}));
+
+vi.mock('../services/dbService', () => ({
+  listDatabases: vi.fn(),
+  listTables: vi.fn(),
+  getTableColumns: vi.fn(),
+  getTableData: vi.fn(),
+  listViews: vi.fn(),
+  listFunctions: vi.fn(),
+  openConnectionRemote: vi.fn(),
+  closeConnectionRemote: vi.fn()
+}));
+
+import { loadConnections } from '../services/storageService';
+import { useConnections } from './connections';
+
+beforeEach(() => {
+  // 重置 store
+  useConnections.setState({
+    connections: [],
+    opened: new Set(),
+    cache: {},
+    hydrated: false
+  });
+  vi.clearAllMocks();
+});
+
+describe('connections.hydrate normalization', () => {
+  it('keeps recognised types as-is', async () => {
+    (loadConnections as any).mockResolvedValue([
+      { name: 'A', type: 'MySQL', host: 'h1', port: 3306, user: 'u' },
+      { name: 'B', type: 'PostgreSQL', host: 'h2', port: 5432, user: 'u' }
+    ]);
+    await useConnections.getState().hydrate();
+    const list = useConnections.getState().connections;
+    expect(list).toHaveLength(2);
+    expect(list[0].type).toBe('MySQL');
+    expect(list[1].type).toBe('PostgreSQL');
+  });
+
+  it('normalises legacy "Microsoft SQL Server" to "SQL Server"', async () => {
+    (loadConnections as any).mockResolvedValue([
+      { name: 'legacy', type: 'Microsoft SQL Server', host: 'h', port: 1433, user: 'u' }
+    ]);
+    await useConnections.getState().hydrate();
+    const list = useConnections.getState().connections;
+    expect(list).toHaveLength(1);
+    expect(list[0].type).toBe('SQL Server');
+  });
+
+  it('drops connections with truly unknown types instead of falling back to MySQL', async () => {
+    (loadConnections as any).mockResolvedValue([
+      { name: 'unknown1', type: 'Hyperdrive9000', host: 'h', port: 443, user: 'u' },
+      { name: 'good', type: 'MariaDB', host: 'h', port: 3306, user: 'u' }
+    ]);
+    await useConnections.getState().hydrate();
+    const list = useConnections.getState().connections;
+    expect(list).toHaveLength(1);
+    expect(list[0].name).toBe('good');
+  });
+
+  it('skips empty / duplicate names', async () => {
+    (loadConnections as any).mockResolvedValue([
+      { name: '', type: 'MySQL', host: 'h', port: 3306, user: 'u' },
+      { name: 'A', type: 'MySQL', host: 'h', port: 3306, user: 'u' },
+      { name: 'A', type: 'MySQL', host: 'h2', port: 3306, user: 'u' }
+    ]);
+    await useConnections.getState().hydrate();
+    const list = useConnections.getState().connections;
+    expect(list).toHaveLength(1);
+    expect(list[0].host).toBe('h');
+  });
+
+  it('preserves ssl / ssh / http blobs verbatim', async () => {
+    (loadConnections as any).mockResolvedValue([{
+      name: 'A',
+      type: 'MySQL',
+      host: 'h', port: 3306, user: 'u',
+      ssl: { enabled: true, rejectUnauthorized: false },
+      ssh: { enabled: true, host: 'jump', port: 22, user: 'me', authMethod: 'password', password: 'p' },
+      http: { https: true, pathPrefix: '/clickhouse' }
+    }]);
+    await useConnections.getState().hydrate();
+    const c = useConnections.getState().connections[0];
+    expect(c.ssl?.enabled).toBe(true);
+    expect(c.ssh?.host).toBe('jump');
+    expect(c.http?.pathPrefix).toBe('/clickhouse');
+  });
+});
+
+describe('connections.addConnection', () => {
+  beforeEach(() => {
+    useConnections.setState({ connections: [], opened: new Set(), cache: {}, hydrated: true });
+  });
+
+  it('adds a normal connection', () => {
+    useConnections.getState().addConnection({
+      name: 'A', type: 'MySQL', host: 'h', port: 3306, user: 'u', password: '', status: 'disconnected'
+    });
+    expect(useConnections.getState().connections).toHaveLength(1);
+  });
+
+  it('throws on empty name', () => {
+    expect(() => useConnections.getState().addConnection({
+      name: '   ', type: 'MySQL', host: 'h', port: 3306, user: 'u', password: '', status: 'disconnected'
+    })).toThrow(/连接名/);
+  });
+
+  it('throws on duplicate name', () => {
+    useConnections.getState().addConnection({
+      name: 'A', type: 'MySQL', host: 'h', port: 3306, user: 'u', password: '', status: 'disconnected'
+    });
+    expect(() => useConnections.getState().addConnection({
+      name: 'A', type: 'MySQL', host: 'h2', port: 3306, user: 'u', password: '', status: 'disconnected'
+    })).toThrow(/已存在同名连接/);
+  });
+
+  it('throws on unknown type', () => {
+    expect(() => useConnections.getState().addConnection({
+      name: 'X', type: 'NotADb' as any, host: 'h', port: 1, user: 'u', password: '', status: 'disconnected'
+    })).toThrow(/未识别的数据库类型/);
+  });
+});

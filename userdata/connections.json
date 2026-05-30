@@ -1,0 +1,32 @@
+[
+  {
+    "name": "本地",
+    "type": "MySQL",
+    "host": "localhost",
+    "port": 3306,
+    "user": "root",
+    "password": "enc:djEwWyN2xeyYHG7HI4u5iJQonI6A0Lkpf9aUdZRC/ymo4cDdSPjLYBoSN80=",
+    "database": ""
+  },
+  {
+    "name": "Redis@localhost",
+    "type": "Redis",
+    "host": "localhost",
+    "port": 6379,
+    "user": "root",
+    "password": "",
+    "database": ""
+  },
+  {
+    "name": "MySQL@localhost",
+    "type": "Elasticsearch",
+    "host": "localhost",
+    "port": 9201,
+    "user": "elastic",
+    "password": "enc:djEwxYR3+oQEFpH5R9NKgp3wxDOG+qDxHXMtV/ciBvleDJA6zA==",
+    "database": "",
+    "http": {
+      "https": false
+    }
+  }
+]
