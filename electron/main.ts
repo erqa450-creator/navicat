@@ -51,7 +51,6 @@ function toFileBuffer(data: unknown): string | Buffer {
 
 function registerIpc() {
   ipcMain.handle('db:test', async (_e, cfg) => db.testConnection(cfg));
-  ipcMain.handle('db:testSsh', async (_e, cfg) => db.testSshConnection(cfg));
   ipcMain.handle('db:open', async (_e, cfg) => db.openConnection(cfg));
   ipcMain.handle('db:close', async (_e, name: string) => { await db.closeConnection(name); return { ok: true }; });
   ipcMain.handle('db:listDatabases', async (_e, name: string) => db.listDatabases(name));
@@ -182,18 +181,6 @@ function registerIpc() {
     return dir;
   });
 
-  ipcMain.handle('file:chooseOpenFile', async (event, options?: { title?: string; filters?: { name: string; extensions: string[] }[] }) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    const dialogOptions: OpenDialogOptions = {
-      title: options?.title || '选择文件',
-      properties: ['openFile'],
-      filters: options?.filters
-    };
-    const r = win ? await dialog.showOpenDialog(win, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
-    if (r.canceled || r.filePaths.length === 0) return null;
-    return path.resolve(r.filePaths[0]);
-  });
-
   ipcMain.handle('file:writeExportFile', async (_event, directory: string, filename: string, data: unknown) => {
     const { dir, filePath } = resolveExportTarget(directory, filename);
     await fs.mkdir(dir, { recursive: true });
@@ -271,15 +258,6 @@ function createWindow() {
 
 app.whenReady().then(() => {
   registerIpc();
-  db.onConnectionEvent((event) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      try {
-        win.webContents.send('db:connection-event', event);
-      } catch {
-        /* ignore */
-      }
-    }
-  });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

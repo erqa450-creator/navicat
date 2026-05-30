@@ -39,18 +39,14 @@ export interface SshTunnelOptions {
   host: string;
   port: number;
   user: string;
-  /** 连接超时（秒），默认 10 */
-  timeoutSeconds?: number;
   /** 密码登录的密码 */
   password?: string;
-  /** 私钥文本（PEM 内容） */
+  /** 私钥（PEM 内容或文件路径） */
   privateKey?: string;
-  /** 私钥文件路径 */
-  privateKeyPath?: string;
   /** 私钥的口令（如有） */
   passphrase?: string;
-  /** 'password' | 'privateKeyFile' | 'privateKeyText' */
-  authMethod?: 'password' | 'privateKeyFile' | 'privateKeyText';
+  /** 'password' | 'key' */
+  authMethod?: 'password' | 'key';
 }
 
 export interface HttpOptions {

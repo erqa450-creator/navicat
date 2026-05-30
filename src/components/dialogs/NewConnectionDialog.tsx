@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Tabs,
@@ -13,46 +13,17 @@ import {
   Tag,
   Alert
 } from 'antd';
-import { ArrowLeftOutlined, ApiOutlined, FileSearchOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ApiOutlined } from '@ant-design/icons';
 import DbTypePicker from './DbTypePicker';
 import { findDbType, isPickable, RuntimeType } from '../../data/dbTypes';
 import { useConnections, ConnectionInfo } from '../../store/connections';
-import { testConnection, testSshConnection } from '../../services/dbService';
-import { canUseNativeFileExport, chooseOpenFile } from '../../services/fileService';
+import { testConnection } from '../../services/dbService';
 
-interface Props {
-  open: boolean;
-  onClose: () => void;
-  mode?: 'create' | 'edit';
-  connectionName?: string;
-}
+interface Props { open: boolean; onClose: () => void; }
 
 type Step = 'pick' | 'config';
-type SshAuthMethod = 'password' | 'privateKeyFile' | 'privateKeyText';
 
-const DEFAULT_SSH_TIMEOUT_SECONDS = 10;
-const DEFAULT_TYPE_KEY_BY_RUNTIME: Record<ConnectionInfo['type'], string> = {
-  MySQL: 'mysql',
-  MariaDB: 'mariadb',
-  PostgreSQL: 'postgresql',
-  SQLite: 'sqlite',
-  'SQL Server': 'mssql',
-  Oracle: 'oracle',
-  MongoDB: 'mongodb',
-  Redis: 'redis',
-  ClickHouse: 'clickhouse',
-  Cassandra: 'cassandra',
-  Elasticsearch: 'elasticsearch',
-  Snowflake: 'snowflake'
-};
-
-const NewConnectionDialog: React.FC<Props> = ({
-  open,
-  onClose,
-  mode = 'create',
-  connectionName
-}) => {
-  const isEditing = mode === 'edit';
+const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
   const [step, setStep] = useState<Step>('pick');
   const [typeKey, setTypeKey] = useState<string>('mysql');
 
@@ -65,7 +36,6 @@ const NewConnectionDialog: React.FC<Props> = ({
   const [database, setDatabase] = useState('');
   const [savePassword, setSavePassword] = useState(true);
   const [testing, setTesting] = useState(false);
-  const [testingSsh, setTestingSsh] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // SSL
@@ -81,11 +51,9 @@ const NewConnectionDialog: React.FC<Props> = ({
   const [sshHost, setSshHost] = useState('');
   const [sshPort, setSshPort] = useState(22);
   const [sshUser, setSshUser] = useState('');
-  const [sshTimeoutSeconds, setSshTimeoutSeconds] = useState(DEFAULT_SSH_TIMEOUT_SECONDS);
-  const [sshAuth, setSshAuth] = useState<SshAuthMethod>('password');
+  const [sshAuth, setSshAuth] = useState<'password' | 'key'>('password');
   const [sshPassword, setSshPassword] = useState('');
-  const [sshPrivateKeyPath, setSshPrivateKeyPath] = useState('');
-  const [sshPrivateKeyText, setSshPrivateKeyText] = useState('');
+  const [sshKey, setSshKey] = useState('');
   const [sshPassphrase, setSshPassphrase] = useState('');
 
   // HTTP（用于 ClickHouse 等 HTTP-native 驱动）
@@ -93,115 +61,46 @@ const NewConnectionDialog: React.FC<Props> = ({
   const [httpPathPrefix, setHttpPathPrefix] = useState('');
   const [httpHeadersJson, setHttpHeadersJson] = useState('');
 
-  const connections = useConnections((s) => s.connections);
   const addConnection = useConnections((s) => s.addConnection);
-  const updateConnection = useConnections((s) => s.updateConnection);
   const openConnectionStore = useConnections((s) => s.openConnection);
-  const existingConn = useMemo(
-    () => (isEditing && connectionName ? connections.find((c) => c.name === connectionName) : undefined),
-    [connectionName, connections, isEditing]
-  );
+
+  useEffect(() => {
+    if (open) {
+      setStep('pick');
+      setTypeKey('mysql');
+      setConnName('');
+      setHost('localhost');
+      setPort(3306);
+      setUser('root');
+      setPassword('');
+      setDatabase('');
+      // 重置高级
+      setSslEnabled(false); setSslKey(''); setSslCert(''); setSslCa(''); setSslReject(true); setSslServername('');
+      setSshEnabled(false); setSshHost(''); setSshPort(22); setSshUser(''); setSshAuth('password'); setSshPassword(''); setSshKey(''); setSshPassphrase('');
+      setHttpHttps(false); setHttpPathPrefix(''); setHttpHeadersJson('');
+    }
+  }, [open]);
 
   const dbType = findDbType(typeKey);
   const isHttpNative = dbType?.runtimeType === 'ClickHouse' || dbType?.runtimeType === 'Elasticsearch' || dbType?.runtimeType === 'Snowflake';
   const isSnowflake = dbType?.runtimeType === 'Snowflake';
-  const canPickNativeFile = canUseNativeFileExport();
 
-  const resetForCreate = () => {
-    setStep('pick');
-    setTypeKey('mysql');
-    setConnName('');
-    setHost('localhost');
-    setPort(3306);
-    setUser('root');
-    setPassword('');
-    setDatabase('');
-    setSavePassword(true);
-    setTesting(false);
-    setTestingSsh(false);
-    setSubmitting(false);
-
-    setSslEnabled(false);
-    setSslKey('');
-    setSslCert('');
-    setSslCa('');
-    setSslReject(true);
-    setSslServername('');
-
-    setSshEnabled(false);
-    setSshHost('');
-    setSshPort(22);
-    setSshUser('');
-    setSshTimeoutSeconds(DEFAULT_SSH_TIMEOUT_SECONDS);
-    setSshAuth('password');
-    setSshPassword('');
-    setSshPrivateKeyPath('');
-    setSshPrivateKeyText('');
-    setSshPassphrase('');
-
-    setHttpHttps(false);
-    setHttpPathPrefix('');
-    setHttpHeadersJson('');
-  };
-
-  const loadFromExisting = (conn: ConnectionInfo) => {
-    setStep('config');
-    setTypeKey(DEFAULT_TYPE_KEY_BY_RUNTIME[conn.type] ?? 'mysql');
-    setConnName(conn.name);
-    setHost(conn.host);
-    setPort(conn.port);
-    setUser(conn.user);
-    setPassword(conn.password ?? '');
-    setDatabase(conn.database ?? '');
-    setSavePassword(!!conn.password);
-    setTesting(false);
-    setTestingSsh(false);
-    setSubmitting(false);
-
-    setSslEnabled(!!conn.ssl?.enabled);
-    setSslKey(conn.ssl?.key ?? '');
-    setSslCert(conn.ssl?.cert ?? '');
-    setSslCa(conn.ssl?.ca ?? '');
-    setSslReject(conn.ssl?.rejectUnauthorized !== false);
-    setSslServername(conn.ssl?.servername ?? '');
-
-    setSshEnabled(!!conn.ssh?.enabled);
-    setSshHost(conn.ssh?.host ?? '');
-    setSshPort(conn.ssh?.port ?? 22);
-    setSshUser(conn.ssh?.user ?? '');
-    setSshTimeoutSeconds(conn.ssh?.timeoutSeconds ?? DEFAULT_SSH_TIMEOUT_SECONDS);
-    setSshAuth((conn.ssh?.authMethod as SshAuthMethod | undefined) ?? 'password');
-    setSshPassword(conn.ssh?.password ?? '');
-    setSshPrivateKeyPath(conn.ssh?.privateKeyPath ?? '');
-    setSshPrivateKeyText(conn.ssh?.privateKey ?? '');
-    setSshPassphrase(conn.ssh?.passphrase ?? '');
-
-    setHttpHttps(!!conn.http?.https);
-    setHttpPathPrefix(conn.http?.pathPrefix ?? '');
-    setHttpHeadersJson(conn.http?.headers ? JSON.stringify(conn.http.headers, null, 2) : '');
-  };
-
+  // 切换数据库类型时重置端口和默认连接名
   useEffect(() => {
-    if (!open) return;
-    if (isEditing) {
-      if (existingConn) loadFromExisting(existingConn);
-      return;
-    }
-    resetForCreate();
-  }, [existingConn, isEditing, open]);
-
-  useEffect(() => {
-    if (dbType && !isEditing) {
+    if (dbType) {
       setPort(dbType.defaultPort || 3306);
     }
-  }, [dbType, isEditing]);
+  }, [dbType]);
 
+  // 默认连接名跟随类型 + 主机
   useEffect(() => {
-    if (dbType && !connName && !isEditing) {
+    if (dbType && !connName) {
       setConnName(`${dbType.name}@${host}`);
     }
-  }, [connName, dbType, host, isEditing]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbType, host]);
 
+  /** 把表单字段拼成 ConnectionInfo 形态 */
   const buildConn = (overrideName?: string): Omit<ConnectionInfo, 'status'> => {
     const t = dbType?.runtimeType as RuntimeType;
     let httpHeaders: Record<string, string> | undefined;
@@ -212,33 +111,20 @@ const NewConnectionDialog: React.FC<Props> = ({
     return {
       name: overrideName ?? connName,
       type: t as ConnectionInfo['type'],
-      host,
-      port,
-      user,
+      host, port, user,
       password: savePassword ? password : '',
       database: database || undefined,
       ssl: sslEnabled
-        ? {
-            enabled: true,
-            key: sslKey || undefined,
-            cert: sslCert || undefined,
-            ca: sslCa || undefined,
-            rejectUnauthorized: sslReject,
-            servername: sslServername || undefined
-          }
+        ? { enabled: true, key: sslKey || undefined, cert: sslCert || undefined, ca: sslCa || undefined, rejectUnauthorized: sslReject, servername: sslServername || undefined }
         : undefined,
       ssh: sshEnabled
         ? {
             enabled: true,
-            host: sshHost,
-            port: sshPort,
-            timeoutSeconds: sshTimeoutSeconds,
-            user: sshUser,
+            host: sshHost, port: sshPort, user: sshUser,
             authMethod: sshAuth,
             password: sshAuth === 'password' ? sshPassword : undefined,
-            privateKeyPath: sshAuth === 'privateKeyFile' ? sshPrivateKeyPath : undefined,
-            privateKey: sshAuth === 'privateKeyText' ? sshPrivateKeyText : undefined,
-            passphrase: sshAuth !== 'password' && sshPassphrase ? sshPassphrase : undefined
+            privateKey: sshAuth === 'key' ? sshKey : undefined,
+            passphrase: sshAuth === 'key' && sshPassphrase ? sshPassphrase : undefined
           }
         : undefined,
       http: isHttpNative
@@ -247,28 +133,27 @@ const NewConnectionDialog: React.FC<Props> = ({
     };
   };
 
-  const validateSshForm = (): string | null => {
-    if (!sshEnabled) return null;
-    if (dbType?.runtimeType === 'SQLite') return 'SQLite 不支持 SSH 隧道';
-    if (dbType?.runtimeType === 'Snowflake') return 'Snowflake 走 HTTPS 到云端，无需 SSH 隧道';
-    if (!sshHost.trim()) return 'SSH 主机不能为空';
-    if (!sshUser.trim()) return 'SSH 用户名不能为空';
-    if (!Number.isFinite(sshPort) || sshPort <= 0 || sshPort > 65535) return 'SSH 端口必须在 1 ~ 65535 之间';
-    if (!Number.isFinite(sshTimeoutSeconds) || sshTimeoutSeconds <= 0) return '连接超时必须大于 0 秒';
-    if (sshAuth === 'password' && !sshPassword) return 'SSH 密码认证下密码不能为空';
-    if (sshAuth === 'privateKeyFile' && !sshPrivateKeyPath.trim()) return 'SSH 私钥文件不能为空';
-    if (sshAuth === 'privateKeyText' && !sshPrivateKeyText.trim()) return 'SSH 私钥内容不能为空';
-    return null;
-  };
-
+  /**
+   * 表单级校验，返回错误信息或 null。
+   * 提交 / 测试前都要先过一遍，避免无效数据流到主进程。
+   */
   const validateForm = (): string | null => {
     if (!dbType?.runtimeType) return `数据库类型 "${dbType?.name ?? '未知'}" 暂不支持`;
-    if (!host.trim()) return dbType.runtimeType === 'SQLite' ? '数据库文件路径不能为空' : '主机地址不能为空';
+    if (!host.trim()) return '主机地址不能为空';
+    // SQLite 例外：用 host 字段当做文件路径
+    // Snowflake 例外：host 是 account 标识，端口固定 443，不需要校验端口
     if (dbType.runtimeType !== 'SQLite' && dbType.runtimeType !== 'Snowflake') {
       if (!Number.isFinite(port) || port <= 0 || port > 65535) return '端口必须在 1 ~ 65535 之间';
     }
-    const sshError = validateSshForm();
-    if (sshError) return sshError;
+    if (sshEnabled) {
+      if (dbType.runtimeType === 'SQLite') return 'SQLite 不支持 SSH 隧道';
+      if (dbType.runtimeType === 'Snowflake') return 'Snowflake 走 HTTPS 到云端，无需 SSH 隧道';
+      if (!sshHost.trim()) return 'SSH 主机不能为空';
+      if (!sshUser.trim()) return 'SSH 用户名不能为空';
+      if (!Number.isFinite(sshPort) || sshPort <= 0 || sshPort > 65535) return 'SSH 端口必须在 1 ~ 65535 之间';
+      if (sshAuth === 'password' && !sshPassword) return 'SSH 密码认证下密码不能为空';
+      if (sshAuth === 'key' && !sshKey.trim()) return 'SSH 私钥认证下私钥不能为空（PEM 内容或文件路径）';
+    }
     if (isHttpNative && httpHeadersJson.trim()) {
       try {
         const v = JSON.parse(httpHeadersJson);
@@ -286,50 +171,20 @@ const NewConnectionDialog: React.FC<Props> = ({
     setTesting(true);
     try {
       const c = buildConn(connName || `${dbType!.name}@${host}`);
+      // testConnection 也走 SSL/SSH/HTTP，主进程负责按需建立隧道
       await testConnection({
         name: c.name,
         type: c.type,
-        host: c.host,
-        port: c.port,
-        user: c.user,
-        password,
+        host: c.host, port: c.port,
+        user: c.user, password: password,
         database: c.database,
-        ssl: c.ssl,
-        ssh: c.ssh,
-        http: c.http
+        ssl: c.ssl, ssh: c.ssh, http: c.http
       });
-      message.success(`连接测试成功${sshEnabled ? '（已通过 SSH 隧道）' : ''}`);
+      message.success('连接测试成功' + (sshEnabled ? '（已通过 SSH 隧道）' : ''));
     } catch (e: any) {
-      message.error(`连接失败: ${e?.message ?? e}`);
+      message.error(`连接失败: ${e.message ?? e}`);
     } finally {
       setTesting(false);
-    }
-  };
-
-  const handleTestSsh = async () => {
-    if (!sshEnabled) {
-      message.warning('请先启用 SSH 隧道');
-      return;
-    }
-    const err = validateSshForm();
-    if (err) { message.error(err); return; }
-    setTestingSsh(true);
-    try {
-      await testSshConnection(buildConn(connName || `${dbType!.name}@${host}`).ssh!);
-      message.success('SSH 连接测试成功');
-    } catch (e: any) {
-      message.error(`SSH 连接失败: ${e?.message ?? e}`);
-    } finally {
-      setTestingSsh(false);
-    }
-  };
-
-  const handleChoosePrivateKeyFile = async () => {
-    try {
-      const file = await chooseOpenFile({ title: '选择 SSH 私钥文件' });
-      if (file) setSshPrivateKeyPath(file);
-    } catch (e: any) {
-      message.error(`选择私钥文件失败: ${e?.message ?? e}`);
     }
   };
 
@@ -337,30 +192,12 @@ const NewConnectionDialog: React.FC<Props> = ({
     const err = validateForm();
     if (err) { message.error(err); return; }
     const safeName = (connName || `${dbType!.name}@${host}`).trim();
-    if (!safeName) {
-      message.error('连接名不能为空');
+    if (useConnections.getState().connections.some((c) => c.name === safeName)) {
+      message.error(`已存在同名连接: ${safeName}`);
       return;
     }
-
     setSubmitting(true);
     try {
-      if (isEditing) {
-        if (!existingConn) throw new Error('未找到要编辑的连接');
-        const updated: ConnectionInfo = {
-          ...buildConn(existingConn.name),
-          name: existingConn.name,
-          status: existingConn.status
-        };
-        await updateConnection(existingConn.name, updated);
-        message.success(`已保存: ${existingConn.name}`);
-        onClose();
-        return;
-      }
-
-      if (useConnections.getState().connections.some((c) => c.name === safeName)) {
-        message.error(`已存在同名连接: ${safeName}`);
-        return;
-      }
       const newConn: ConnectionInfo = {
         ...buildConn(safeName),
         status: 'disconnected'
@@ -370,7 +207,7 @@ const NewConnectionDialog: React.FC<Props> = ({
       message.success(`已连接: ${safeName}`);
       onClose();
     } catch (e: any) {
-      message.error(`连接失败: ${e?.message ?? e}`);
+      message.error(`连接失败: ${e.message ?? e}`);
     } finally {
       setSubmitting(false);
     }
@@ -386,82 +223,67 @@ const NewConnectionDialog: React.FC<Props> = ({
   );
 
   const ConfigFooter = (
-    <Space style={{ width: '100%' }}>
+    <Space>
       <Button onClick={handleTest} loading={testing}>测试连接</Button>
       <span style={{ flex: 1 }} />
-      {!isEditing && <Button onClick={() => setStep('pick')}>上一步</Button>}
+      <Button onClick={() => setStep('pick')}>上一步</Button>
       <Button onClick={onClose}>取消</Button>
-      <Button type="primary" onClick={handleSubmit} loading={submitting}>
-        {isEditing ? '保存' : '确定'}
-      </Button>
+      <Button type="primary" onClick={handleSubmit} loading={submitting}>确定</Button>
     </Space>
   );
 
-  const title = step === 'pick' && !isEditing
-    ? (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        <ApiOutlined /> 新建连接 — 选择数据库类型
-      </span>
-    )
-    : (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-        {!isEditing && (
-          <Button type="text" size="small" icon={<ArrowLeftOutlined />} onClick={() => setStep('pick')} />
-        )}
-        <div style={{
-          width: 22,
-          height: 22,
-          borderRadius: 4,
-          background: dbType?.color,
-          color: '#fff',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 11,
-          fontWeight: 600
-        }}
-        >
-          {dbType?.monogram}
-        </div>
-        {isEditing ? `编辑连接 — ${connName || connectionName || dbType?.name || ''}` : `新建连接 — ${dbType?.name}`}
-        <Tag
-          color={
-            dbType?.support === 'complete' ? 'green'
-            : dbType?.support === 'basic' ? 'blue'
-            : 'default'
-          }
-          style={{ marginLeft: 4 }}
-        >
-          {dbType?.support === 'complete' ? '完全支持'
-            : dbType?.support === 'basic' ? '基本支持'
-            : '暂不支持'}
-        </Tag>
-      </span>
-    );
-
   return (
     <Modal
-      title={title}
+      title={
+        step === 'pick' ? (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ApiOutlined /> 新建连接 — 选择数据库类型
+          </span>
+        ) : (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Button type="text" size="small" icon={<ArrowLeftOutlined />} onClick={() => setStep('pick')} />
+            <div style={{
+              width: 22, height: 22, borderRadius: 4,
+              background: dbType?.color, color: '#fff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 11, fontWeight: 600
+            }}>{dbType?.monogram}</div>
+            新建连接 — {dbType?.name}
+            <Tag
+              color={
+                dbType?.support === 'complete' ? 'green'
+                : dbType?.support === 'basic' ? 'blue'
+                : 'default'
+              }
+              style={{ marginLeft: 4 }}
+            >
+              {dbType?.support === 'complete' ? '完全支持'
+                : dbType?.support === 'basic' ? '基本支持'
+                : '暂不支持'}
+            </Tag>
+          </span>
+        )
+      }
       open={open}
       onCancel={onClose}
-      width={step === 'pick' && !isEditing ? 880 : 720}
-      footer={step === 'pick' && !isEditing ? PickFooter : ConfigFooter}
+      width={step === 'pick' ? 880 : 640}
+      footer={step === 'pick' ? PickFooter : ConfigFooter}
       destroyOnClose
       styles={{
-        body: step === 'pick' && !isEditing ? { height: 540, padding: '12px 16px' } : { padding: '8px 16px 0' }
+        body: step === 'pick' ? { height: 540, padding: '12px 16px' } : { padding: '8px 16px 0' }
       }}
     >
-      {step === 'pick' && !isEditing ? (
+      {step === 'pick' ? (
         <DbTypePicker value={typeKey} onChange={setTypeKey} />
       ) : (
         <Tabs
           size="small"
           items={[
             {
-              key: 'general',
-              label: '常规',
+              key: 'general', label: '常规',
               children: (
                 <Form layout="vertical" size="small">
+                  {/* 云厂商提醒：阿里云 / 腾讯云 / AWS / Azure 等卡片选中时给出针对性的提示 */}
                   {dbType?.vendor && (
                     <Alert
                       type="info"
@@ -507,34 +329,33 @@ const NewConnectionDialog: React.FC<Props> = ({
                                 <b>SSL/TLS</b>：建议在右侧「SSL」标签页启用，云厂商默认下发 CA；
                                 自签名证书可关闭"拒绝未授权证书"。
                               </li>
+                              {dbType.runtimeType === 'Redis' && (
+                                <li>
+                                  <b>Redis 凭证</b>：
+                                  {dbType.vendor === 'aliyun' ? '阿里云 Redis 用户名通常留空，密码为实例密码（或 user:password 形式）。'
+                                    : '腾讯云 Redis 用户名留空，密码即实例访问密码。'}
+                                </li>
+                              )}
+                              {dbType.runtimeType === 'MongoDB' && (
+                                <li>
+                                  <b>MongoDB 副本集</b>：副本集 / 分片版本通常需要在主机字段填多个 host:port，由 mongo URI 拼接；
+                                  如使用 Mongos 路由地址，端口默认 3717（阿里云）或 27017（腾讯云）。
+                                </li>
+                              )}
                             </>
                           )}
                         </ul>
                       }
                     />
                   )}
-                  <Form.Item label="连接名" required extra={isEditing ? '编辑现有连接时暂不支持修改连接名。' : undefined}>
-                    <Input value={connName} onChange={(e) => setConnName(e.target.value)} disabled={isEditing} />
+                  <Form.Item label="连接名" required>
+                    <Input value={connName} onChange={(e) => setConnName(e.target.value)} />
                   </Form.Item>
-                  <Form.Item
-                    label={isSnowflake ? '主机 (account 标识)' : dbType?.runtimeType === 'SQLite' ? '数据库文件路径' : '主机'}
-                    required
-                    tooltip={isSnowflake ? 'Snowflake account 标识，如 myorg-myacct 或 abc12345.us-east-1（无需 https://）' : undefined}
-                    extra={sshEnabled ? '数据库主机请填写 SSH 服务器可访问到的地址，连接将通过 SSH 隧道转发。通常填内网地址或 localhost。' : undefined}
-                  >
-                    <Input
-                      value={host}
-                      onChange={(e) => setHost(e.target.value)}
-                      placeholder={isSnowflake ? 'myorg-myacct' : (dbType?.runtimeType === 'SQLite' ? '/path/to/db.sqlite' : undefined)}
-                    />
+                  <Form.Item label={isSnowflake ? '主机 (account 标识)' : '主机'} required tooltip={isSnowflake ? 'Snowflake account 标识，如 myorg-myacct 或 abc12345.us-east-1（无需 https://）' : undefined}>
+                    <Input value={host} onChange={(e) => setHost(e.target.value)} placeholder={isSnowflake ? 'myorg-myacct' : undefined} />
                   </Form.Item>
                   <Form.Item label="端口">
-                    <InputNumber
-                      value={port}
-                      onChange={(v) => setPort(Number(v) || 3306)}
-                      style={{ width: '100%' }}
-                      disabled={isSnowflake || dbType?.runtimeType === 'SQLite'}
-                    />
+                    <InputNumber value={port} onChange={(v) => setPort(Number(v) || 3306)} style={{ width: '100%' }} disabled={isSnowflake} />
                   </Form.Item>
                   <Form.Item label="用户名">
                     <Input value={user} onChange={(e) => setUser(e.target.value)} />
@@ -543,11 +364,7 @@ const NewConnectionDialog: React.FC<Props> = ({
                     <Input.Password value={password} onChange={(e) => setPassword(e.target.value)} />
                   </Form.Item>
                   <Form.Item label={isSnowflake ? '默认数据库 (DB 或 DB.SCHEMA)' : '默认数据库 / Schema (可选)'}>
-                    <Input
-                      value={database}
-                      onChange={(e) => setDatabase(e.target.value)}
-                      placeholder={isSnowflake ? 'MYDB 或 MYDB.PUBLIC' : (dbType?.runtimeType === 'Oracle' ? '例如 XEPDB1 或 :ORCL（SID）' : undefined)}
-                    />
+                    <Input value={database} onChange={(e) => setDatabase(e.target.value)} placeholder={isSnowflake ? 'MYDB 或 MYDB.PUBLIC' : (dbType?.runtimeType === 'Oracle' ? '例如 XEPDB1 或 :ORCL（SID）' : undefined)} />
                   </Form.Item>
                   <Form.Item label="保存密码" valuePropName="checked">
                     <Switch checked={savePassword} onChange={setSavePassword} />
@@ -556,27 +373,24 @@ const NewConnectionDialog: React.FC<Props> = ({
               )
             },
             {
-              key: 'advanced',
-              label: '高级',
+              key: 'advanced', label: '高级',
               children: (
                 <Form size="small" layout="vertical">
                   <Alert
-                    type="info"
-                    showIcon
+                    type="info" showIcon
                     message="高级选项位置"
-                    description={(
+                    description={
                       <span>
                         编码 / 时区 / 保持连接间隔等驱动级选项已迁移到「偏好设置」与连接默认值。
                         如需为特定连接覆盖，请在 SQL 编辑器内用 <code>SET</code> / <code>ALTER SESSION</code> 等语句执行。
                       </span>
-                    )}
+                    }
                   />
                 </Form>
               )
             },
             {
-              key: 'ssl',
-              label: 'SSL',
+              key: 'ssl', label: 'SSL',
               children: (
                 <Form size="small" layout="vertical">
                   <Form.Item label="启用 SSL" valuePropName="checked">
@@ -598,8 +412,7 @@ const NewConnectionDialog: React.FC<Props> = ({
                     <Switch checked={sslReject} onChange={setSslReject} disabled={!sslEnabled} />
                   </Form.Item>
                   <Alert
-                    type="info"
-                    showIcon
+                    type="info" showIcon
                     message="SSL 已生效"
                     description="MySQL/MariaDB、PostgreSQL、SQL Server、MongoDB、Redis、ClickHouse、Cassandra、Elasticsearch、Snowflake 都已支持 TLS 加密连接。SQLite 不需要 SSL。"
                     style={{ marginTop: 8 }}
@@ -608,11 +421,10 @@ const NewConnectionDialog: React.FC<Props> = ({
               )
             },
             {
-              key: 'ssh',
-              label: 'SSH',
+              key: 'ssh', label: 'SSH',
               children: (
                 <Form size="small" layout="vertical">
-                  <Form.Item label="启用 SSH 隧道" valuePropName="checked">
+                  <Form.Item label="启用 SSH 通道" valuePropName="checked">
                     <Switch checked={sshEnabled} onChange={setSshEnabled} />
                   </Form.Item>
                   <Form.Item label="SSH 主机" required={sshEnabled}>
@@ -625,92 +437,34 @@ const NewConnectionDialog: React.FC<Props> = ({
                     <Input value={sshUser} onChange={(e) => setSshUser(e.target.value)} disabled={!sshEnabled} />
                   </Form.Item>
                   <Form.Item label="认证方式">
-                    <Select
-                      size="small"
-                      value={sshAuth}
-                      onChange={(v) => setSshAuth(v as SshAuthMethod)}
-                      disabled={!sshEnabled}
-                      options={[
-                        { value: 'password', label: '密码' },
-                        { value: 'privateKeyFile', label: '私钥文件' },
-                        { value: 'privateKeyText', label: '私钥文本' }
-                      ]}
-                    />
+                    <Select size="small" value={sshAuth} onChange={(v) => setSshAuth(v as any)} disabled={!sshEnabled}
+                      options={[{ value: 'password', label: '密码' }, { value: 'key', label: '私钥文件' }]} />
                   </Form.Item>
-                  {sshAuth === 'password' && (
+                  {sshAuth === 'password' ? (
                     <Form.Item label="SSH 密码" required={sshEnabled}>
                       <Input.Password value={sshPassword} onChange={(e) => setSshPassword(e.target.value)} disabled={!sshEnabled} />
                     </Form.Item>
-                  )}
-                  {sshAuth === 'privateKeyFile' && (
+                  ) : (
                     <>
-                      <Form.Item label="私钥文件" required={sshEnabled}>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <Input
-                            value={sshPrivateKeyPath}
-                            onChange={(e) => setSshPrivateKeyPath(e.target.value)}
-                            placeholder="本地私钥文件路径"
-                            disabled={!sshEnabled}
-                          />
-                          <Button
-                            icon={<FileSearchOutlined />}
-                            onClick={handleChoosePrivateKeyFile}
-                            disabled={!sshEnabled || !canPickNativeFile}
-                          >
-                            浏览
-                          </Button>
-                        </div>
+                      <Form.Item label="SSH 私钥" tooltip="可填 PEM 内容或私钥文件路径" required={sshEnabled}>
+                        <Input value={sshKey} onChange={(e) => setSshKey(e.target.value)} placeholder="PEM 内容或文件路径" disabled={!sshEnabled} />
                       </Form.Item>
                       <Form.Item label="私钥口令">
                         <Input.Password value={sshPassphrase} onChange={(e) => setSshPassphrase(e.target.value)} placeholder="加密私钥才需要" disabled={!sshEnabled} />
                       </Form.Item>
                     </>
                   )}
-                  {sshAuth === 'privateKeyText' && (
-                    <>
-                      <Form.Item label="私钥内容" required={sshEnabled}>
-                        <Input.TextArea
-                          value={sshPrivateKeyText}
-                          onChange={(e) => setSshPrivateKeyText(e.target.value)}
-                          placeholder="粘贴 PEM 私钥内容"
-                          disabled={!sshEnabled}
-                          rows={6}
-                        />
-                      </Form.Item>
-                      <Form.Item label="私钥口令">
-                        <Input.Password value={sshPassphrase} onChange={(e) => setSshPassphrase(e.target.value)} placeholder="加密私钥才需要" disabled={!sshEnabled} />
-                      </Form.Item>
-                    </>
-                  )}
-                  <Form.Item label="连接超时（秒）">
-                    <InputNumber
-                      value={sshTimeoutSeconds}
-                      onChange={(v) => setSshTimeoutSeconds(Number(v) || DEFAULT_SSH_TIMEOUT_SECONDS)}
-                      style={{ width: '100%' }}
-                      min={1}
-                      disabled={!sshEnabled}
-                    />
-                  </Form.Item>
-                  <Space style={{ marginBottom: 12 }}>
-                    <Button onClick={handleTestSsh} loading={testingSsh} disabled={!sshEnabled}>
-                      测试 SSH 连接
-                    </Button>
-                  </Space>
                   <Alert
-                    type={sshEnabled ? 'success' : 'info'}
-                    showIcon
-                    message={sshEnabled ? 'SSH 隧道已启用' : 'SSH 隧道未启用'}
-                    description={sshEnabled
-                      ? '主进程会先建立 SSH 会话，再把数据库流量转发到 127.0.0.1 的随机端口。连接关闭或程序退出时会自动拆除隧道。'
-                      : '启用后，数据库连接、查询、导入导出等操作都会透明地通过 SSH 隧道进行。'}
+                    type="success" showIcon
+                    message="SSH 隧道已生效"
+                    description="主进程会建立 SSH 隧道（ssh2 模块），并把数据库流量转发到本地随机端口。关闭连接时自动拆除隧道。"
                     style={{ marginTop: 8 }}
                   />
                 </Form>
               )
             },
             ...(isHttpNative ? [{
-              key: 'http',
-              label: 'HTTP',
+              key: 'http', label: 'HTTP',
               children: (
                 <Form size="small" layout="vertical">
                   <Form.Item label="使用 HTTPS" valuePropName="checked" tooltip="ClickHouse / Elasticsearch 启用 TLS 时勾选；Snowflake 始终使用 HTTPS">
@@ -719,17 +473,14 @@ const NewConnectionDialog: React.FC<Props> = ({
                   <Form.Item label="路径前缀" tooltip="使用反向代理时填写，如 /chproxy 或 /es；Snowflake 在此填完整 accessUrl（含 https://）可覆盖默认 endpoint">
                     <Input value={httpPathPrefix} onChange={(e) => setHttpPathPrefix(e.target.value)} placeholder={isSnowflake ? 'https://myorg-myacct.privatelink.snowflakecomputing.com' : '/clickhouse'} />
                   </Form.Item>
-                  <Form.Item label="自定义 HTTP 头" tooltip={isSnowflake ? 'JSON 格式；Snowflake 专用键: warehouse / role / schema / authenticator / token，会自动转换成连接选项' : 'JSON 格式，如 {\"X-Auth-Token\":\"...\"}'}>
+                  <Form.Item label="自定义 HTTP 头" tooltip={isSnowflake ? 'JSON 格式；Snowflake 专用键: warehouse / role / schema / authenticator / token，会自动转换成连接选项' : 'JSON 格式，如 {"X-Auth-Token":"..."}'}>
                     <Input.TextArea
-                      value={httpHeadersJson}
-                      onChange={(e) => setHttpHeadersJson(e.target.value)}
-                      placeholder={isSnowflake ? '{"warehouse":"COMPUTE_WH","role":"SYSADMIN","schema":"PUBLIC"}' : '{"X-Auth-Token":"abc"}'}
-                      rows={3}
+                      value={httpHeadersJson} onChange={(e) => setHttpHeadersJson(e.target.value)}
+                      placeholder={isSnowflake ? '{"warehouse":"COMPUTE_WH","role":"SYSADMIN","schema":"PUBLIC"}' : '{"X-Auth-Token":"abc"}'} rows={3}
                     />
                   </Form.Item>
                   <Alert
-                    type="info"
-                    showIcon
+                    type="info" showIcon
                     message="HTTP 选项已生效"
                     description={isSnowflake
                       ? 'Snowflake 通过 HTTPS 直连云端；warehouse / role / schema 等会话参数请填在自定义 HTTP 头里。'

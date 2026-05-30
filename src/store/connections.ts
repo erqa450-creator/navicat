@@ -43,13 +43,11 @@ export interface ConnectionInfo {
     enabled: boolean;
     host: string;
     port: number;
-    timeoutSeconds?: number;
     user: string;
     password?: string;
     privateKey?: string;
-    privateKeyPath?: string;
     passphrase?: string;
-    authMethod?: 'password' | 'privateKeyFile' | 'privateKeyText';
+    authMethod?: 'password' | 'key';
   };
   /** HTTP/HTTPS 选项 */
   http?: {
@@ -81,7 +79,6 @@ interface ConnectionsState {
 
   hydrate: () => Promise<void>;
   addConnection: (conn: ConnectionInfo) => void;
-  updateConnection: (name: string, conn: ConnectionInfo) => Promise<void>;
   removeConnection: (name: string) => Promise<void>;
   toggleStatus: (name: string) => void;
 
@@ -99,7 +96,6 @@ interface ConnectionsState {
   closeAllConnections: () => Promise<void>;
   /** 刷新所有已打开的连接 */
   refreshAllConnections: () => Promise<void>;
-  handleConnectionClosed: (name: string) => void;
 }
 
 function emptyCache(): DbCache {
@@ -201,33 +197,6 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     persistConnections(next);
   },
 
-  updateConnection: async (name, conn) => {
-    const existing = get().connections.find((c) => c.name === name);
-    if (!existing) throw new Error(`连接不存在: ${name}`);
-    if (conn.name !== name) throw new Error('当前版本暂不支持重命名连接');
-
-    const wasOpen = get().opened.has(name) || existing.status === 'connected';
-    try { await closeConnectionRemote(name); } catch { /* ignore */ }
-
-    const nextOpened = new Set(get().opened);
-    nextOpened.delete(name);
-    const nextList = get().connections.map((c) =>
-      c.name === name
-        ? { ...conn, name, status: 'disconnected' as const }
-        : c
-    );
-    set({
-      connections: nextList,
-      opened: nextOpened,
-      cache: { ...get().cache, [name]: emptyCache() }
-    });
-    persistConnections(nextList);
-
-    if (wasOpen) {
-      await get().openConnection(name);
-    }
-  },
-
   removeConnection: async (name) => {
     try { await closeConnectionRemote(name); } catch { /* ignore */ }
     const nextOpened = new Set(get().opened);
@@ -256,6 +225,15 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     const conn = get().connections.find((c) => c.name === name);
     if (!conn) return;
     const cache = get().cache[name] ?? emptyCache();
+
+    // 打开节点 + 标记 connected
+    const nextOpened = new Set(get().opened);
+    nextOpened.add(name);
+    set({
+      opened: nextOpened,
+      connections: get().connections.map((c) => c.name === name ? { ...c, status: 'connected' } : c)
+    });
+
     if (cache.state === 'loaded' || cache.state === 'loading') return;
 
     set({ cache: { ...get().cache, [name]: { ...cache, state: 'loading', error: undefined } } });
@@ -276,28 +254,19 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
       });
       // 2. 拉数据库列表
       const dbs = await svcListDatabases(name);
-      const nextOpened = new Set(get().opened);
-      nextOpened.add(name);
       set({
-        opened: nextOpened,
-        connections: get().connections.map((c) => c.name === name ? { ...c, status: 'connected' } : c),
         cache: {
           ...get().cache,
           [name]: { ...get().cache[name], state: 'loaded', databases: dbs }
         }
       });
     } catch (e: any) {
-      const nextOpened = new Set(get().opened);
-      nextOpened.delete(name);
       set({
-        opened: nextOpened,
-        connections: get().connections.map((c) => c.name === name ? { ...c, status: 'disconnected' } : c),
         cache: {
           ...get().cache,
           [name]: { ...get().cache[name], state: 'error', error: e?.message ?? String(e) }
         }
       });
-      throw e;
     }
   },
 
@@ -533,15 +502,5 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
       set({ cache: { ...get().cache, [n]: emptyCache() } });
       await get().openConnection(n);
     }
-  },
-
-  handleConnectionClosed: (name) => {
-    const nextOpened = new Set(get().opened);
-    nextOpened.delete(name);
-    set({
-      opened: nextOpened,
-      cache: { ...get().cache, [name]: emptyCache() },
-      connections: get().connections.map((c) => c.name === name ? { ...c, status: 'disconnected' } : c)
-    });
   }
 }));
