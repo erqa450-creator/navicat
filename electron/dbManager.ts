@@ -18,23 +18,10 @@ import { ClickHouseDriver, closeAllClickHouse } from './drivers/clickhouse';
 import { CassandraDriver, closeAllCassandra } from './drivers/cassandra';
 import { ElasticsearchDriver, closeAllElasticsearch } from './drivers/elasticsearch';
 import { SnowflakeDriver, closeAllSnowflake } from './drivers/snowflake';
-import {
-  ensureTunnel,
-  closeTunnel,
-  closeAllTunnels,
-  testSshConnection as testStandaloneSshConnection
-} from './netHelpers';
+import { ensureTunnel, closeTunnel, closeAllTunnels } from './netHelpers';
 
 /** 记录每个连接对应的驱动 */
 const connDriver = new Map<string, DbDriver>();
-const connectionEventListeners = new Set<(event: ConnectionEvent) => void>();
-
-export interface ConnectionEvent {
-  type: 'closed';
-  name: string;
-  reason: 'ssh-disconnected';
-  message: string;
-}
 
 function pickDriver(type: ConnectionConfig['type']): DbDriver {
   switch (type) {
@@ -76,33 +63,6 @@ function driverOf(name: string): DbDriver {
   return d;
 }
 
-function emitConnectionEvent(event: ConnectionEvent) {
-  for (const listener of Array.from(connectionEventListeners)) {
-    try {
-      listener(event);
-    } catch {
-      /* ignore listener failures */
-    }
-  }
-}
-
-async function handleUnexpectedTunnelClose(connName: string, error?: string) {
-  const drv = connDriver.get(connName);
-  if (!drv) return;
-  try {
-    await drv.close(connName);
-  } catch {
-    /* ignore */
-  }
-  connDriver.delete(connName);
-  emitConnectionEvent({
-    type: 'closed',
-    name: connName,
-    reason: 'ssh-disconnected',
-    message: error || `连接 "${connName}" 的 SSH 隧道已断开，数据库连接已关闭`
-  });
-}
-
 // ==================== 公开 API ====================
 
 /**
@@ -114,11 +74,7 @@ async function applyTunnel(cfg: ConnectionConfig): Promise<ConnectionConfig> {
   // SQLite 这种不需要网络的类型直接忽略 SSH；
   // Snowflake 走的是 HTTPS 到云端，host 是 account 标识不是 TCP host，也忽略 SSH
   if (cfg.type === 'SQLite' || cfg.type === 'Snowflake') return cfg;
-  const local = await ensureTunnel(cfg.name, cfg.ssh, cfg.host, cfg.port, {
-    onUnexpectedClose: ({ connName, error }) => {
-      void handleUnexpectedTunnelClose(connName, error);
-    }
-  });
+  const local = await ensureTunnel(cfg.name, cfg.ssh, cfg.host, cfg.port);
   return { ...cfg, host: local.host, port: local.port };
 }
 
@@ -142,24 +98,13 @@ export async function testConnection(cfg: ConnectionConfig) {
   }
 }
 
-export async function testSshConnection(cfg: ConnectionConfig | Pick<ConnectionConfig, 'ssh'>) {
-  const ssh = cfg.ssh;
-  if (!ssh?.enabled) return { ok: true };
-  try {
-    await testStandaloneSshConnection(ssh);
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message ?? String(e) };
-  }
-}
-
 export async function openConnection(cfg: ConnectionConfig) {
   const drv = pickDriver(cfg.type);
   let effective: ConnectionConfig;
   try {
     effective = await applyTunnel(cfg);
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? String(e) };
+    return { ok: false, error: `SSH 隧道建立失败: ${e?.message ?? e}` };
   }
   const r = await drv.open(effective);
   if (r.ok) connDriver.set(cfg.name, drv);
@@ -178,13 +123,6 @@ export async function closeConnection(name: string) {
   }
   // 关闭可能存在的 SSH 隧道
   try { await closeTunnel(name); } catch { /* ignore */ }
-}
-
-export function onConnectionEvent(listener: (event: ConnectionEvent) => void): () => void {
-  connectionEventListeners.add(listener);
-  return () => {
-    connectionEventListeners.delete(listener);
-  };
 }
 
 export const listDatabases = (n: string) => driverOf(n).listDatabases(n);
