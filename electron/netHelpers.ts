@@ -8,11 +8,7 @@
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import type { Client as SSHClientType, ClientChannel, ConnectConfig as SSHConfig } from 'ssh2';
-import type { SshTunnelOptions, SslOptions } from './drivers/types';
-
-const LOCAL_BIND_HOST = '127.0.0.1';
-const DEFAULT_SSH_TIMEOUT_SECONDS = 10;
-const MAX_LOCAL_PORT_RETRIES = 5;
+import type { SslOptions, SshTunnelOptions } from './drivers/types';
 
 // 懒加载 ssh2，避免在不需要 SSH 时把它打入 bundle / 触发原生模块初始化
 let _ssh2: typeof import('ssh2') | null = null;
@@ -39,6 +35,7 @@ function readPem(v: string | undefined): Buffer | string | undefined {
   const trimmed = v.trim();
   if (!trimmed) return undefined;
   if (looksLikePem(trimmed)) return trimmed;
+  // 当作文件路径
   try {
     return fs.readFileSync(trimmed);
   } catch (e) {
@@ -71,242 +68,62 @@ export function buildTlsOptions(ssl: SslOptions | undefined, host: string): {
 // SSH 隧道管理
 // ============================================================
 
+/**
+ * 一个隧道实例：
+ *   - 在本地 127.0.0.1 上监听一个随机端口
+ *   - 每次本地连接就 forwardOut 到远端 dbHost:dbPort
+ */
 interface Tunnel {
   client: SSHClientType;
   localServer: net.Server;
   localPort: number;
   remoteHost: string;
   remotePort: number;
-  closing: boolean;
 }
-
-type UnexpectedTunnelCloseHandler = (payload: { connName: string; reason: string }) => void | Promise<void>;
 
 /** key = ConnectionConfig.name；同一连接关闭后再开会复用 */
 const tunnels = new Map<string, Tunnel>();
-let unexpectedTunnelCloseHandler: UnexpectedTunnelCloseHandler | null = null;
 
-export function setUnexpectedTunnelCloseHandler(handler: UnexpectedTunnelCloseHandler | null): void {
-  unexpectedTunnelCloseHandler = handler;
+function readPrivateKey(input: string | undefined): Buffer | string | undefined {
+  if (!input) return undefined;
+  const trimmed = input.trim();
+  if (!trimmed) return undefined;
+  if (/-----BEGIN/.test(trimmed)) return trimmed;
+  try {
+    return fs.readFileSync(trimmed);
+  } catch (e) {
+    throw new Error(`读取 SSH 私钥失败: ${trimmed}: ${(e as Error).message}`);
+  }
 }
 
-function sshTimeoutMs(opts: SshTunnelOptions): number {
-  const seconds = Number(opts.timeoutSeconds ?? DEFAULT_SSH_TIMEOUT_SECONDS) || DEFAULT_SSH_TIMEOUT_SECONDS;
-  return Math.max(1, seconds) * 1000;
-}
-
-function createUserVisibleError(message: string): Error {
-  const err = new Error(message);
-  err.name = 'UserVisibleSshError';
-  return err;
-}
-
-function isAlreadyLocalized(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err ?? '');
-  return /^(SSH |无法连接到 SSH 服务器|无效的私钥文件\/内容|私钥口令错误|无法分配本地端口)/.test(message);
-}
-
-function normalizePrivateKeyErrorMessage(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err ?? '');
-  if (/bad passphrase|no passphrase|unable to authenticate data/i.test(message)) {
-    return '私钥口令错误';
-  }
-  return '无效的私钥文件/内容，请检查格式';
-}
-
-export function normalizeSshConnectErrorMessage(err: unknown, ssh: Pick<SshTunnelOptions, 'host' | 'port'>): string {
-  if (isAlreadyLocalized(err)) return err instanceof Error ? err.message : String(err);
-
-  const message = err instanceof Error ? err.message : String(err ?? '');
-  if (/bad passphrase|no passphrase|unable to authenticate data|Cannot parse privateKey/i.test(message)) {
-    return normalizePrivateKeyErrorMessage(err);
-  }
-  if (/Timed out|timeout/i.test(message)) {
-    return 'SSH 连接超时';
-  }
-  if (/All configured authentication methods failed|authentication failed|permission denied|userauth/i.test(message)) {
-    return 'SSH 认证失败：用户名或密码/密钥错误';
-  }
-  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|getaddrinfo|No route to host/i.test(message)) {
-    return `无法连接到 SSH 服务器 [${ssh.host}]:[${ssh.port}]，请检查地址和网络`;
-  }
-  return `无法连接到 SSH 服务器 [${ssh.host}]:[${ssh.port}]，请检查地址和网络`;
-}
-
-export function normalizeForwardErrorMessage(err: unknown, remoteHost: string, remotePort: number): string {
-  if (isAlreadyLocalized(err)) return err instanceof Error ? err.message : String(err);
-  return `SSH 隧道建立失败：无法从 SSH 服务器访问 [${remoteHost}]:[${remotePort}]，请检查数据库地址是否可达`;
-}
-
-function readPrivateKeySource(opts: SshTunnelOptions): Buffer | string | undefined {
-  const authMethod = opts.authMethod
-    ?? (opts.privateKeyText ? 'privateKeyText' : opts.privateKeyFile ? 'privateKeyFile' : 'password');
-
-  if (authMethod === 'password') {
-    if (!opts.password) throw createUserVisibleError('SSH 密码不能为空');
-    return undefined;
-  }
-
-  let privateKey: Buffer | string | undefined;
-  if (authMethod === 'privateKeyFile') {
-    const filePath = opts.privateKeyFile?.trim();
-    if (!filePath) throw createUserVisibleError('SSH 私钥文件不能为空');
-    try {
-      privateKey = fs.readFileSync(filePath);
-    } catch {
-      throw createUserVisibleError('无效的私钥文件/内容，请检查格式');
-    }
-  } else {
-    const privateKeyText = opts.privateKeyText?.trim();
-    if (!privateKeyText) throw createUserVisibleError('SSH 私钥内容不能为空');
-    privateKey = privateKeyText;
-  }
-
-  const { utils } = loadSsh2();
-  const parsed = utils.parseKey(privateKey, opts.passphrase);
-  if (parsed instanceof Error) {
-    throw createUserVisibleError(normalizePrivateKeyErrorMessage(parsed));
-  }
-
-  return privateKey;
-}
-
-/** 验证 SSH 配置并构造 ssh2 ConnectConfig */
-export function buildSshConfig(opts: SshTunnelOptions): SSHConfig {
-  if (!opts.host?.trim()) throw createUserVisibleError('SSH 主机不能为空');
-  if (!opts.user?.trim()) throw createUserVisibleError('SSH 用户名不能为空');
-
+/** 验证 SSH 配置 */
+function buildSshConfig(opts: SshTunnelOptions): SSHConfig {
+  if (!opts.host) throw new Error('SSH 主机不能为空');
+  if (!opts.user) throw new Error('SSH 用户名不能为空');
   const cfg: SSHConfig = {
-    host: opts.host.trim(),
+    host: opts.host,
     port: opts.port || 22,
-    username: opts.user.trim(),
-    readyTimeout: sshTimeoutMs(opts),
+    username: opts.user,
+    readyTimeout: 10000,
     keepaliveInterval: 30000
   };
-
-  const authMethod = opts.authMethod
-    ?? (opts.privateKeyText ? 'privateKeyText' : opts.privateKeyFile ? 'privateKeyFile' : 'password');
-
-  if (authMethod === 'password') {
-    if (!opts.password) throw createUserVisibleError('SSH 密码不能为空');
+  const method = opts.authMethod ?? (opts.privateKey ? 'key' : 'password');
+  if (method === 'password') {
+    if (!opts.password) throw new Error('SSH 密码不能为空');
     cfg.password = opts.password;
-    return cfg;
+  } else {
+    const key = readPrivateKey(opts.privateKey);
+    if (!key) throw new Error('SSH 私钥不能为空');
+    cfg.privateKey = key;
+    if (opts.passphrase) cfg.passphrase = opts.passphrase;
   }
-
-  const privateKey = readPrivateKeySource({ ...opts, authMethod });
-  if (!privateKey) throw createUserVisibleError('无效的私钥文件/内容，请检查格式');
-  cfg.privateKey = privateKey;
-  if (opts.passphrase) cfg.passphrase = opts.passphrase;
   return cfg;
-}
-
-async function connectSshClient(opts: SshTunnelOptions): Promise<SSHClientType> {
-  const sshConfig = buildSshConfig(opts);
-  const timeoutMs = sshTimeoutMs(opts);
-  const { Client } = loadSsh2();
-  const client = new Client();
-
-  try {
-    await new Promise<void>((resolve, reject) => {
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        reject(createUserVisibleError('SSH 连接超时'));
-        try { client.end(); } catch { /* ignore */ }
-      }, timeoutMs + 250);
-
-      const finish = (err?: unknown) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (err) reject(err);
-        else resolve();
-      };
-
-      client.once('ready', () => finish());
-      client.once('error', (err: Error) => finish(err));
-      client.connect(sshConfig);
-    });
-    return client;
-  } catch (err) {
-    try { client.removeAllListeners(); } catch { /* ignore */ }
-    try { client.end(); } catch { /* ignore */ }
-    throw createUserVisibleError(normalizeSshConnectErrorMessage(err, { host: opts.host, port: opts.port || 22 }));
-  }
-}
-
-async function verifyForwardAccess(client: SSHClientType, remoteHost: string, remotePort: number): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    client.forwardOut(LOCAL_BIND_HOST, 0, remoteHost, remotePort, (err: Error | undefined, stream: ClientChannel) => {
-      if (err) {
-        reject(createUserVisibleError(normalizeForwardErrorMessage(err, remoteHost, remotePort)));
-        return;
-      }
-      stream.once('close', () => resolve());
-      stream.end();
-    });
-  });
-}
-
-async function listenOnRandomLocalPort(localServer: net.Server): Promise<void> {
-  let attempt = 0;
-  let lastError: unknown = null;
-
-  while (attempt < MAX_LOCAL_PORT_RETRIES) {
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const onError = (err: Error) => {
-          localServer.off('listening', onListening);
-          reject(err);
-        };
-        const onListening = () => {
-          localServer.off('error', onError);
-          resolve();
-        };
-        localServer.once('error', onError);
-        localServer.once('listening', onListening);
-        localServer.listen(0, LOCAL_BIND_HOST);
-      });
-      return;
-    } catch (err: any) {
-      lastError = err;
-      if (err?.code !== 'EADDRINUSE') break;
-      attempt += 1;
-    }
-  }
-
-  throw createUserVisibleError(
-    lastError && isAlreadyLocalized(lastError)
-      ? lastError instanceof Error ? lastError.message : String(lastError)
-      : '无法分配本地端口，请检查本地端口资源'
-  );
-}
-
-async function notifyUnexpectedTunnelClose(connName: string): Promise<void> {
-  if (!unexpectedTunnelCloseHandler) return;
-  await unexpectedTunnelCloseHandler({
-    connName,
-    reason: `SSH 连接已断开，数据库连接 ${connName} 已自动关闭`
-  });
-}
-
-async function handleTunnelClientClose(connName: string, client: SSHClientType): Promise<void> {
-  const tunnel = tunnels.get(connName);
-  if (!tunnel || tunnel.client !== client) return;
-
-  tunnels.delete(connName);
-  try { tunnel.localServer.close(); } catch { /* ignore */ }
-
-  if (!tunnel.closing) {
-    await notifyUnexpectedTunnelClose(connName);
-  }
 }
 
 /**
  * 建立 SSH 隧道。
- * @param connName 连接名（用于复用 / 释放）
- * @param ssh SSH 配置
+ * @param connName  连接名（用于复用 / 释放）
+ * @param ssh       SSH 配置
  * @param remoteHost 真实数据库主机（远端可达，但本地不一定可达）
  * @param remotePort 真实数据库端口
  * @returns 本地 host/port，让数据库驱动改连本地端口
@@ -317,40 +134,53 @@ export async function ensureTunnel(
   remoteHost: string,
   remotePort: number
 ): Promise<{ host: string; port: number }> {
+  // 同一连接已存在隧道：直接复用
   const existing = tunnels.get(connName);
   if (existing && existing.remoteHost === remoteHost && existing.remotePort === remotePort) {
-    return { host: LOCAL_BIND_HOST, port: existing.localPort };
+    return { host: '127.0.0.1', port: existing.localPort };
   }
+  // 远端目标变了：先拆掉旧的
   if (existing) {
     await closeTunnel(connName);
   }
 
-  const client = await connectSshClient(ssh);
-  try {
-    await verifyForwardAccess(client, remoteHost, remotePort);
-  } catch (err) {
-    try { client.end(); } catch { /* ignore */ }
-    throw err;
-  }
+  const sshConfig = buildSshConfig(ssh);
 
+  const { Client } = loadSsh2();
+  const client = new Client();
+
+  // 1) 连接 SSH
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const onReady = () => { if (!settled) { settled = true; resolve(); } };
+    const onError = (e: Error) => { if (!settled) { settled = true; reject(e); } };
+    client.once('ready', onReady);
+    client.once('error', onError);
+    client.connect(sshConfig);
+  });
+
+  // 2) 在 127.0.0.1 上监听一个空闲端口
   const localServer = net.createServer();
+  localServer.on('error', (err) => {
+    // 出错就清理
+    // eslint-disable-next-line no-console
+    console.error(`[SSH 隧道] 本地监听错误 (${connName}):`, err.message);
+  });
+
   localServer.on('connection', (socket) => {
     client.forwardOut(
-      socket.remoteAddress || LOCAL_BIND_HOST,
+      socket.remoteAddress || '127.0.0.1',
       socket.remotePort || 0,
       remoteHost,
       remotePort,
       (err: Error | undefined, stream: ClientChannel) => {
         if (err) {
-          socket.destroy(createUserVisibleError(normalizeForwardErrorMessage(err, remoteHost, remotePort)));
+          socket.destroy();
           return;
         }
-
         socket.pipe(stream).pipe(socket);
-        const closeBoth = () => {
-          try { socket.destroy(); } catch { /* ignore */ }
-          try { stream.destroy(); } catch { /* ignore */ }
-        };
+        // 任一端关闭就关另一端
+        const closeBoth = () => { try { socket.destroy(); } catch { /*ignore*/ } try { stream.destroy(); } catch { /*ignore*/ } };
         socket.on('error', closeBoth);
         stream.on('error', closeBoth);
         socket.on('close', closeBoth);
@@ -359,56 +189,43 @@ export async function ensureTunnel(
     );
   });
 
-  try {
-    await listenOnRandomLocalPort(localServer);
-  } catch (err) {
-    try { localServer.close(); } catch { /* ignore */ }
-    try { client.end(); } catch { /* ignore */ }
-    throw err;
-  }
-
+  // listen on a random free port (port 0)
+  await new Promise<void>((resolve, reject) => {
+    localServer.once('error', reject);
+    localServer.listen(0, '127.0.0.1', () => {
+      localServer.removeListener('error', reject);
+      resolve();
+    });
+  });
   const addr = localServer.address();
   if (!addr || typeof addr === 'string') {
-    try { localServer.close(); } catch { /* ignore */ }
-    try { client.end(); } catch { /* ignore */ }
-    throw createUserVisibleError('无法分配本地端口，请检查本地端口资源');
+    localServer.close();
+    client.end();
+    throw new Error('无法分配本地端口');
   }
+  const localPort = addr.port;
 
-  const tunnel: Tunnel = {
-    client,
-    localServer,
-    localPort: addr.port,
-    remoteHost,
-    remotePort,
-    closing: false
-  };
-  tunnels.set(connName, tunnel);
+  tunnels.set(connName, { client, localServer, localPort, remoteHost, remotePort });
 
+  // SSH 客户端断了：清理
   client.on('close', () => {
-    void handleTunnelClientClose(connName, client);
+    const t = tunnels.get(connName);
+    if (t && t.client === client) {
+      try { t.localServer.close(); } catch { /* ignore */ }
+      tunnels.delete(connName);
+    }
   });
 
-  return { host: LOCAL_BIND_HOST, port: tunnel.localPort };
-}
-
-export async function testSshConnection(ssh: SshTunnelOptions): Promise<void> {
-  const client = await connectSshClient(ssh);
-  try {
-    client.end();
-  } catch {
-    /* ignore */
-  }
+  return { host: '127.0.0.1', port: localPort };
 }
 
 /** 拆除某连接的隧道 */
 export async function closeTunnel(connName: string): Promise<void> {
-  const tunnel = tunnels.get(connName);
-  if (!tunnel) return;
-
-  tunnel.closing = true;
+  const t = tunnels.get(connName);
+  if (!t) return;
   tunnels.delete(connName);
-  try { tunnel.localServer.close(); } catch { /* ignore */ }
-  try { tunnel.client.end(); } catch { /* ignore */ }
+  try { t.localServer.close(); } catch { /* ignore */ }
+  try { t.client.end(); } catch { /* ignore */ }
 }
 
 /** 关闭所有隧道（应用退出时调用） */

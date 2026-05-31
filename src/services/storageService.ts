@@ -10,26 +10,6 @@ type FileKey = 'settings' | 'queries' | 'preferences';
 
 const LS_PREFIX = 'navicat:';
 
-function sanitizeBrowserConnectionSecrets<T>(list: T): T {
-  if (!Array.isArray(list)) return list;
-  return list.map((item: any) => ({
-    ...item,
-    password: '',
-    ssh: item?.ssh ? {
-      ...item.ssh,
-      password: '',
-      privateKeyText: '',
-      passphrase: ''
-    } : item?.ssh,
-    ssl: item?.ssl ? {
-      ...item.ssl,
-      key: '',
-      cert: '',
-      ca: ''
-    } : item?.ssl
-  })) as T;
-}
-
 function inElectron(): boolean {
   return !!window.navicat?.storage;
 }
@@ -89,7 +69,7 @@ export async function saveConnections(list: any[]): Promise<void> {
     catch (e) { console.warn('[storage] save connections failed', e); }
     return;
   }
-  try { localStorage.setItem(LS_PREFIX + 'connections', JSON.stringify(sanitizeBrowserConnectionSecrets(list))); }
+  try { localStorage.setItem(LS_PREFIX + 'connections', JSON.stringify(list)); }
   catch (e) { console.warn('[storage] localStorage save failed', e); }
 }
 
