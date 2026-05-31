@@ -2,7 +2,6 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 export interface DbApi {
   test(cfg: { type: string; host: string; port: number; user: string; password: string; database?: string; ssl?: any; ssh?: any; http?: any }): Promise<{ ok: boolean; error?: string }>;
-  testSsh(cfg: { ssh: any }): Promise<{ ok: boolean; error?: string }>;
   open(cfg: { name: string; type: string; host: string; port: number; user: string; password: string; database?: string; ssl?: any; ssh?: any; http?: any }): Promise<{ ok: boolean; error?: string }>;
   close(name: string): Promise<{ ok: boolean }>;
   listDatabases(name: string): Promise<string[]>;
@@ -63,12 +62,10 @@ export interface DbApi {
   listUserGrants(name: string, user: string, host?: string): Promise<string[]>;
   grantPrivileges(name: string, change: { user: string; host?: string; privileges: string[] | 'ALL'; db?: string; table?: string; withGrantOption?: boolean }): Promise<{ ok: boolean; error?: string }>;
   revokePrivileges(name: string, change: { user: string; host?: string; privileges: string[] | 'ALL'; db?: string; table?: string; withGrantOption?: boolean }): Promise<{ ok: boolean; error?: string }>;
-  onConnectionEvent(listener: (event: { type: 'ssh-disconnected'; name: string; reason: string }) => void): () => void;
 }
 
 const dbApi: DbApi = {
   test: (cfg) => ipcRenderer.invoke('db:test', cfg),
-  testSsh: (cfg) => ipcRenderer.invoke('db:testSsh', cfg),
   open: (cfg) => ipcRenderer.invoke('db:open', cfg),
   close: (name) => ipcRenderer.invoke('db:close', name),
   listDatabases: (name) => ipcRenderer.invoke('db:listDatabases', name),
@@ -123,12 +120,7 @@ const dbApi: DbApi = {
   setUserLocked: (name, user, locked, host) => ipcRenderer.invoke('db:setUserLocked', name, user, locked, host),
   listUserGrants: (name, user, host) => ipcRenderer.invoke('db:listUserGrants', name, user, host),
   grantPrivileges: (name, change) => ipcRenderer.invoke('db:grantPrivileges', name, change),
-  revokePrivileges: (name, change) => ipcRenderer.invoke('db:revokePrivileges', name, change),
-  onConnectionEvent: (listener) => {
-    const wrapped = (_event: unknown, payload: { type: 'ssh-disconnected'; name: string; reason: string }) => listener(payload);
-    ipcRenderer.on('db:connection-event', wrapped);
-    return () => ipcRenderer.off('db:connection-event', wrapped);
-  }
+  revokePrivileges: (name, change) => ipcRenderer.invoke('db:revokePrivileges', name, change)
 };
 
 export interface StorageApi {
@@ -141,7 +133,6 @@ export interface StorageApi {
 
 export interface FileApi {
   chooseExportDirectory(): Promise<string | null>;
-  chooseOpenFile(options?: { title?: string; filters?: Array<{ name: string; extensions: string[] }> }): Promise<string | null>;
   writeExportFile(directory: string, filename: string, data: string | Uint8Array): Promise<{ ok: boolean; path: string }>;
   startExportFile(directory: string, filename: string): Promise<{ id: string; path: string }>;
   appendExportFile(id: string, chunk: string | Uint8Array): Promise<{ ok: boolean }>;
@@ -159,7 +150,6 @@ const storageApi: StorageApi = {
 
 const fileApi: FileApi = {
   chooseExportDirectory: () => ipcRenderer.invoke('file:chooseExportDirectory'),
-  chooseOpenFile: (options) => ipcRenderer.invoke('file:chooseOpenFile', options),
   writeExportFile: (directory, filename, data) => ipcRenderer.invoke('file:writeExportFile', directory, filename, data),
   startExportFile: (directory, filename) => ipcRenderer.invoke('file:startExportFile', directory, filename),
   appendExportFile: (id, chunk) => ipcRenderer.invoke('file:appendExportFile', id, chunk),

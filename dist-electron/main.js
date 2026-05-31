@@ -1,74 +1,2261 @@
-"use strict";var fn=Object.create;var Sr=Object.defineProperty;var pn=Object.getOwnPropertyDescriptor;var mn=Object.getOwnPropertyNames;var dn=Object.getPrototypeOf,Sn=Object.prototype.hasOwnProperty;var An=(e,r,t,n)=>{if(r&&typeof r=="object"||typeof r=="function")for(let s of mn(r))!Sn.call(e,s)&&s!==t&&Sr(e,s,{get:()=>r[s],enumerable:!(n=pn(r,s))||n.enumerable});return e};var Tn=(e,r,t)=>(t=e!=null?fn(dn(e)):{},An(r||!e||!e.__esModule?Sr(t,"default",{value:e,enumerable:!0}):t,e));const h=require("electron"),ye=require("node:path"),Te=require("node:fs"),kt=require("mysql2/promise"),yn=require("node:net"),hn=require("pg"),Rn=require("sql.js"),Nn=require("mssql"),K=require("mongodb"),wn=require("ioredis"),sr=require("node:fs/promises"),Ar=require("node:os"),ft=require("node:crypto");function vt(e){const r=Object.create(null,{[Symbol.toStringTag]:{value:"Module"}});if(e){for(const t in e)if(t!=="default"){const n=Object.getOwnPropertyDescriptor(e,t);Object.defineProperty(r,t,n.get?n:{enumerable:!0,get:()=>e[t]})}}return r.default=e,Object.freeze(r)}const Le=vt(ye),le=vt(Te),gn=vt(yn),$t=vt(Nn);function On(e){if(e==null)return null;if(Buffer.isBuffer(e))return`0x${e.toString("hex").toUpperCase()}`;if(e instanceof Date)return e.toISOString().replace("T"," ").replace("Z","").slice(0,19);if(typeof e=="bigint")return e.toString();if(typeof e=="object")try{return JSON.stringify(e)}catch{return String(e)}return e}function V(e){const r={};for(const[t,n]of Object.entries(e))r[t]=On(n);return r}function ge(e){const r=[];let t="",n=!1,s=!1,a=!1,o=!1,c=!1;for(let u=0;u<e.length;u++){const l=e[u],E=e[u+1];if(o){t+=l,l===`
-`&&(o=!1);continue}if(c){t+=l,l==="*"&&E==="/"&&(t+=E,u++,c=!1);continue}if(n){if(t+=l,l==="\\"&&E){t+=E,u++;continue}l==="'"&&(n=!1);continue}if(s){if(t+=l,l==="\\"&&E){t+=E,u++;continue}l==='"'&&(s=!1);continue}if(a){t+=l,l==="`"&&(a=!1);continue}if(l==="-"&&E==="-"){o=!0,t+=l;continue}if(l==="/"&&E==="*"){c=!0,t+=l+E,u++;continue}if(l==="'"){n=!0,t+=l;continue}if(l==='"'){s=!0,t+=l;continue}if(l==="`"){a=!0,t+=l;continue}if(l===";"){const f=t.trim();f&&r.push(f),t="";continue}t+=l}const i=t.trim();return i&&r.push(i),r}function Re(e){return e==null?"NULL":typeof e=="number"?String(e):typeof e=="boolean"?e?"1":"0":`'${String(e).replace(/\\/g,"\\\\").replace(/'/g,"''").replace(/\r?\n/g,"\\n").replace(/\r/g,"\\r").replace(/\t/g,"\\t").replace(/\0/g,"\\0")}'`}const yt="127.0.0.1",Tr=10,_n=5;let qt=null;function Qr(){return qt||(qt=require("ssh2")),qt}function Cn(e){return/-----BEGIN [A-Z ]+-----/.test(e)}function Ft(e){if(!e)return;const r=e.trim();if(r){if(Cn(r))return r;try{return le.readFileSync(r)}catch(t){throw new Error(`读取 PEM 文件失败: ${r}: ${t.message}`)}}}function $e(e,r){return!e||!e.enabled?null:{key:Ft(e.key),cert:Ft(e.cert),ca:Ft(e.ca),rejectUnauthorized:e.rejectUnauthorized!==!1,servername:e.servername||r}}const rt=new Map;let ar=null;function Ln(e){ar=e}function Jr(e){const r=Number(e.timeoutSeconds??Tr)||Tr;return Math.max(1,r)*1e3}function me(e){const r=new Error(e);return r.name="UserVisibleSshError",r}function mr(e){const r=e instanceof Error?e.message:String(e??"");return/^(SSH |无法连接到 SSH 服务器|无效的私钥文件\/内容|私钥口令错误|无法分配本地端口)/.test(r)}function zr(e){const r=e instanceof Error?e.message:String(e??"");return/bad passphrase|no passphrase|unable to authenticate data/i.test(r)?"私钥口令错误":"无效的私钥文件/内容，请检查格式"}function $n(e,r){if(mr(e))return e instanceof Error?e.message:String(e);const t=e instanceof Error?e.message:String(e??"");return/bad passphrase|no passphrase|unable to authenticate data|Cannot parse privateKey/i.test(t)?zr(e):/Timed out|timeout/i.test(t)?"SSH 连接超时":/All configured authentication methods failed|authentication failed|permission denied|userauth/i.test(t)?"SSH 认证失败：用户名或密码/密钥错误":/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|getaddrinfo|No route to host/i.test(t)?`无法连接到 SSH 服务器 [${r.host}]:[${r.port}]，请检查地址和网络`:`无法连接到 SSH 服务器 [${r.host}]:[${r.port}]，请检查地址和网络`}function Xr(e,r,t){return mr(e)?e instanceof Error?e.message:String(e):`SSH 隧道建立失败：无法从 SSH 服务器访问 [${r}]:[${t}]，请检查数据库地址是否可达`}function In(e){var a,o;const r=e.authMethod??(e.privateKeyText?"privateKeyText":e.privateKeyFile?"privateKeyFile":"password");if(r==="password"){if(!e.password)throw me("SSH 密码不能为空");return}let t;if(r==="privateKeyFile"){const c=(a=e.privateKeyFile)==null?void 0:a.trim();if(!c)throw me("SSH 私钥文件不能为空");try{t=le.readFileSync(c)}catch{throw me("无效的私钥文件/内容，请检查格式")}}else{const c=(o=e.privateKeyText)==null?void 0:o.trim();if(!c)throw me("SSH 私钥内容不能为空");t=c}const{utils:n}=Qr(),s=n.parseKey(t,e.passphrase);if(s instanceof Error)throw me(zr(s));return t}function Mn(e){var s,a;if(!((s=e.host)!=null&&s.trim()))throw me("SSH 主机不能为空");if(!((a=e.user)!=null&&a.trim()))throw me("SSH 用户名不能为空");const r={host:e.host.trim(),port:e.port||22,username:e.user.trim(),readyTimeout:Jr(e),keepaliveInterval:3e4},t=e.authMethod??(e.privateKeyText?"privateKeyText":e.privateKeyFile?"privateKeyFile":"password");if(t==="password"){if(!e.password)throw me("SSH 密码不能为空");return r.password=e.password,r}const n=In({...e,authMethod:t});if(!n)throw me("无效的私钥文件/内容，请检查格式");return r.privateKey=n,e.passphrase&&(r.passphrase=e.passphrase),r}async function Zr(e){const r=Mn(e),t=Jr(e),{Client:n}=Qr(),s=new n;try{return await new Promise((a,o)=>{let c=!1;const i=setTimeout(()=>{if(!c){c=!0,o(me("SSH 连接超时"));try{s.end()}catch{}}},t+250),u=l=>{c||(c=!0,clearTimeout(i),l?o(l):a())};s.once("ready",()=>u()),s.once("error",l=>u(l)),s.connect(r)}),s}catch(a){try{s.removeAllListeners()}catch{}try{s.end()}catch{}throw me($n(a,{host:e.host,port:e.port||22}))}}async function Dn(e,r,t){await new Promise((n,s)=>{e.forwardOut(yt,0,r,t,(a,o)=>{if(a){s(me(Xr(a,r,t)));return}o.once("close",()=>n()),o.end()})})}async function bn(e){let r=0,t=null;for(;r<_n;)try{await new Promise((n,s)=>{const a=c=>{e.off("listening",o),s(c)},o=()=>{e.off("error",a),n()};e.once("error",a),e.once("listening",o),e.listen(0,yt)});return}catch(n){if(t=n,(n==null?void 0:n.code)!=="EADDRINUSE")break;r+=1}throw me(t&&mr(t)?t instanceof Error?t.message:String(t):"无法分配本地端口，请检查本地端口资源")}async function kn(e){ar&&await ar({connName:e,reason:`SSH 连接已断开，数据库连接 ${e} 已自动关闭`})}async function Un(e,r){const t=rt.get(e);if(!(!t||t.client!==r)){rt.delete(e);try{t.localServer.close()}catch{}t.closing||await kn(e)}}async function en(e,r,t,n){const s=rt.get(e);if(s&&s.remoteHost===t&&s.remotePort===n)return{host:yt,port:s.localPort};s&&await Nt(e);const a=await Zr(r);try{await Dn(a,t,n)}catch(u){try{a.end()}catch{}throw u}const o=gn.createServer();o.on("connection",u=>{a.forwardOut(u.remoteAddress||yt,u.remotePort||0,t,n,(l,E)=>{if(l){u.destroy(me(Xr(l,t,n)));return}u.pipe(E).pipe(u);const f=()=>{try{u.destroy()}catch{}try{E.destroy()}catch{}};u.on("error",f),E.on("error",f),u.on("close",f),E.on("close",f)})});try{await bn(o)}catch(u){try{o.close()}catch{}try{a.end()}catch{}throw u}const c=o.address();if(!c||typeof c=="string"){try{o.close()}catch{}try{a.end()}catch{}throw me("无法分配本地端口，请检查本地端口资源")}const i={client:a,localServer:o,localPort:c.port,remoteHost:t,remotePort:n,closing:!1};return rt.set(e,i),a.on("close",()=>{Un(e,a)}),{host:yt,port:i.localPort}}async function Bn(e){const r=await Zr(e);try{r.end()}catch{}}async function Nt(e){const r=rt.get(e);if(r){r.closing=!0,rt.delete(e);try{r.localServer.close()}catch{}try{r.client.end()}catch{}}}async function vn(){for(const e of Array.from(rt.keys()))await Nt(e)}const Ge=new Map,xt=new Map;function U(e){const r=Ge.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}const Pn={type:"MySQL",async test(e){let r;try{const t=$e(e.ssl,e.host);return r=await kt.createConnection({host:e.host,port:e.port,user:e.user,password:e.password,connectTimeout:5e3,...t?{ssl:t}:{}}),await r.query("SELECT 1"),await r.end(),{ok:!0}}catch(t){try{await(r==null?void 0:r.end())}catch{}return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){if(Ge.has(e.name))return{ok:!0};try{const r=$e(e.ssl,e.host),t=kt.createPool({host:e.host,port:e.port,user:e.user,password:e.password,database:e.database,connectionLimit:5,waitForConnections:!0,multipleStatements:!0,connectTimeout:5e3,dateStrings:!0,...r?{ssl:r}:{}}),n=await t.getConnection();return await n.query("SELECT 1"),n.release(),Ge.set(e.name,t),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=Ge.get(e);if(r){try{await r.end()}catch{}Ge.delete(e)}},async listDatabases(e){const[r]=await U(e).query("SHOW DATABASES");return r.map(t=>t.Database)},async listTables(e,r){const[t]=await U(e).query(`SELECT TABLE_NAME, TABLE_ROWS, ENGINE, TABLE_COMMENT, CREATE_TIME
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+const electron = require("electron");
+const path = require("node:path");
+const fs = require("node:fs");
+const mysql = require("mysql2/promise");
+const net = require("node:net");
+const pg = require("pg");
+const initSqlJs = require("sql.js");
+const sql = require("mssql");
+const mongodb = require("mongodb");
+const IORedis = require("ioredis");
+const fs$1 = require("node:fs/promises");
+const os = require("node:os");
+const crypto = require("node:crypto");
+function _interopNamespaceDefault(e) {
+  const n = Object.create(null, { [Symbol.toStringTag]: { value: "Module" } });
+  if (e) {
+    for (const k in e) {
+      if (k !== "default") {
+        const d = Object.getOwnPropertyDescriptor(e, k);
+        Object.defineProperty(n, k, d.get ? d : {
+          enumerable: true,
+          get: () => e[k]
+        });
+      }
+    }
+  }
+  n.default = e;
+  return Object.freeze(n);
+}
+const path__namespace = /* @__PURE__ */ _interopNamespaceDefault(path);
+const fs__namespace = /* @__PURE__ */ _interopNamespaceDefault(fs);
+const net__namespace = /* @__PURE__ */ _interopNamespaceDefault(net);
+const sql__namespace = /* @__PURE__ */ _interopNamespaceDefault(sql);
+function serializeValue(v) {
+  if (v == null) return null;
+  if (Buffer.isBuffer(v)) return `0x${v.toString("hex").toUpperCase()}`;
+  if (v instanceof Date) return v.toISOString().replace("T", " ").replace("Z", "").slice(0, 19);
+  if (typeof v === "bigint") return v.toString();
+  if (typeof v === "object") {
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return String(v);
+    }
+  }
+  return v;
+}
+function serializeRow(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) out[k] = serializeValue(v);
+  return out;
+}
+function splitSQLStatements(sql2) {
+  const out = [];
+  let buf = "";
+  let inSingle = false, inDouble = false, inBacktick = false;
+  let inLineComment = false, inBlockComment = false;
+  for (let i = 0; i < sql2.length; i++) {
+    const ch = sql2[i];
+    const next = sql2[i + 1];
+    if (inLineComment) {
+      buf += ch;
+      if (ch === "\n") inLineComment = false;
+      continue;
+    }
+    if (inBlockComment) {
+      buf += ch;
+      if (ch === "*" && next === "/") {
+        buf += next;
+        i++;
+        inBlockComment = false;
+      }
+      continue;
+    }
+    if (inSingle) {
+      buf += ch;
+      if (ch === "\\" && next) {
+        buf += next;
+        i++;
+        continue;
+      }
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      buf += ch;
+      if (ch === "\\" && next) {
+        buf += next;
+        i++;
+        continue;
+      }
+      if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inBacktick) {
+      buf += ch;
+      if (ch === "`") inBacktick = false;
+      continue;
+    }
+    if (ch === "-" && next === "-") {
+      inLineComment = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      inBlockComment = true;
+      buf += ch + next;
+      i++;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === "`") {
+      inBacktick = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === ";") {
+      const stmt = buf.trim();
+      if (stmt) out.push(stmt);
+      buf = "";
+      continue;
+    }
+    buf += ch;
+  }
+  const last = buf.trim();
+  if (last) out.push(last);
+  return out;
+}
+function escapeSqlValue(v) {
+  if (v === null || v === void 0) return "NULL";
+  if (typeof v === "number") return String(v);
+  if (typeof v === "boolean") return v ? "1" : "0";
+  const s = String(v);
+  return `'${s.replace(/\\/g, "\\\\").replace(/'/g, "''").replace(/\r?\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/\0/g, "\\0")}'`;
+}
+let _ssh2 = null;
+function loadSsh2() {
+  if (!_ssh2) {
+    _ssh2 = require("ssh2");
+  }
+  return _ssh2;
+}
+function looksLikePem(v) {
+  return /-----BEGIN [A-Z ]+-----/.test(v);
+}
+function readPem(v) {
+  if (!v) return void 0;
+  const trimmed = v.trim();
+  if (!trimmed) return void 0;
+  if (looksLikePem(trimmed)) return trimmed;
+  try {
+    return fs__namespace.readFileSync(trimmed);
+  } catch (e) {
+    throw new Error(`读取 PEM 文件失败: ${trimmed}: ${e.message}`);
+  }
+}
+function buildTlsOptions(ssl, host) {
+  if (!ssl || !ssl.enabled) return null;
+  return {
+    key: readPem(ssl.key),
+    cert: readPem(ssl.cert),
+    ca: readPem(ssl.ca),
+    rejectUnauthorized: ssl.rejectUnauthorized !== false,
+    servername: ssl.servername || host
+  };
+}
+const tunnels = /* @__PURE__ */ new Map();
+function readPrivateKey(input) {
+  if (!input) return void 0;
+  const trimmed = input.trim();
+  if (!trimmed) return void 0;
+  if (/-----BEGIN/.test(trimmed)) return trimmed;
+  try {
+    return fs__namespace.readFileSync(trimmed);
+  } catch (e) {
+    throw new Error(`读取 SSH 私钥失败: ${trimmed}: ${e.message}`);
+  }
+}
+function buildSshConfig(opts) {
+  if (!opts.host) throw new Error("SSH 主机不能为空");
+  if (!opts.user) throw new Error("SSH 用户名不能为空");
+  const cfg = {
+    host: opts.host,
+    port: opts.port || 22,
+    username: opts.user,
+    readyTimeout: 1e4,
+    keepaliveInterval: 3e4
+  };
+  const method = opts.authMethod ?? (opts.privateKey ? "key" : "password");
+  if (method === "password") {
+    if (!opts.password) throw new Error("SSH 密码不能为空");
+    cfg.password = opts.password;
+  } else {
+    const key = readPrivateKey(opts.privateKey);
+    if (!key) throw new Error("SSH 私钥不能为空");
+    cfg.privateKey = key;
+    if (opts.passphrase) cfg.passphrase = opts.passphrase;
+  }
+  return cfg;
+}
+async function ensureTunnel(connName, ssh, remoteHost, remotePort) {
+  const existing = tunnels.get(connName);
+  if (existing && existing.remoteHost === remoteHost && existing.remotePort === remotePort) {
+    return { host: "127.0.0.1", port: existing.localPort };
+  }
+  if (existing) {
+    await closeTunnel(connName);
+  }
+  const sshConfig = buildSshConfig(ssh);
+  const { Client } = loadSsh2();
+  const client = new Client();
+  await new Promise((resolve, reject) => {
+    let settled = false;
+    const onReady = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+    const onError = (e) => {
+      if (!settled) {
+        settled = true;
+        reject(e);
+      }
+    };
+    client.once("ready", onReady);
+    client.once("error", onError);
+    client.connect(sshConfig);
+  });
+  const localServer = net__namespace.createServer();
+  localServer.on("error", (err) => {
+    console.error(`[SSH 隧道] 本地监听错误 (${connName}):`, err.message);
+  });
+  localServer.on("connection", (socket) => {
+    client.forwardOut(
+      socket.remoteAddress || "127.0.0.1",
+      socket.remotePort || 0,
+      remoteHost,
+      remotePort,
+      (err, stream) => {
+        if (err) {
+          socket.destroy();
+          return;
+        }
+        socket.pipe(stream).pipe(socket);
+        const closeBoth = () => {
+          try {
+            socket.destroy();
+          } catch {
+          }
+          try {
+            stream.destroy();
+          } catch {
+          }
+        };
+        socket.on("error", closeBoth);
+        stream.on("error", closeBoth);
+        socket.on("close", closeBoth);
+        stream.on("close", closeBoth);
+      }
+    );
+  });
+  await new Promise((resolve, reject) => {
+    localServer.once("error", reject);
+    localServer.listen(0, "127.0.0.1", () => {
+      localServer.removeListener("error", reject);
+      resolve();
+    });
+  });
+  const addr = localServer.address();
+  if (!addr || typeof addr === "string") {
+    localServer.close();
+    client.end();
+    throw new Error("无法分配本地端口");
+  }
+  const localPort = addr.port;
+  tunnels.set(connName, { client, localServer, localPort, remoteHost, remotePort });
+  client.on("close", () => {
+    const t = tunnels.get(connName);
+    if (t && t.client === client) {
+      try {
+        t.localServer.close();
+      } catch {
+      }
+      tunnels.delete(connName);
+    }
+  });
+  return { host: "127.0.0.1", port: localPort };
+}
+async function closeTunnel(connName) {
+  const t = tunnels.get(connName);
+  if (!t) return;
+  tunnels.delete(connName);
+  try {
+    t.localServer.close();
+  } catch {
+  }
+  try {
+    t.client.end();
+  } catch {
+  }
+}
+async function closeAllTunnels() {
+  for (const name of Array.from(tunnels.keys())) {
+    await closeTunnel(name);
+  }
+}
+const pools$4 = /* @__PURE__ */ new Map();
+const runningQueries$8 = /* @__PURE__ */ new Map();
+function getPool$4(name) {
+  const pool = pools$4.get(name);
+  if (!pool) throw new Error(`连接 "${name}" 未打开`);
+  return pool;
+}
+const MysqlDriver = {
+  type: "MySQL",
+  async test(cfg) {
+    let conn;
+    try {
+      const ssl = buildTlsOptions(cfg.ssl, cfg.host);
+      conn = await mysql.createConnection({
+        host: cfg.host,
+        port: cfg.port,
+        user: cfg.user,
+        password: cfg.password,
+        connectTimeout: 5e3,
+        ...ssl ? { ssl } : {}
+      });
+      await conn.query("SELECT 1");
+      await conn.end();
+      return { ok: true };
+    } catch (e) {
+      try {
+        await (conn == null ? void 0 : conn.end());
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (pools$4.has(cfg.name)) return { ok: true };
+    try {
+      const ssl = buildTlsOptions(cfg.ssl, cfg.host);
+      const pool = mysql.createPool({
+        host: cfg.host,
+        port: cfg.port,
+        user: cfg.user,
+        password: cfg.password,
+        database: cfg.database,
+        connectionLimit: 5,
+        waitForConnections: true,
+        multipleStatements: true,
+        connectTimeout: 5e3,
+        dateStrings: true,
+        ...ssl ? { ssl } : {}
+      });
+      const c = await pool.getConnection();
+      await c.query("SELECT 1");
+      c.release();
+      pools$4.set(cfg.name, pool);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const pool = pools$4.get(name);
+    if (pool) {
+      try {
+        await pool.end();
+      } catch {
+      }
+      pools$4.delete(name);
+    }
+  },
+  async listDatabases(name) {
+    const [rows] = await getPool$4(name).query("SHOW DATABASES");
+    return rows.map((r) => r.Database);
+  },
+  async listTables(name, db) {
+    const [rows] = await getPool$4(name).query(
+      `SELECT TABLE_NAME, TABLE_ROWS, ENGINE, TABLE_COMMENT, CREATE_TIME
        FROM information_schema.TABLES
        WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'
-       ORDER BY TABLE_NAME`,[r]);return t.map(n=>({name:n.TABLE_NAME,rows:Number(n.TABLE_ROWS??0),engine:n.ENGINE??"",comment:n.TABLE_COMMENT??"",createdAt:n.CREATE_TIME?String(n.CREATE_TIME):""}))},async listViews(e,r){const[t]=await U(e).query("SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME",[r]);return t.map(n=>n.TABLE_NAME)},async listFunctions(e,r){const[t]=await U(e).query(`SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES
-       WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_NAME`,[r]),n=[],s=[];return t.forEach(a=>{const o=a.ROUTINE_NAME;a.ROUTINE_TYPE==="FUNCTION"?n.push(o):s.push(o)}),{functions:n,procedures:s}},async getTableColumns(e,r,t){const[n]=await U(e).query(`SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, COLUMN_COMMENT,
+       ORDER BY TABLE_NAME`,
+      [db]
+    );
+    return rows.map((r) => ({
+      name: r.TABLE_NAME,
+      rows: Number(r.TABLE_ROWS ?? 0),
+      engine: r.ENGINE ?? "",
+      comment: r.TABLE_COMMENT ?? "",
+      createdAt: r.CREATE_TIME ? String(r.CREATE_TIME) : ""
+    }));
+  },
+  async listViews(name, db) {
+    const [rows] = await getPool$4(name).query(
+      `SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`,
+      [db]
+    );
+    return rows.map((r) => r.TABLE_NAME);
+  },
+  async listFunctions(name, db) {
+    const [rows] = await getPool$4(name).query(
+      `SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES
+       WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_NAME`,
+      [db]
+    );
+    const functions = [];
+    const procedures = [];
+    rows.forEach((r) => {
+      const n = r.ROUTINE_NAME;
+      if (r.ROUTINE_TYPE === "FUNCTION") functions.push(n);
+      else procedures.push(n);
+    });
+    return { functions, procedures };
+  },
+  async getTableColumns(name, db, table) {
+    const [rows] = await getPool$4(name).query(
+      `SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, COLUMN_COMMENT,
               COLUMN_DEFAULT, EXTRA, CHARACTER_SET_NAME, COLLATION_NAME, ORDINAL_POSITION
        FROM information_schema.COLUMNS
        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
-       ORDER BY ORDINAL_POSITION`,[r,t]);return n.map(s=>{const a=String(s.COLUMN_TYPE??"").toLowerCase(),o=String(s.EXTRA??"").toLowerCase();return{name:s.COLUMN_NAME,type:s.COLUMN_TYPE,nullable:s.IS_NULLABLE==="YES",pk:s.COLUMN_KEY==="PRI",comment:s.COLUMN_COMMENT??"",defaultValue:s.COLUMN_DEFAULT===null?null:String(s.COLUMN_DEFAULT),autoIncrement:o.includes("auto_increment"),unsigned:/ unsigned/.test(a)||a.endsWith("unsigned"),zerofill:/zerofill/.test(a),virtual:/virtual generated|stored generated/.test(o),charset:s.CHARACTER_SET_NAME?String(s.CHARACTER_SET_NAME):null,collation:s.COLLATION_NAME?String(s.COLLATION_NAME):null}})},async getTableIndexes(e,r,t){const[n]=await U(e).query(`SHOW INDEX FROM \`${r}\`.\`${t}\``),s=new Map;for(const o of n){const c=String(o.Key_name),i=String(o.Column_name),u=String(o.Index_type??"BTREE"),l=Number(o.Non_unique??1)===1,E=String(o.Index_comment??"");let f=s.get(c);f||(f={name:c,type:u,method:u,unique:!l,columns:[],comment:E},s.set(c,f)),f.columns.push(i)}const a=Array.from(s.values());return a.sort((o,c)=>o.name==="PRIMARY"?-1:c.name==="PRIMARY"?1:o.name.localeCompare(c.name)),a},async getTableForeignKeys(e,r,t){const[n]=await U(e).query(`SELECT k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA,
+       ORDER BY ORDINAL_POSITION`,
+      [db, table]
+    );
+    return rows.map((r) => {
+      const colType = String(r.COLUMN_TYPE ?? "").toLowerCase();
+      const extra = String(r.EXTRA ?? "").toLowerCase();
+      return {
+        name: r.COLUMN_NAME,
+        type: r.COLUMN_TYPE,
+        nullable: r.IS_NULLABLE === "YES",
+        pk: r.COLUMN_KEY === "PRI",
+        comment: r.COLUMN_COMMENT ?? "",
+        defaultValue: r.COLUMN_DEFAULT === null ? null : String(r.COLUMN_DEFAULT),
+        autoIncrement: extra.includes("auto_increment"),
+        unsigned: / unsigned/.test(colType) || colType.endsWith("unsigned"),
+        zerofill: /zerofill/.test(colType),
+        virtual: /virtual generated|stored generated/.test(extra),
+        charset: r.CHARACTER_SET_NAME ? String(r.CHARACTER_SET_NAME) : null,
+        collation: r.COLLATION_NAME ? String(r.COLLATION_NAME) : null
+      };
+    });
+  },
+  async getTableIndexes(name, db, table) {
+    const [rows] = await getPool$4(name).query(
+      `SHOW INDEX FROM \`${db}\`.\`${table}\``
+    );
+    const grouped = /* @__PURE__ */ new Map();
+    for (const r of rows) {
+      const keyName = String(r.Key_name);
+      const colName = String(r.Column_name);
+      const indexType = String(r.Index_type ?? "BTREE");
+      const nonUnique = Number(r.Non_unique ?? 1) === 1;
+      const comment = String(r.Index_comment ?? "");
+      let g = grouped.get(keyName);
+      if (!g) {
+        g = {
+          name: keyName,
+          type: indexType,
+          method: indexType,
+          unique: !nonUnique,
+          columns: [],
+          comment
+        };
+        grouped.set(keyName, g);
+      }
+      g.columns.push(colName);
+    }
+    const out = Array.from(grouped.values());
+    out.sort((a, b) => {
+      if (a.name === "PRIMARY") return -1;
+      if (b.name === "PRIMARY") return 1;
+      return a.name.localeCompare(b.name);
+    });
+    return out;
+  },
+  async getTableForeignKeys(name, db, table) {
+    const [rows] = await getPool$4(name).query(
+      `SELECT k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA,
               k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, k.ORDINAL_POSITION,
               r.UPDATE_RULE, r.DELETE_RULE
        FROM information_schema.KEY_COLUMN_USAGE k
        LEFT JOIN information_schema.REFERENTIAL_CONSTRAINTS r
          ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
        WHERE k.TABLE_SCHEMA = ? AND k.TABLE_NAME = ? AND k.REFERENCED_TABLE_NAME IS NOT NULL
-       ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION`,[r,t]),s=new Map;for(const a of n){const o=String(a.CONSTRAINT_NAME);let c=s.get(o);c||(c={name:o,columns:[],referencedSchema:a.REFERENCED_TABLE_SCHEMA?String(a.REFERENCED_TABLE_SCHEMA):void 0,referencedTable:String(a.REFERENCED_TABLE_NAME),referencedColumns:[],onUpdate:a.UPDATE_RULE?String(a.UPDATE_RULE):void 0,onDelete:a.DELETE_RULE?String(a.DELETE_RULE):void 0},s.set(o,c)),c.columns.push(String(a.COLUMN_NAME)),c.referencedColumns.push(String(a.REFERENCED_COLUMN_NAME))}return Array.from(s.values())},async getTableData(e,r,t,n,s){var l;const a=U(e),o=Math.max(0,(n-1)*s),[c]=await a.query(`SELECT COUNT(*) AS c FROM \`${r}\`.\`${t}\``),i=Number(((l=c[0])==null?void 0:l.c)??0),[u]=await a.query(`SELECT * FROM \`${r}\`.\`${t}\` LIMIT ? OFFSET ?`,[s,o]);return{rows:u.map(V),total:i}},async getAllTableData(e,r,t){const[n]=await U(e).query(`SELECT * FROM \`${r}\`.\`${t}\``);return n.map(V)},async execute(e,r,t){const n=U(e);try{const s=await n.getConnection();t&&await s.query(`USE \`${t}\``);const[a,o]=await s.query(r);return s.release(),Array.isArray(a)?{rows:a.map(V),columns:(o==null?void 0:o.map(c=>c.name))??[]}:{affectedRows:a.affectedRows??0}}catch(s){return{error:(s==null?void 0:s.message)??String(s)}}},async executeCancellable(e,r,t,n){var o;const a=await U(e).getConnection();try{const[c]=await a.query("SELECT CONNECTION_ID() AS id"),i=Number(((o=c[0])==null?void 0:o.id)??0);xt.set(n,{conn:a,connId:i}),t&&await a.query(`USE \`${t}\``);const[u,l]=await a.query(r);return Array.isArray(u)?{rows:u.map(V),columns:(l==null?void 0:l.map(E=>E.name))??[]}:{affectedRows:u.affectedRows??0}}catch(c){return{error:(c==null?void 0:c.message)??String(c)}}finally{xt.delete(n);try{a.release()}catch{}}},async cancelQuery(e,r){const t=xt.get(r);if(!t)return{ok:!1,error:"没有匹配的运行中查询"};try{return await U(e).query(`KILL QUERY ${t.connId}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async executeScript(e,r,t){const n=U(e),s=ge(r),a=[];let o=0,c=0;const i=await n.getConnection();try{t&&await i.query(`USE \`${t}\``);for(const u of s)try{const[l]=await i.query(u);Array.isArray(l)?a.push({sql:u,ok:!0,rowCount:l.length}):a.push({sql:u,ok:!0,affectedRows:l.affectedRows??0}),o++}catch(l){a.push({sql:u,ok:!1,error:(l==null?void 0:l.message)??String(l)}),c++}}finally{i.release()}return{results:a,totalOk:o,totalFail:c}},async getCreateTableDDL(e,r,t){const[n]=await U(e).query(`SHOW CREATE TABLE \`${r}\`.\`${t}\``);if(!n[0])throw new Error(`表 ${r}.${t} 不存在`);return String(n[0]["Create Table"]??n[0]["Create View"]??"")},async createDatabase(e,r,t="utf8mb4",n="utf8mb4_general_ci"){try{return await U(e).query(`CREATE DATABASE \`${r}\` DEFAULT CHARACTER SET ${t} COLLATE ${n}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async dropDatabase(e,r){try{return await U(e).query(`DROP DATABASE \`${r}\``),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropTable(e,r,t){try{return await U(e).query(`DROP TABLE \`${r}\`.\`${t}\``),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async truncateTable(e,r,t){try{return await U(e).query(`TRUNCATE TABLE \`${r}\`.\`${t}\``),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async dumpDatabase(e,r,t={}){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t},s=[],a=new Date().toISOString().replace("T"," ").slice(0,19);s.push("-- Navicat 数据库导出"),s.push(`-- Source: ${r} (MySQL)`),s.push(`-- Generated: ${a}`),s.push(""),s.push("SET NAMES utf8mb4;"),s.push("SET FOREIGN_KEY_CHECKS = 0;"),s.push("");const o=await this.listTables(e,r);for(const c of o){if(s.push(`-- ----- Table: ${c.name} -----`),n.addDropTable&&s.push(`DROP TABLE IF EXISTS \`${c.name}\`;`),n.includeStructure){const i=await this.getCreateTableDDL(e,r,c.name);s.push(i+";"),s.push("")}if(n.includeData){const i=await this.getAllTableData(e,r,c.name);if(i.length>0){const u=Object.keys(i[0]),l=u.map(E=>`\`${E}\``).join(",");for(let E=0;E<i.length;E+=500){const p=i.slice(E,E+500).map(m=>"("+u.map(S=>Re(m[S])).join(",")+")").join(`,
-`);s.push(`INSERT INTO \`${c.name}\` (${l}) VALUES
-${p};`)}s.push("")}}}return s.push("SET FOREIGN_KEY_CHECKS = 1;"),s.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};const c=await U(e).getConnection();try{a==="replace"&&await c.query(`TRUNCATE TABLE \`${r}\`.\`${t}\``);const i=a==="copy"?"INSERT IGNORE":a==="update"?"REPLACE":"INSERT",u=n.map(f=>`\`${f}\``).join(","),l="("+n.map(()=>"?").join(",")+")";let E=0;for(let f=0;f<s.length;f+=1e3){const p=s.slice(f,f+1e3),m=`${i} INTO \`${r}\`.\`${t}\` (${u}) VALUES ${p.map(()=>l).join(",")}`,S=[];for(const A of p)for(const T of n)S.push(A[T]===void 0?null:A[T]);const[d]=await c.query(m,S);E+=d.affectedRows??0}return{ok:!0,affectedRows:E}}catch(i){return{ok:!1,affectedRows:0,error:i==null?void 0:i.message}}finally{c.release()}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const o=U(e),c=Object.keys(a),i=c.map(p=>`\`${p}\` = ?`).join(", "),u=n.map(p=>`\`${p}\` = ?`).join(" AND "),l=`UPDATE \`${r}\`.\`${t}\` SET ${i} WHERE ${u} LIMIT 1`,E=[...c.map(p=>a[p]),...n.map(p=>s[p])],[f]=await o.query(l,E);return{ok:!0,affectedRows:f.affectedRows??0}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};const o=await U(e).getConnection();try{let c=0;if(n.length===1){const i=n[0],u=s.map(f=>f[i]),l=`DELETE FROM \`${r}\`.\`${t}\` WHERE \`${i}\` IN (${u.map(()=>"?").join(",")})`,[E]=await o.query(l,u);c=E.affectedRows??0}else{const i=n.map(l=>`\`${l}\` = ?`).join(" AND "),u=`DELETE FROM \`${r}\`.\`${t}\` WHERE ${i} LIMIT 1`;for(const l of s){const[E]=await o.query(u,n.map(f=>l[f]));c+=E.affectedRows??0}}return{ok:!0,affectedRows:c}}catch(c){return{ok:!1,affectedRows:0,error:c==null?void 0:c.message}}finally{o.release()}},async insertRow(e,r,t,n){try{const s=U(e),a=Object.keys(n).filter(l=>n[l]!==void 0);if(a.length===0)return{ok:!1,affectedRows:0,error:"没有要插入的字段"};const o=a.map(l=>`\`${l}\``).join(","),c=a.map(()=>"?").join(","),i=`INSERT INTO \`${r}\`.\`${t}\` (${o}) VALUES (${c})`,[u]=await s.query(i,a.map(l=>n[l]));return{ok:!0,affectedRows:u.affectedRows??0,insertedId:u.insertId??void 0}}catch(s){return{ok:!1,affectedRows:0,error:s==null?void 0:s.message}}},async alterDatabase(e,r,t,n){try{const s=t||"utf8mb4",a=n||"utf8mb4_general_ci";return await U(e).query(`ALTER DATABASE \`${r}\` CHARACTER SET ${s} COLLATE ${a}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async duplicateTable(e,r,t,n,s){const o=await U(e).getConnection();try{return await o.query(`CREATE TABLE \`${r}\`.\`${n}\` LIKE \`${r}\`.\`${t}\``),s&&await o.query(`INSERT INTO \`${r}\`.\`${n}\` SELECT * FROM \`${r}\`.\`${t}\``),{ok:!0}}catch(c){return{ok:!1,error:c==null?void 0:c.message}}finally{o.release()}},async renameTable(e,r,t,n){try{return await U(e).query(`RENAME TABLE \`${r}\`.\`${t}\` TO \`${r}\`.\`${n}\``),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async maintainTable(e,r,t,n){try{const s={analyze:"ANALYZE",optimize:"OPTIMIZE",check:"CHECK",repair:"REPAIR"}[n],[a]=await U(e).query(`${s} TABLE \`${r}\`.\`${t}\``);return{ok:!0,output:a.map(c=>`${c.Op??n}: ${c.Msg_type??""} - ${c.Msg_text??c.Msg_text??""}`).join(`
-`)}}catch(s){return{ok:!1,output:"",error:s==null?void 0:s.message}}},async searchInDatabase(e,r,t,n={}){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n},a=[],o=[],c=U(e);if(s.searchObjectNames){const[i]=await c.query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE ?",[r,`%${t}%`]);i.forEach(l=>a.push({type:"table",name:l.TABLE_NAME,table:l.TABLE_NAME}));const[u]=await c.query("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND COLUMN_NAME LIKE ?",[r,`%${t}%`]);u.forEach(l=>a.push({type:"column",name:l.COLUMN_NAME,table:l.TABLE_NAME,column:l.COLUMN_NAME}))}if(s.searchData){const[i]=await c.query(`SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = ? AND DATA_TYPE IN ('char','varchar','text','tinytext','mediumtext','longtext')`,[r]),u=s.caseSensitive?"LIKE BINARY":"LIKE";for(const l of i){const E=l.TABLE_NAME,f=l.COLUMN_NAME;try{const[p]=await c.query(`SELECT \`${f}\` AS v FROM \`${r}\`.\`${E}\` WHERE \`${f}\` ${u} ? LIMIT 50`,[`%${t}%`]);p.forEach(m=>o.push({table:E,column:f,value:String(m.v??"").slice(0,200)}))}catch{}}}return{objects:a,rows:o}},async listSessions(e){const[r]=await U(e).query("SHOW FULL PROCESSLIST");return r.map(t=>({id:t.Id,user:t.User??"",host:t.Host??"",db:t.db??"",command:t.Command??"",state:t.State??"",durationSec:Number(t.Time??0),sql:t.Info?String(t.Info):""}))},async killSession(e,r){try{const t=Number(r);return Number.isFinite(t)?(await U(e).query(`KILL ${t}`),{ok:!0}):{ok:!1,error:"无效的会话 ID"}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async serverStats(e){const r=U(e),[t]=await r.query("SHOW GLOBAL VARIABLES"),[n]=await r.query("SHOW GLOBAL STATUS"),s=t.map(o=>({name:String(o.Variable_name??""),value:o.Value===null||o.Value===void 0?"":String(o.Value),group:hr(String(o.Variable_name??""))})),a=n.map(o=>({name:String(o.Variable_name??""),value:o.Value===null||o.Value===void 0?"":String(o.Value),group:hr(String(o.Variable_name??""))}));return{variables:s,status:a}},async listUsers(e){const r=U(e);try{const[t]=await r.query(`SELECT User AS user, Host AS host, plugin,
+       ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION`,
+      [db, table]
+    );
+    const grouped = /* @__PURE__ */ new Map();
+    for (const r of rows) {
+      const cname = String(r.CONSTRAINT_NAME);
+      let g = grouped.get(cname);
+      if (!g) {
+        g = {
+          name: cname,
+          columns: [],
+          referencedSchema: r.REFERENCED_TABLE_SCHEMA ? String(r.REFERENCED_TABLE_SCHEMA) : void 0,
+          referencedTable: String(r.REFERENCED_TABLE_NAME),
+          referencedColumns: [],
+          onUpdate: r.UPDATE_RULE ? String(r.UPDATE_RULE) : void 0,
+          onDelete: r.DELETE_RULE ? String(r.DELETE_RULE) : void 0
+        };
+        grouped.set(cname, g);
+      }
+      g.columns.push(String(r.COLUMN_NAME));
+      g.referencedColumns.push(String(r.REFERENCED_COLUMN_NAME));
+    }
+    return Array.from(grouped.values());
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    var _a;
+    const pool = getPool$4(name);
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const [cnt] = await pool.query(`SELECT COUNT(*) AS c FROM \`${db}\`.\`${table}\``);
+    const total = Number(((_a = cnt[0]) == null ? void 0 : _a.c) ?? 0);
+    const [data] = await pool.query(
+      `SELECT * FROM \`${db}\`.\`${table}\` LIMIT ? OFFSET ?`,
+      [pageSize, offset]
+    );
+    return { rows: data.map(serializeRow), total };
+  },
+  async getAllTableData(name, db, table) {
+    const [rows] = await getPool$4(name).query(`SELECT * FROM \`${db}\`.\`${table}\``);
+    return rows.map(serializeRow);
+  },
+  async execute(name, sql2, db) {
+    const pool = getPool$4(name);
+    try {
+      const conn = await pool.getConnection();
+      if (db) await conn.query(`USE \`${db}\``);
+      const [result, fields] = await conn.query(sql2);
+      conn.release();
+      if (Array.isArray(result)) {
+        return { rows: result.map(serializeRow), columns: (fields == null ? void 0 : fields.map((f) => f.name)) ?? [] };
+      }
+      return { affectedRows: result.affectedRows ?? 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    var _a;
+    const pool = getPool$4(name);
+    const conn = await pool.getConnection();
+    try {
+      const [idRows] = await conn.query("SELECT CONNECTION_ID() AS id");
+      const connId = Number(((_a = idRows[0]) == null ? void 0 : _a.id) ?? 0);
+      runningQueries$8.set(queryId, { conn, connId });
+      if (db) await conn.query(`USE \`${db}\``);
+      const [result, fields] = await conn.query(sql2);
+      if (Array.isArray(result)) {
+        return { rows: result.map(serializeRow), columns: (fields == null ? void 0 : fields.map((f) => f.name)) ?? [] };
+      }
+      return { affectedRows: result.affectedRows ?? 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    } finally {
+      runningQueries$8.delete(queryId);
+      try {
+        conn.release();
+      } catch {
+      }
+    }
+  },
+  async cancelQuery(name, queryId) {
+    const entry = runningQueries$8.get(queryId);
+    if (!entry) return { ok: false, error: "没有匹配的运行中查询" };
+    try {
+      const pool = getPool$4(name);
+      await pool.query(`KILL QUERY ${entry.connId}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sql2, db) {
+    const pool = getPool$4(name);
+    const stmts = splitSQLStatements(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    const conn = await pool.getConnection();
+    try {
+      if (db) await conn.query(`USE \`${db}\``);
+      for (const stmt of stmts) {
+        try {
+          const [r] = await conn.query(stmt);
+          if (Array.isArray(r)) results.push({ sql: stmt, ok: true, rowCount: r.length });
+          else results.push({ sql: stmt, ok: true, affectedRows: r.affectedRows ?? 0 });
+          totalOk++;
+        } catch (e) {
+          results.push({ sql: stmt, ok: false, error: (e == null ? void 0 : e.message) ?? String(e) });
+          totalFail++;
+        }
+      }
+    } finally {
+      conn.release();
+    }
+    return { results, totalOk, totalFail };
+  },
+  async getCreateTableDDL(name, db, table) {
+    const [rows] = await getPool$4(name).query(`SHOW CREATE TABLE \`${db}\`.\`${table}\``);
+    if (!rows[0]) throw new Error(`表 ${db}.${table} 不存在`);
+    return String(rows[0]["Create Table"] ?? rows[0]["Create View"] ?? "");
+  },
+  async createDatabase(name, db, charset = "utf8mb4", collation = "utf8mb4_general_ci") {
+    try {
+      await getPool$4(name).query(`CREATE DATABASE \`${db}\` DEFAULT CHARACTER SET ${charset} COLLATE ${collation}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      await getPool$4(name).query(`DROP DATABASE \`${db}\``);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      await getPool$4(name).query(`DROP TABLE \`${db}\`.\`${table}\``);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      await getPool$4(name).query(`TRUNCATE TABLE \`${db}\`.\`${table}\``);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dumpDatabase(name, db, options = {}) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options };
+    const lines = [];
+    const now = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+    lines.push(`-- Navicat 数据库导出`);
+    lines.push(`-- Source: ${db} (MySQL)`);
+    lines.push(`-- Generated: ${now}`);
+    lines.push(``);
+    lines.push(`SET NAMES utf8mb4;`);
+    lines.push(`SET FOREIGN_KEY_CHECKS = 0;`);
+    lines.push(``);
+    const tables = await this.listTables(name, db);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) lines.push(`DROP TABLE IF EXISTS \`${t.name}\`;`);
+      if (opts.includeStructure) {
+        const ddl = await this.getCreateTableDDL(name, db, t.name);
+        lines.push(ddl + ";");
+        lines.push(``);
+      }
+      if (opts.includeData) {
+        const rows = await this.getAllTableData(name, db, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          const colList = cols.map((c) => `\`${c}\``).join(",");
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500);
+            const values = chunk.map((r) => "(" + cols.map((c) => escapeSqlValue(r[c])).join(",") + ")").join(",\n");
+            lines.push(`INSERT INTO \`${t.name}\` (${colList}) VALUES
+${values};`);
+          }
+          lines.push(``);
+        }
+      }
+    }
+    lines.push(`SET FOREIGN_KEY_CHECKS = 1;`);
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    const pool = getPool$4(name);
+    const conn = await pool.getConnection();
+    try {
+      if (mode === "replace") await conn.query(`TRUNCATE TABLE \`${db}\`.\`${table}\``);
+      const verb = mode === "copy" ? "INSERT IGNORE" : mode === "update" ? "REPLACE" : "INSERT";
+      const colList = columns.map((c) => `\`${c}\``).join(",");
+      const placeholders = "(" + columns.map(() => "?").join(",") + ")";
+      let total = 0;
+      for (let i = 0; i < rows.length; i += 1e3) {
+        const chunk = rows.slice(i, i + 1e3);
+        const sql2 = `${verb} INTO \`${db}\`.\`${table}\` (${colList}) VALUES ${chunk.map(() => placeholders).join(",")}`;
+        const params = [];
+        for (const r of chunk) for (const c of columns) params.push(r[c] === void 0 ? null : r[c]);
+        const [result] = await conn.query(sql2, params);
+        total += result.affectedRows ?? 0;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    } finally {
+      conn.release();
+    }
+  },
+  async updateRow(name, db, table, pkColumns, pkValues, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const pool = getPool$4(name);
+      const setCols = Object.keys(changes);
+      const setPart = setCols.map((c) => `\`${c}\` = ?`).join(", ");
+      const wherePart = pkColumns.map((c) => `\`${c}\` = ?`).join(" AND ");
+      const sql2 = `UPDATE \`${db}\`.\`${table}\` SET ${setPart} WHERE ${wherePart} LIMIT 1`;
+      const params = [...setCols.map((c) => changes[c]), ...pkColumns.map((c) => pkValues[c])];
+      const [r] = await pool.query(sql2, params);
+      return { ok: true, affectedRows: r.affectedRows ?? 0 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async deleteRows(name, db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    const pool = getPool$4(name);
+    const conn = await pool.getConnection();
+    try {
+      let total = 0;
+      if (pkColumns.length === 1) {
+        const col = pkColumns[0];
+        const vals = pkValuesList.map((v) => v[col]);
+        const sql2 = `DELETE FROM \`${db}\`.\`${table}\` WHERE \`${col}\` IN (${vals.map(() => "?").join(",")})`;
+        const [r] = await conn.query(sql2, vals);
+        total = r.affectedRows ?? 0;
+      } else {
+        const wherePart = pkColumns.map((c) => `\`${c}\` = ?`).join(" AND ");
+        const sql2 = `DELETE FROM \`${db}\`.\`${table}\` WHERE ${wherePart} LIMIT 1`;
+        for (const pkv of pkValuesList) {
+          const [r] = await conn.query(sql2, pkColumns.map((c) => pkv[c]));
+          total += r.affectedRows ?? 0;
+        }
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    } finally {
+      conn.release();
+    }
+  },
+  async insertRow(name, db, table, row) {
+    try {
+      const pool = getPool$4(name);
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      if (cols.length === 0) return { ok: false, affectedRows: 0, error: "没有要插入的字段" };
+      const colList = cols.map((c) => `\`${c}\``).join(",");
+      const placeholders = cols.map(() => "?").join(",");
+      const sql2 = `INSERT INTO \`${db}\`.\`${table}\` (${colList}) VALUES (${placeholders})`;
+      const [r] = await pool.query(sql2, cols.map((c) => row[c]));
+      return {
+        ok: true,
+        affectedRows: r.affectedRows ?? 0,
+        insertedId: r.insertId ?? void 0
+      };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async alterDatabase(name, db, charset, collation) {
+    try {
+      const cs = charset || "utf8mb4";
+      const co = collation || "utf8mb4_general_ci";
+      await getPool$4(name).query(`ALTER DATABASE \`${db}\` CHARACTER SET ${cs} COLLATE ${co}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    const pool = getPool$4(name);
+    const conn = await pool.getConnection();
+    try {
+      await conn.query(`CREATE TABLE \`${db}\`.\`${newTable}\` LIKE \`${db}\`.\`${srcTable}\``);
+      if (includeData) {
+        await conn.query(`INSERT INTO \`${db}\`.\`${newTable}\` SELECT * FROM \`${db}\`.\`${srcTable}\``);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    } finally {
+      conn.release();
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      await getPool$4(name).query(`RENAME TABLE \`${db}\`.\`${oldName}\` TO \`${db}\`.\`${newName}\``);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    try {
+      const verb = { analyze: "ANALYZE", optimize: "OPTIMIZE", check: "CHECK", repair: "REPAIR" }[op];
+      const [rows] = await getPool$4(name).query(`${verb} TABLE \`${db}\`.\`${table}\``);
+      const lines = rows.map((r) => `${r.Op ?? op}: ${r.Msg_type ?? ""} - ${r.Msg_text ?? r["Msg_text"] ?? ""}`);
+      return { ok: true, output: lines.join("\n") };
+    } catch (e) {
+      return { ok: false, output: "", error: e == null ? void 0 : e.message };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options = {}) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options };
+    const objects = [];
+    const rows = [];
+    const pool = getPool$4(name);
+    if (opts.searchObjectNames) {
+      const [t] = await pool.query(
+        `SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE ?`,
+        [db, `%${keyword}%`]
+      );
+      t.forEach((r) => objects.push({ type: "table", name: r.TABLE_NAME, table: r.TABLE_NAME }));
+      const [c] = await pool.query(
+        `SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND COLUMN_NAME LIKE ?`,
+        [db, `%${keyword}%`]
+      );
+      c.forEach((r) => objects.push({ type: "column", name: r.COLUMN_NAME, table: r.TABLE_NAME, column: r.COLUMN_NAME }));
+    }
+    if (opts.searchData) {
+      const [cols] = await pool.query(
+        `SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND DATA_TYPE IN ('char','varchar','text','tinytext','mediumtext','longtext')`,
+        [db]
+      );
+      const op = opts.caseSensitive ? "LIKE BINARY" : "LIKE";
+      for (const c of cols) {
+        const t = c.TABLE_NAME;
+        const cn = c.COLUMN_NAME;
+        try {
+          const [r] = await pool.query(
+            `SELECT \`${cn}\` AS v FROM \`${db}\`.\`${t}\` WHERE \`${cn}\` ${op} ? LIMIT 50`,
+            [`%${keyword}%`]
+          );
+          r.forEach((row) => rows.push({ table: t, column: cn, value: String(row.v ?? "").slice(0, 200) }));
+        } catch {
+        }
+      }
+    }
+    return { objects, rows };
+  },
+  // ===== 通用会话/进程接口 =====
+  async listSessions(name) {
+    const [rows] = await getPool$4(name).query(`SHOW FULL PROCESSLIST`);
+    return rows.map((r) => ({
+      id: r.Id,
+      user: r.User ?? "",
+      host: r.Host ?? "",
+      db: r.db ?? "",
+      command: r.Command ?? "",
+      state: r.State ?? "",
+      durationSec: Number(r.Time ?? 0),
+      sql: r.Info ? String(r.Info) : ""
+    }));
+  },
+  async killSession(name, sessionId) {
+    try {
+      const id = Number(sessionId);
+      if (!Number.isFinite(id)) return { ok: false, error: "无效的会话 ID" };
+      await getPool$4(name).query(`KILL ${id}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 监控：变量 + 状态 =====
+  async serverStats(name) {
+    const pool = getPool$4(name);
+    const [varRows] = await pool.query("SHOW GLOBAL VARIABLES");
+    const [statRows] = await pool.query("SHOW GLOBAL STATUS");
+    const variables = varRows.map((r) => ({
+      name: String(r.Variable_name ?? ""),
+      value: r.Value === null || r.Value === void 0 ? "" : String(r.Value),
+      group: groupForMysql(String(r.Variable_name ?? ""))
+    }));
+    const status = statRows.map((r) => ({
+      name: String(r.Variable_name ?? ""),
+      value: r.Value === null || r.Value === void 0 ? "" : String(r.Value),
+      group: groupForMysql(String(r.Variable_name ?? ""))
+    }));
+    return { variables, status };
+  },
+  // ===== 用户管理 =====
+  async listUsers(name) {
+    const pool = getPool$4(name);
+    try {
+      const [rows] = await pool.query(
+        `SELECT User AS user, Host AS host, plugin,
                 password_expired AS expires, account_locked AS locked
          FROM mysql.user
-         ORDER BY User, Host`);return t.map(n=>({user:String(n.user??""),host:String(n.host??""),plugin:String(n.plugin??""),expires:String(n.expires??"N"),locked:n.locked==="Y"||n.locked===1||n.locked===!0}))}catch{const[t]=await r.query("SELECT User AS user, Host AS host FROM mysql.user ORDER BY User, Host");return t.map(n=>({user:String(n.user??""),host:String(n.host??"")}))}},async createUser(e,r){const t=U(e);try{const n=ct(r.user,r.host),s=r.plugin&&r.password?` IDENTIFIED WITH ${Ae(r.plugin)} BY ${ht(r.password)}`:r.password?` IDENTIFIED BY ${ht(r.password)}`:"";return await t.query(`CREATE USER ${n}${s}`),r.superuser?await t.query(`GRANT ALL PRIVILEGES ON *.* TO ${n} WITH GRANT OPTION`):r.defaultDb&&await t.query(`GRANT ALL PRIVILEGES ON \`${r.defaultDb.replace(/`/g,"``")}\`.* TO ${n}`),await t.query("FLUSH PRIVILEGES"),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dropUser(e,r,t){try{return await U(e).query(`DROP USER ${ct(r,t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserPassword(e,r,t,n){try{const s=U(e),a=ct(r,n);return await s.query(`ALTER USER ${a} IDENTIFIED BY ${ht(t)}`),await s.query("FLUSH PRIVILEGES"),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async setUserLocked(e,r,t,n){try{const s=ct(r,n);return await U(e).query(`ALTER USER ${s} ACCOUNT ${t?"LOCK":"UNLOCK"}`),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async listUserGrants(e,r,t){const n=U(e),s=ct(r,t);try{const[a]=await n.query(`SHOW GRANTS FOR ${s}`);return a.map(o=>{const c=Object.keys(o)[0];return String(o[c]??"")}).filter(Boolean)}catch(a){if(/no such grant|no privileges/i.test((a==null?void 0:a.message)??""))return[];throw a}},async grantPrivileges(e,r){try{const t=yr(r,"GRANT"),n=U(e);return await n.query(t),await n.query("FLUSH PRIVILEGES"),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=yr(r,"REVOKE"),n=U(e);return await n.query(t),await n.query("FLUSH PRIVILEGES"),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async listTriggers(e,r,t){const n=U(e),s=[r];let a="TRIGGER_SCHEMA = ?";t&&(a+=" AND EVENT_OBJECT_TABLE = ?",s.push(t));const[o]=await n.query(`SELECT TRIGGER_NAME, EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE,
+         ORDER BY User, Host`
+      );
+      return rows.map((r) => ({
+        user: String(r.user ?? ""),
+        host: String(r.host ?? ""),
+        plugin: String(r.plugin ?? ""),
+        expires: String(r.expires ?? "N"),
+        locked: r.locked === "Y" || r.locked === 1 || r.locked === true
+      }));
+    } catch {
+      const [rows] = await pool.query(
+        `SELECT User AS user, Host AS host FROM mysql.user ORDER BY User, Host`
+      );
+      return rows.map((r) => ({
+        user: String(r.user ?? ""),
+        host: String(r.host ?? "")
+      }));
+    }
+  },
+  async createUser(name, opts) {
+    const pool = getPool$4(name);
+    try {
+      const userExpr2 = mysqlUserExpr(opts.user, opts.host);
+      const auth = opts.plugin && opts.password ? ` IDENTIFIED WITH ${ident$1(opts.plugin)} BY ${quoteSqlString$1(opts.password)}` : opts.password ? ` IDENTIFIED BY ${quoteSqlString$1(opts.password)}` : "";
+      await pool.query(`CREATE USER ${userExpr2}${auth}`);
+      if (opts.superuser) {
+        await pool.query(`GRANT ALL PRIVILEGES ON *.* TO ${userExpr2} WITH GRANT OPTION`);
+      } else if (opts.defaultDb) {
+        await pool.query(`GRANT ALL PRIVILEGES ON \`${opts.defaultDb.replace(/`/g, "``")}\`.* TO ${userExpr2}`);
+      }
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user, host) {
+    try {
+      await getPool$4(name).query(`DROP USER ${mysqlUserExpr(user, host)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password, host) {
+    try {
+      const pool = getPool$4(name);
+      const expr = mysqlUserExpr(user, host);
+      await pool.query(`ALTER USER ${expr} IDENTIFIED BY ${quoteSqlString$1(password)}`);
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked(name, user, locked, host) {
+    try {
+      const expr = mysqlUserExpr(user, host);
+      await getPool$4(name).query(`ALTER USER ${expr} ACCOUNT ${locked ? "LOCK" : "UNLOCK"}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user, host) {
+    const pool = getPool$4(name);
+    const expr = mysqlUserExpr(user, host);
+    try {
+      const [rows] = await pool.query(`SHOW GRANTS FOR ${expr}`);
+      return rows.map((r) => {
+        const k = Object.keys(r)[0];
+        return String(r[k] ?? "");
+      }).filter(Boolean);
+    } catch (e) {
+      if (/no such grant|no privileges/i.test((e == null ? void 0 : e.message) ?? "")) return [];
+      throw e;
+    }
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const sql2 = buildMysqlGrantStmt(change, "GRANT");
+      const pool = getPool$4(name);
+      await pool.query(sql2);
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const sql2 = buildMysqlGrantStmt(change, "REVOKE");
+      const pool = getPool$4(name);
+      await pool.query(sql2);
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 触发器 =====
+  async listTriggers(name, db, table) {
+    const pool = getPool$4(name);
+    const params = [db];
+    let where = `TRIGGER_SCHEMA = ?`;
+    if (table) {
+      where += ` AND EVENT_OBJECT_TABLE = ?`;
+      params.push(table);
+    }
+    const [rows] = await pool.query(
+      `SELECT TRIGGER_NAME, EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE,
               ACTION_TIMING, EVENT_MANIPULATION, ACTION_STATEMENT
        FROM information_schema.TRIGGERS
-       WHERE ${a}
-       ORDER BY TRIGGER_NAME`,s);return o.map(c=>({name:String(c.TRIGGER_NAME??""),table:String(c.EVENT_OBJECT_TABLE??""),timing:String(c.ACTION_TIMING??""),event:String(c.EVENT_MANIPULATION??""),body:c.ACTION_STATEMENT?String(c.ACTION_STATEMENT):"",enabled:!0}))},async setTriggerEnabled(){return{ok:!1,error:"MySQL / MariaDB 不支持单独启用 / 禁用触发器，需重建该触发器"}},async dropTrigger(e,r,t){try{return await U(e).query(`DROP TRIGGER IF EXISTS ${Ae(r)}.${Ae(t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listPartitions(e,r,t){const[n]=await U(e).query(`SELECT PARTITION_NAME, PARTITION_METHOD, SUBPARTITION_METHOD,
+       WHERE ${where}
+       ORDER BY TRIGGER_NAME`,
+      params
+    );
+    return rows.map((r) => ({
+      name: String(r.TRIGGER_NAME ?? ""),
+      table: String(r.EVENT_OBJECT_TABLE ?? ""),
+      timing: String(r.ACTION_TIMING ?? ""),
+      event: String(r.EVENT_MANIPULATION ?? ""),
+      body: r.ACTION_STATEMENT ? String(r.ACTION_STATEMENT) : "",
+      // MySQL/MariaDB 没有触发器开关；信息表里能看到的就是启用的
+      enabled: true
+    }));
+  },
+  async setTriggerEnabled() {
+    return { ok: false, error: "MySQL / MariaDB 不支持单独启用 / 禁用触发器，需重建该触发器" };
+  },
+  async dropTrigger(name, db, trigger) {
+    try {
+      await getPool$4(name).query(`DROP TRIGGER IF EXISTS ${ident$1(db)}.${ident$1(trigger)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 表分区 =====
+  async listPartitions(name, db, table) {
+    const [rows] = await getPool$4(name).query(
+      `SELECT PARTITION_NAME, PARTITION_METHOD, SUBPARTITION_METHOD,
               PARTITION_EXPRESSION, PARTITION_DESCRIPTION,
               TABLE_ROWS, TABLESPACE_NAME
        FROM information_schema.PARTITIONS
        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
          AND PARTITION_NAME IS NOT NULL
-       ORDER BY PARTITION_ORDINAL_POSITION`,[r,t]);return n.map(s=>({name:String(s.PARTITION_NAME??""),partitionType:String(s.PARTITION_METHOD??""),highValue:s.PARTITION_DESCRIPTION?String(s.PARTITION_DESCRIPTION):"",rows:Number(s.TABLE_ROWS??0),tablespace:s.TABLESPACE_NAME?String(s.TABLESPACE_NAME):""}))},async getObjectDDL(e,r,t,n){const s=U(e);switch(t){case"TABLE":return this.getCreateTableDDL(e,r,n);case"VIEW":{const[a]=await s.query(`SHOW CREATE VIEW ${Ae(r)}.${Ae(n)}`);if(!a[0])throw new Error(`视图 ${r}.${n} 不存在`);return String(a[0]["Create View"]??"")+";"}case"TRIGGER":{const[a]=await s.query(`SHOW CREATE TRIGGER ${Ae(r)}.${Ae(n)}`);if(!a[0])throw new Error(`触发器 ${r}.${n} 不存在`);const o=Object.keys(a[0]).find(c=>/SQL Original Statement|Create Trigger|Statement/i.test(c));return o?String(a[0][o]??"")+";":`-- 未能解析触发器 ${n}`}case"FUNCTION":{const[a]=await s.query(`SHOW CREATE FUNCTION ${Ae(r)}.${Ae(n)}`);if(!a[0])throw new Error(`函数 ${r}.${n} 不存在`);return String(a[0]["Create Function"]??"")+";"}case"PROCEDURE":{const[a]=await s.query(`SHOW CREATE PROCEDURE ${Ae(r)}.${Ae(n)}`);if(!a[0])throw new Error(`存储过程 ${r}.${n} 不存在`);return String(a[0]["Create Procedure"]??"")+";"}case"SEQUENCE":return"-- MySQL 不支持 SEQUENCE 对象（MariaDB 10.3+ 才有）";case"MATERIALIZED_VIEW":case"PACKAGE":case"PACKAGE_BODY":case"SYNONYM":return`-- MySQL 不支持 ${t}`;default:return`-- 不识别的对象类型: ${t}`}}};function Ae(e){return"`"+String(e).replace(/`/g,"``")+"`"}function ht(e){return`'${String(e).replace(/\\/g,"\\\\").replace(/'/g,"''")}'`}function ct(e,r){return`${ht(e)}@${ht(r||"%")}`}function yr(e,r){const t=e.privileges==="ALL"?"ALL PRIVILEGES":e.privileges.map(c=>c.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=e.db?Ae(e.db):"*",s=e.table?Ae(e.table):"*",a=`${n}.${s}`,o=ct(e.user,e.host);if(r==="GRANT"){const c=e.withGrantOption?" WITH GRANT OPTION":"";return`GRANT ${t} ON ${a} TO ${o}${c}`}return`REVOKE ${t}${e.withGrantOption?", GRANT OPTION":""} ON ${a} FROM ${o}`}function hr(e){const r=e.toLowerCase();return r.startsWith("innodb_")?"InnoDB":r.startsWith("binlog_")||r.startsWith("log_")?"Logging":r.startsWith("replica_")||r.startsWith("slave_")||r.startsWith("master_")?"Replication":r.startsWith("ssl_")||r.startsWith("tls_")?"SSL/TLS":r.startsWith("thread_")||r.startsWith("threads_")?"Threads":r.startsWith("connections")||r==="max_connections"||r.startsWith("aborted_")?"Connections":r.startsWith("com_")?"Commands":r.startsWith("handler_")?"Handler":r.startsWith("com_select")||r.startsWith("select_")?"Query":r.includes("cache")?"Cache":r.includes("buffer")?"Buffers":"General"}async function qn(){for(const[e,r]of Ge.entries()){try{await r.end()}catch{}Ge.delete(e)}}const Ye=new Map,Ht=new Map;function D(e){const r=Ye.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function R(e){if(typeof e!="string"||e.length===0)throw new Error("标识符不能为空");return"`"+e.replace(/`/g,"``")+"`"}function Et(e){return`'${String(e).replace(/\\/g,"\\\\").replace(/'/g,"''")}'`}function ve(e,r){return`${Et(e)}@${Et(r||"%")}`}function Rr(e,r){const t=e.privileges==="ALL"?"ALL PRIVILEGES":e.privileges.map(c=>c.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=e.db?R(e.db):"*",s=e.table?R(e.table):"*",a=`${n}.${s}`,o=ve(e.user,e.host);if(r==="GRANT"){const c=e.withGrantOption?" WITH GRANT OPTION":"";return`GRANT ${t} ON ${a} TO ${o}${c}`}return`REVOKE ${t}${e.withGrantOption?", GRANT OPTION":""} ON ${a} FROM ${o}`}function Nr(e){const r=e.toLowerCase();return r.startsWith("innodb_")?"InnoDB":r.startsWith("aria_")?"Aria":r.startsWith("myrocks_")||r.startsWith("rocksdb_")?"MyRocks":r.startsWith("tokudb_")?"TokuDB":r.startsWith("columnstore_")?"ColumnStore":r.startsWith("wsrep_")?"Galera (wsrep)":r.startsWith("spider_")?"Spider":r.startsWith("binlog_")||r.startsWith("log_")?"Logging":r.startsWith("replica_")||r.startsWith("slave_")||r.startsWith("master_")?"Replication":r.startsWith("ssl_")||r.startsWith("tls_")?"SSL/TLS":r.startsWith("thread_")||r.startsWith("threads_")?"Threads":r==="max_connections"||r.startsWith("connections")||r.startsWith("aborted_")?"Connections":r.startsWith("com_")?"Commands":r.startsWith("handler_")?"Handler":r.includes("cache")?"Cache":r.includes("buffer")?"Buffers":r.startsWith("performance_schema")?"Performance Schema":r.startsWith("thread_pool_")?"Thread Pool":"General"}const Fn={type:"MariaDB",async test(e){var t;let r;try{const n=$e(e.ssl,e.host);r=await kt.createConnection({host:e.host,port:e.port,user:e.user,password:e.password,connectTimeout:5e3,...n?{ssl:n}:{}});const[s]=await r.query("SELECT VERSION() AS v"),a=String(((t=s[0])==null?void 0:t.v)??"");return await r.end(),{ok:!0,error:/mariadb/i.test(a)?void 0:`已连接，但服务器自报版本看似不是 MariaDB（${a}）。如果是 MySQL 请使用 MySQL 类型；MariaDB 与 MySQL 协议兼容，仍可继续使用。`}}catch(n){try{await(r==null?void 0:r.end())}catch{}return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async open(e){if(Ye.has(e.name))return{ok:!0};try{const r=$e(e.ssl,e.host),t=kt.createPool({host:e.host,port:e.port,user:e.user,password:e.password,database:e.database,connectionLimit:5,waitForConnections:!0,multipleStatements:!0,connectTimeout:5e3,dateStrings:!0,...r?{ssl:r}:{}}),n=await t.getConnection();return await n.query("SELECT 1"),n.release(),Ye.set(e.name,t),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=Ye.get(e);if(r){try{await r.end()}catch{}Ye.delete(e)}},async listDatabases(e){const[r]=await D(e).query("SHOW DATABASES");return r.map(t=>t.Database)},async listTables(e,r){const[t]=await D(e).query(`SELECT TABLE_NAME, TABLE_ROWS, ENGINE, TABLE_COMMENT, CREATE_TIME, TABLE_TYPE
+       ORDER BY PARTITION_ORDINAL_POSITION`,
+      [db, table]
+    );
+    return rows.map((r) => ({
+      name: String(r.PARTITION_NAME ?? ""),
+      partitionType: String(r.PARTITION_METHOD ?? ""),
+      highValue: r.PARTITION_DESCRIPTION ? String(r.PARTITION_DESCRIPTION) : "",
+      rows: Number(r.TABLE_ROWS ?? 0),
+      tablespace: r.TABLESPACE_NAME ? String(r.TABLESPACE_NAME) : ""
+    }));
+  },
+  // ===== 通用对象 DDL 反查 =====
+  async getObjectDDL(name, db, kind, objName) {
+    const pool = getPool$4(name);
+    switch (kind) {
+      case "TABLE": {
+        return this.getCreateTableDDL(name, db, objName);
+      }
+      case "VIEW": {
+        const [rows] = await pool.query(
+          `SHOW CREATE VIEW ${ident$1(db)}.${ident$1(objName)}`
+        );
+        if (!rows[0]) throw new Error(`视图 ${db}.${objName} 不存在`);
+        return String(rows[0]["Create View"] ?? "") + ";";
+      }
+      case "TRIGGER": {
+        const [rows] = await pool.query(
+          `SHOW CREATE TRIGGER ${ident$1(db)}.${ident$1(objName)}`
+        );
+        if (!rows[0]) throw new Error(`触发器 ${db}.${objName} 不存在`);
+        const k = Object.keys(rows[0]).find((k2) => /SQL Original Statement|Create Trigger|Statement/i.test(k2));
+        return k ? String(rows[0][k] ?? "") + ";" : `-- 未能解析触发器 ${objName}`;
+      }
+      case "FUNCTION": {
+        const [rows] = await pool.query(
+          `SHOW CREATE FUNCTION ${ident$1(db)}.${ident$1(objName)}`
+        );
+        if (!rows[0]) throw new Error(`函数 ${db}.${objName} 不存在`);
+        return String(rows[0]["Create Function"] ?? "") + ";";
+      }
+      case "PROCEDURE": {
+        const [rows] = await pool.query(
+          `SHOW CREATE PROCEDURE ${ident$1(db)}.${ident$1(objName)}`
+        );
+        if (!rows[0]) throw new Error(`存储过程 ${db}.${objName} 不存在`);
+        return String(rows[0]["Create Procedure"] ?? "") + ";";
+      }
+      case "SEQUENCE": {
+        return `-- MySQL 不支持 SEQUENCE 对象（MariaDB 10.3+ 才有）`;
+      }
+      case "MATERIALIZED_VIEW":
+      case "PACKAGE":
+      case "PACKAGE_BODY":
+      case "SYNONYM":
+        return `-- MySQL 不支持 ${kind}`;
+      default:
+        return `-- 不识别的对象类型: ${kind}`;
+    }
+  }
+};
+function ident$1(s) {
+  return "`" + String(s).replace(/`/g, "``") + "`";
+}
+function quoteSqlString$1(s) {
+  return `'${String(s).replace(/\\/g, "\\\\").replace(/'/g, "''")}'`;
+}
+function mysqlUserExpr(user, host) {
+  return `${quoteSqlString$1(user)}@${quoteSqlString$1(host || "%")}`;
+}
+function buildMysqlGrantStmt(change, op) {
+  const privs = change.privileges === "ALL" ? "ALL PRIVILEGES" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+  if (!privs) throw new Error("权限列表为空");
+  const dbPart = change.db ? ident$1(change.db) : "*";
+  const tablePart = change.table ? ident$1(change.table) : "*";
+  const target = `${dbPart}.${tablePart}`;
+  const userExpr2 = mysqlUserExpr(change.user, change.host);
+  if (op === "GRANT") {
+    const grantOpt = change.withGrantOption ? " WITH GRANT OPTION" : "";
+    return `GRANT ${privs} ON ${target} TO ${userExpr2}${grantOpt}`;
+  }
+  return `REVOKE ${privs}${change.withGrantOption ? ", GRANT OPTION" : ""} ON ${target} FROM ${userExpr2}`;
+}
+function groupForMysql(name) {
+  const lower = name.toLowerCase();
+  if (lower.startsWith("innodb_")) return "InnoDB";
+  if (lower.startsWith("binlog_") || lower.startsWith("log_")) return "Logging";
+  if (lower.startsWith("replica_") || lower.startsWith("slave_") || lower.startsWith("master_")) return "Replication";
+  if (lower.startsWith("ssl_") || lower.startsWith("tls_")) return "SSL/TLS";
+  if (lower.startsWith("thread_") || lower.startsWith("threads_")) return "Threads";
+  if (lower.startsWith("connections") || lower === "max_connections" || lower.startsWith("aborted_")) return "Connections";
+  if (lower.startsWith("com_")) return "Commands";
+  if (lower.startsWith("handler_")) return "Handler";
+  if (lower.startsWith("com_select") || lower.startsWith("select_")) return "Query";
+  if (lower.includes("cache")) return "Cache";
+  if (lower.includes("buffer")) return "Buffers";
+  return "General";
+}
+async function closeAllMysql() {
+  for (const [n, p] of pools$4.entries()) {
+    try {
+      await p.end();
+    } catch {
+    }
+    pools$4.delete(n);
+  }
+}
+const pools$3 = /* @__PURE__ */ new Map();
+const runningQueries$7 = /* @__PURE__ */ new Map();
+function getPool$3(name) {
+  const pool = pools$3.get(name);
+  if (!pool) throw new Error(`连接 "${name}" 未打开`);
+  return pool;
+}
+function ident(s) {
+  if (typeof s !== "string" || s.length === 0) throw new Error("标识符不能为空");
+  return "`" + s.replace(/`/g, "``") + "`";
+}
+function quoteSqlString(s) {
+  return `'${String(s).replace(/\\/g, "\\\\").replace(/'/g, "''")}'`;
+}
+function userExpr(user, host) {
+  return `${quoteSqlString(user)}@${quoteSqlString(host || "%")}`;
+}
+function buildGrantStmt(change, op) {
+  const privs = change.privileges === "ALL" ? "ALL PRIVILEGES" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+  if (!privs) throw new Error("权限列表为空");
+  const dbPart = change.db ? ident(change.db) : "*";
+  const tablePart = change.table ? ident(change.table) : "*";
+  const target = `${dbPart}.${tablePart}`;
+  const u = userExpr(change.user, change.host);
+  if (op === "GRANT") {
+    const grantOpt = change.withGrantOption ? " WITH GRANT OPTION" : "";
+    return `GRANT ${privs} ON ${target} TO ${u}${grantOpt}`;
+  }
+  return `REVOKE ${privs}${change.withGrantOption ? ", GRANT OPTION" : ""} ON ${target} FROM ${u}`;
+}
+function groupForMariaDb(varName) {
+  const lower = varName.toLowerCase();
+  if (lower.startsWith("innodb_")) return "InnoDB";
+  if (lower.startsWith("aria_")) return "Aria";
+  if (lower.startsWith("myrocks_") || lower.startsWith("rocksdb_")) return "MyRocks";
+  if (lower.startsWith("tokudb_")) return "TokuDB";
+  if (lower.startsWith("columnstore_")) return "ColumnStore";
+  if (lower.startsWith("wsrep_")) return "Galera (wsrep)";
+  if (lower.startsWith("spider_")) return "Spider";
+  if (lower.startsWith("binlog_") || lower.startsWith("log_")) return "Logging";
+  if (lower.startsWith("replica_") || lower.startsWith("slave_") || lower.startsWith("master_")) return "Replication";
+  if (lower.startsWith("ssl_") || lower.startsWith("tls_")) return "SSL/TLS";
+  if (lower.startsWith("thread_") || lower.startsWith("threads_")) return "Threads";
+  if (lower === "max_connections" || lower.startsWith("connections") || lower.startsWith("aborted_")) return "Connections";
+  if (lower.startsWith("com_")) return "Commands";
+  if (lower.startsWith("handler_")) return "Handler";
+  if (lower.includes("cache")) return "Cache";
+  if (lower.includes("buffer")) return "Buffers";
+  if (lower.startsWith("performance_schema")) return "Performance Schema";
+  if (lower.startsWith("thread_pool_")) return "Thread Pool";
+  return "General";
+}
+const MariaDbDriver = {
+  type: "MariaDB",
+  async test(cfg) {
+    var _a;
+    let conn;
+    try {
+      const ssl = buildTlsOptions(cfg.ssl, cfg.host);
+      conn = await mysql.createConnection({
+        host: cfg.host,
+        port: cfg.port,
+        user: cfg.user,
+        password: cfg.password,
+        connectTimeout: 5e3,
+        ...ssl ? { ssl } : {}
+      });
+      const [rows] = await conn.query("SELECT VERSION() AS v");
+      const v = String(((_a = rows[0]) == null ? void 0 : _a.v) ?? "");
+      await conn.end();
+      return { ok: true, error: /mariadb/i.test(v) ? void 0 : `已连接，但服务器自报版本看似不是 MariaDB（${v}）。如果是 MySQL 请使用 MySQL 类型；MariaDB 与 MySQL 协议兼容，仍可继续使用。` };
+    } catch (e) {
+      try {
+        await (conn == null ? void 0 : conn.end());
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (pools$3.has(cfg.name)) return { ok: true };
+    try {
+      const ssl = buildTlsOptions(cfg.ssl, cfg.host);
+      const pool = mysql.createPool({
+        host: cfg.host,
+        port: cfg.port,
+        user: cfg.user,
+        password: cfg.password,
+        database: cfg.database,
+        connectionLimit: 5,
+        waitForConnections: true,
+        multipleStatements: true,
+        connectTimeout: 5e3,
+        dateStrings: true,
+        ...ssl ? { ssl } : {}
+      });
+      const c = await pool.getConnection();
+      await c.query("SELECT 1");
+      c.release();
+      pools$3.set(cfg.name, pool);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const pool = pools$3.get(name);
+    if (pool) {
+      try {
+        await pool.end();
+      } catch {
+      }
+      pools$3.delete(name);
+    }
+  },
+  async listDatabases(name) {
+    const [rows] = await getPool$3(name).query("SHOW DATABASES");
+    return rows.map((r) => r.Database);
+  },
+  async listTables(name, db) {
+    const [rows] = await getPool$3(name).query(
+      `SELECT TABLE_NAME, TABLE_ROWS, ENGINE, TABLE_COMMENT, CREATE_TIME, TABLE_TYPE
        FROM information_schema.TABLES
        WHERE TABLE_SCHEMA = ? AND TABLE_TYPE IN ('BASE TABLE', 'SYSTEM VERSIONED')
-       ORDER BY TABLE_NAME`,[r]);return t.map(n=>{const s=String(n.TABLE_TYPE??""),a=String(n.TABLE_COMMENT??""),o=s==="SYSTEM VERSIONED"?a?`${a} [系统版本化]`:"[系统版本化]":a;return{name:n.TABLE_NAME,rows:Number(n.TABLE_ROWS??0),engine:n.ENGINE??"",comment:o,createdAt:n.CREATE_TIME?String(n.CREATE_TIME):""}})},async listViews(e,r){const[t]=await D(e).query("SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME",[r]);return t.map(n=>n.TABLE_NAME)},async listFunctions(e,r){const[t]=await D(e).query(`SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES
-       WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_NAME`,[r]),n=[],s=[];return t.forEach(a=>{const o=a.ROUTINE_NAME;a.ROUTINE_TYPE==="FUNCTION"?n.push(o):s.push(o)}),{functions:n,procedures:s}},async getTableColumns(e,r,t){const[n]=await D(e).query(`SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, COLUMN_COMMENT,
+       ORDER BY TABLE_NAME`,
+      [db]
+    );
+    return rows.map((r) => {
+      const type = String(r.TABLE_TYPE ?? "");
+      const cmt = String(r.TABLE_COMMENT ?? "");
+      const comment = type === "SYSTEM VERSIONED" ? cmt ? `${cmt} [系统版本化]` : "[系统版本化]" : cmt;
+      return {
+        name: r.TABLE_NAME,
+        rows: Number(r.TABLE_ROWS ?? 0),
+        engine: r.ENGINE ?? "",
+        comment,
+        createdAt: r.CREATE_TIME ? String(r.CREATE_TIME) : ""
+      };
+    });
+  },
+  async listViews(name, db) {
+    const [rows] = await getPool$3(name).query(
+      `SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`,
+      [db]
+    );
+    return rows.map((r) => r.TABLE_NAME);
+  },
+  async listFunctions(name, db) {
+    const [rows] = await getPool$3(name).query(
+      `SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES
+       WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_NAME`,
+      [db]
+    );
+    const functions = [];
+    const procedures = [];
+    rows.forEach((r) => {
+      const n = r.ROUTINE_NAME;
+      if (r.ROUTINE_TYPE === "FUNCTION") functions.push(n);
+      else procedures.push(n);
+    });
+    return { functions, procedures };
+  },
+  async getTableColumns(name, db, table) {
+    const [rows] = await getPool$3(name).query(
+      `SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, COLUMN_COMMENT,
               COLUMN_DEFAULT, EXTRA, CHARACTER_SET_NAME, COLLATION_NAME, ORDINAL_POSITION
        FROM information_schema.COLUMNS
        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
-       ORDER BY ORDINAL_POSITION`,[r,t]);return n.map(s=>{const a=String(s.COLUMN_TYPE??"").toLowerCase(),o=String(s.EXTRA??"").toLowerCase();return{name:s.COLUMN_NAME,type:s.COLUMN_TYPE,nullable:s.IS_NULLABLE==="YES",pk:s.COLUMN_KEY==="PRI",comment:s.COLUMN_COMMENT??"",defaultValue:s.COLUMN_DEFAULT===null?null:String(s.COLUMN_DEFAULT),autoIncrement:o.includes("auto_increment"),unsigned:/ unsigned/.test(a)||a.endsWith("unsigned"),zerofill:/zerofill/.test(a),virtual:/virtual generated|persistent generated|stored generated/.test(o),charset:s.CHARACTER_SET_NAME?String(s.CHARACTER_SET_NAME):null,collation:s.COLLATION_NAME?String(s.COLLATION_NAME):null}})},async getTableIndexes(e,r,t){const[n]=await D(e).query(`SHOW INDEX FROM ${R(r)}.${R(t)}`),s=new Map;for(const o of n){const c=String(o.Key_name),i=String(o.Column_name),u=String(o.Index_type??"BTREE"),l=Number(o.Non_unique??1)===1,E=String(o.Index_comment??"");let f=s.get(c);f||(f={name:c,type:u,method:u,unique:!l,columns:[],comment:E},s.set(c,f)),f.columns.push(i)}const a=Array.from(s.values());return a.sort((o,c)=>o.name==="PRIMARY"?-1:c.name==="PRIMARY"?1:o.name.localeCompare(c.name)),a},async getTableForeignKeys(e,r,t){const[n]=await D(e).query(`SELECT k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA,
+       ORDER BY ORDINAL_POSITION`,
+      [db, table]
+    );
+    return rows.map((r) => {
+      const colType = String(r.COLUMN_TYPE ?? "").toLowerCase();
+      const extra = String(r.EXTRA ?? "").toLowerCase();
+      return {
+        name: r.COLUMN_NAME,
+        type: r.COLUMN_TYPE,
+        nullable: r.IS_NULLABLE === "YES",
+        pk: r.COLUMN_KEY === "PRI",
+        comment: r.COLUMN_COMMENT ?? "",
+        defaultValue: r.COLUMN_DEFAULT === null ? null : String(r.COLUMN_DEFAULT),
+        autoIncrement: extra.includes("auto_increment"),
+        unsigned: / unsigned/.test(colType) || colType.endsWith("unsigned"),
+        zerofill: /zerofill/.test(colType),
+        // MariaDB 的虚拟列 EXTRA 形如 'VIRTUAL GENERATED' / 'PERSISTENT GENERATED' / 'STORED GENERATED'
+        virtual: /virtual generated|persistent generated|stored generated/.test(extra),
+        charset: r.CHARACTER_SET_NAME ? String(r.CHARACTER_SET_NAME) : null,
+        collation: r.COLLATION_NAME ? String(r.COLLATION_NAME) : null
+      };
+    });
+  },
+  async getTableIndexes(name, db, table) {
+    const [rows] = await getPool$3(name).query(
+      `SHOW INDEX FROM ${ident(db)}.${ident(table)}`
+    );
+    const grouped = /* @__PURE__ */ new Map();
+    for (const r of rows) {
+      const keyName = String(r.Key_name);
+      const colName = String(r.Column_name);
+      const indexType = String(r.Index_type ?? "BTREE");
+      const nonUnique = Number(r.Non_unique ?? 1) === 1;
+      const comment = String(r.Index_comment ?? "");
+      let g = grouped.get(keyName);
+      if (!g) {
+        g = { name: keyName, type: indexType, method: indexType, unique: !nonUnique, columns: [], comment };
+        grouped.set(keyName, g);
+      }
+      g.columns.push(colName);
+    }
+    const out = Array.from(grouped.values());
+    out.sort((a, b) => {
+      if (a.name === "PRIMARY") return -1;
+      if (b.name === "PRIMARY") return 1;
+      return a.name.localeCompare(b.name);
+    });
+    return out;
+  },
+  async getTableForeignKeys(name, db, table) {
+    const [rows] = await getPool$3(name).query(
+      `SELECT k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA,
               k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, k.ORDINAL_POSITION,
               r.UPDATE_RULE, r.DELETE_RULE
        FROM information_schema.KEY_COLUMN_USAGE k
        LEFT JOIN information_schema.REFERENTIAL_CONSTRAINTS r
          ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
        WHERE k.TABLE_SCHEMA = ? AND k.TABLE_NAME = ? AND k.REFERENCED_TABLE_NAME IS NOT NULL
-       ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION`,[r,t]),s=new Map;for(const a of n){const o=String(a.CONSTRAINT_NAME);let c=s.get(o);c||(c={name:o,columns:[],referencedSchema:a.REFERENCED_TABLE_SCHEMA?String(a.REFERENCED_TABLE_SCHEMA):void 0,referencedTable:String(a.REFERENCED_TABLE_NAME),referencedColumns:[],onUpdate:a.UPDATE_RULE?String(a.UPDATE_RULE):void 0,onDelete:a.DELETE_RULE?String(a.DELETE_RULE):void 0},s.set(o,c)),c.columns.push(String(a.COLUMN_NAME)),c.referencedColumns.push(String(a.REFERENCED_COLUMN_NAME))}return Array.from(s.values())},async getTableData(e,r,t,n,s){var l;const a=D(e),o=Math.max(0,(n-1)*s),[c]=await a.query(`SELECT COUNT(*) AS c FROM ${R(r)}.${R(t)}`),i=Number(((l=c[0])==null?void 0:l.c)??0),[u]=await a.query(`SELECT * FROM ${R(r)}.${R(t)} LIMIT ? OFFSET ?`,[s,o]);return{rows:u.map(V),total:i}},async getAllTableData(e,r,t){const[n]=await D(e).query(`SELECT * FROM ${R(r)}.${R(t)}`);return n.map(V)},async execute(e,r,t){const n=D(e);try{const s=await n.getConnection();t&&await s.query(`USE ${R(t)}`);const[a,o]=await s.query(r);return s.release(),Array.isArray(a)?{rows:a.map(V),columns:(o==null?void 0:o.map(c=>c.name))??[]}:{affectedRows:a.affectedRows??0}}catch(s){return{error:(s==null?void 0:s.message)??String(s)}}},async executeCancellable(e,r,t,n){var o;const a=await D(e).getConnection();try{const[c]=await a.query("SELECT CONNECTION_ID() AS id"),i=Number(((o=c[0])==null?void 0:o.id)??0);Ht.set(n,{conn:a,connId:i}),t&&await a.query(`USE ${R(t)}`);const[u,l]=await a.query(r);return Array.isArray(u)?{rows:u.map(V),columns:(l==null?void 0:l.map(E=>E.name))??[]}:{affectedRows:u.affectedRows??0}}catch(c){return{error:(c==null?void 0:c.message)??String(c)}}finally{Ht.delete(n);try{a.release()}catch{}}},async cancelQuery(e,r){const t=Ht.get(r);if(!t)return{ok:!1,error:"没有匹配的运行中查询"};try{return await D(e).query(`KILL QUERY ${t.connId}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async executeScript(e,r,t){const n=D(e),s=ge(r),a=[];let o=0,c=0;const i=await n.getConnection();try{t&&await i.query(`USE ${R(t)}`);for(const u of s)try{const[l]=await i.query(u);Array.isArray(l)?a.push({sql:u,ok:!0,rowCount:l.length}):a.push({sql:u,ok:!0,affectedRows:l.affectedRows??0}),o++}catch(l){a.push({sql:u,ok:!1,error:(l==null?void 0:l.message)??String(l)}),c++}}finally{i.release()}return{results:a,totalOk:o,totalFail:c}},async getCreateTableDDL(e,r,t){const[n]=await D(e).query(`SHOW CREATE TABLE ${R(r)}.${R(t)}`);if(!n[0])throw new Error(`表 ${r}.${t} 不存在`);return String(n[0]["Create Table"]??n[0]["Create View"]??"")},async createDatabase(e,r,t="utf8mb4",n="utf8mb4_general_ci"){try{return await D(e).query(`CREATE DATABASE ${R(r)} DEFAULT CHARACTER SET ${t} COLLATE ${n}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async dropDatabase(e,r){try{return await D(e).query(`DROP DATABASE ${R(r)}`),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropTable(e,r,t){try{return await D(e).query(`DROP TABLE ${R(r)}.${R(t)}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async truncateTable(e,r,t){try{return await D(e).query(`TRUNCATE TABLE ${R(r)}.${R(t)}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async dumpDatabase(e,r,t={}){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t},s=[],a=new Date().toISOString().replace("T"," ").slice(0,19);s.push("-- Navicat 数据库导出"),s.push(`-- Source: ${r} (MariaDB)`),s.push(`-- Generated: ${a}`),s.push(""),s.push("SET NAMES utf8mb4;"),s.push("SET FOREIGN_KEY_CHECKS = 0;"),s.push("");const o=await this.listTables(e,r);for(const c of o){if(s.push(`-- ----- Table: ${c.name} -----`),n.addDropTable&&s.push(`DROP TABLE IF EXISTS ${R(c.name)};`),n.includeStructure){const i=await this.getCreateTableDDL(e,r,c.name);s.push(i+";"),s.push("")}if(n.includeData){const i=await this.getAllTableData(e,r,c.name);if(i.length>0){const u=Object.keys(i[0]),l=u.map(E=>R(E)).join(",");for(let E=0;E<i.length;E+=500){const p=i.slice(E,E+500).map(m=>"("+u.map(S=>Re(m[S])).join(",")+")").join(`,
-`);s.push(`INSERT INTO ${R(c.name)} (${l}) VALUES
-${p};`)}s.push("")}}}try{const c=await this.listSequences(e,r);for(const i of c){if(s.push(`-- ----- Sequence: ${i.name} -----`),n.addDropTable&&s.push(`DROP SEQUENCE IF EXISTS ${R(i.name)};`),n.includeStructure){const u=await this.getObjectDDL(e,r,"SEQUENCE",i.name);u&&!u.startsWith("--")&&s.push(u)}s.push("")}}catch{}return s.push("SET FOREIGN_KEY_CHECKS = 1;"),s.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};const c=await D(e).getConnection();try{a==="replace"&&await c.query(`TRUNCATE TABLE ${R(r)}.${R(t)}`);const i=a==="copy"?"INSERT IGNORE":a==="update"?"REPLACE":"INSERT",u=n.map(f=>R(f)).join(","),l="("+n.map(()=>"?").join(",")+")";let E=0;for(let f=0;f<s.length;f+=1e3){const p=s.slice(f,f+1e3),m=`${i} INTO ${R(r)}.${R(t)} (${u}) VALUES ${p.map(()=>l).join(",")}`,S=[];for(const A of p)for(const T of n)S.push(A[T]===void 0?null:A[T]);const[d]=await c.query(m,S);E+=d.affectedRows??0}return{ok:!0,affectedRows:E}}catch(i){return{ok:!1,affectedRows:0,error:i==null?void 0:i.message}}finally{c.release()}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const o=D(e),c=Object.keys(a),i=c.map(p=>`${R(p)} = ?`).join(", "),u=n.map(p=>`${R(p)} = ?`).join(" AND "),l=`UPDATE ${R(r)}.${R(t)} SET ${i} WHERE ${u} LIMIT 1`,E=[...c.map(p=>a[p]),...n.map(p=>s[p])],[f]=await o.query(l,E);return{ok:!0,affectedRows:f.affectedRows??0}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};const o=await D(e).getConnection();try{let c=0;if(n.length===1){const i=n[0],u=s.map(f=>f[i]),l=`DELETE FROM ${R(r)}.${R(t)} WHERE ${R(i)} IN (${u.map(()=>"?").join(",")})`,[E]=await o.query(l,u);c=E.affectedRows??0}else{const i=n.map(l=>`${R(l)} = ?`).join(" AND "),u=`DELETE FROM ${R(r)}.${R(t)} WHERE ${i} LIMIT 1`;for(const l of s){const[E]=await o.query(u,n.map(f=>l[f]));c+=E.affectedRows??0}}return{ok:!0,affectedRows:c}}catch(c){return{ok:!1,affectedRows:0,error:c==null?void 0:c.message}}finally{o.release()}},async insertRow(e,r,t,n){try{const s=D(e),a=Object.keys(n).filter(l=>n[l]!==void 0);if(a.length===0)return{ok:!1,affectedRows:0,error:"没有要插入的字段"};const o=a.map(l=>R(l)).join(","),c=a.map(()=>"?").join(","),i=`INSERT INTO ${R(r)}.${R(t)} (${o}) VALUES (${c})`,[u]=await s.query(i,a.map(l=>n[l]));return{ok:!0,affectedRows:u.affectedRows??0,insertedId:u.insertId??void 0}}catch(s){return{ok:!1,affectedRows:0,error:s==null?void 0:s.message}}},async alterDatabase(e,r,t,n){try{const s=t||"utf8mb4",a=n||"utf8mb4_general_ci";return await D(e).query(`ALTER DATABASE ${R(r)} CHARACTER SET ${s} COLLATE ${a}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async duplicateTable(e,r,t,n,s){const o=await D(e).getConnection();try{return await o.query(`CREATE TABLE ${R(r)}.${R(n)} LIKE ${R(r)}.${R(t)}`),s&&await o.query(`INSERT INTO ${R(r)}.${R(n)} SELECT * FROM ${R(r)}.${R(t)}`),{ok:!0}}catch(c){return{ok:!1,error:c==null?void 0:c.message}}finally{o.release()}},async renameTable(e,r,t,n){try{return await D(e).query(`RENAME TABLE ${R(r)}.${R(t)} TO ${R(r)}.${R(n)}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async maintainTable(e,r,t,n){try{const s={analyze:"ANALYZE",optimize:"OPTIMIZE",check:"CHECK",repair:"REPAIR"}[n],[a]=await D(e).query(`${s} TABLE ${R(r)}.${R(t)}`);return{ok:!0,output:a.map(c=>`${c.Op??n}: ${c.Msg_type??""} - ${c.Msg_text??""}`).join(`
-`)}}catch(s){return{ok:!1,output:"",error:s==null?void 0:s.message}}},async searchInDatabase(e,r,t,n={}){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n},a=[],o=[],c=D(e);if(s.searchObjectNames){const[i]=await c.query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE ?",[r,`%${t}%`]);i.forEach(l=>a.push({type:"table",name:l.TABLE_NAME,table:l.TABLE_NAME}));const[u]=await c.query("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND COLUMN_NAME LIKE ?",[r,`%${t}%`]);u.forEach(l=>a.push({type:"column",name:l.COLUMN_NAME,table:l.TABLE_NAME,column:l.COLUMN_NAME}))}if(s.searchData){const[i]=await c.query(`SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = ? AND DATA_TYPE IN ('char','varchar','text','tinytext','mediumtext','longtext')`,[r]),u=s.caseSensitive?"LIKE BINARY":"LIKE";for(const l of i){const E=l.TABLE_NAME,f=l.COLUMN_NAME;try{const[p]=await c.query(`SELECT ${R(f)} AS v FROM ${R(r)}.${R(E)} WHERE ${R(f)} ${u} ? LIMIT 50`,[`%${t}%`]);p.forEach(m=>o.push({table:E,column:f,value:String(m.v??"").slice(0,200)}))}catch{}}}return{objects:a,rows:o}},async listSessions(e){const[r]=await D(e).query("SHOW FULL PROCESSLIST");return r.map(t=>({id:t.Id,user:t.User??"",host:t.Host??"",db:t.db??"",command:t.Command??"",state:t.State??"",durationSec:Number(t.Time??0),sql:t.Info?String(t.Info):""}))},async killSession(e,r){try{const t=Number(r);return Number.isFinite(t)?(await D(e).query(`KILL ${t}`),{ok:!0}):{ok:!1,error:"无效的会话 ID"}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async serverStats(e){const r=D(e),[t]=await r.query("SHOW GLOBAL VARIABLES"),[n]=await r.query("SHOW GLOBAL STATUS"),s=t.map(o=>({name:String(o.Variable_name??""),value:o.Value===null||o.Value===void 0?"":String(o.Value),group:Nr(String(o.Variable_name??""))})),a=n.map(o=>({name:String(o.Variable_name??""),value:o.Value===null||o.Value===void 0?"":String(o.Value),group:Nr(String(o.Variable_name??""))}));return{variables:s,status:a}},async listUsers(e){const r=D(e);try{const[t]=await r.query(`SELECT User AS user, Host AS host, plugin,
+       ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION`,
+      [db, table]
+    );
+    const grouped = /* @__PURE__ */ new Map();
+    for (const r of rows) {
+      const cname = String(r.CONSTRAINT_NAME);
+      let g = grouped.get(cname);
+      if (!g) {
+        g = {
+          name: cname,
+          columns: [],
+          referencedSchema: r.REFERENCED_TABLE_SCHEMA ? String(r.REFERENCED_TABLE_SCHEMA) : void 0,
+          referencedTable: String(r.REFERENCED_TABLE_NAME),
+          referencedColumns: [],
+          onUpdate: r.UPDATE_RULE ? String(r.UPDATE_RULE) : void 0,
+          onDelete: r.DELETE_RULE ? String(r.DELETE_RULE) : void 0
+        };
+        grouped.set(cname, g);
+      }
+      g.columns.push(String(r.COLUMN_NAME));
+      g.referencedColumns.push(String(r.REFERENCED_COLUMN_NAME));
+    }
+    return Array.from(grouped.values());
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    var _a;
+    const pool = getPool$3(name);
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const [cnt] = await pool.query(`SELECT COUNT(*) AS c FROM ${ident(db)}.${ident(table)}`);
+    const total = Number(((_a = cnt[0]) == null ? void 0 : _a.c) ?? 0);
+    const [data] = await pool.query(
+      `SELECT * FROM ${ident(db)}.${ident(table)} LIMIT ? OFFSET ?`,
+      [pageSize, offset]
+    );
+    return { rows: data.map(serializeRow), total };
+  },
+  async getAllTableData(name, db, table) {
+    const [rows] = await getPool$3(name).query(`SELECT * FROM ${ident(db)}.${ident(table)}`);
+    return rows.map(serializeRow);
+  },
+  async execute(name, sql2, db) {
+    const pool = getPool$3(name);
+    try {
+      const conn = await pool.getConnection();
+      if (db) await conn.query(`USE ${ident(db)}`);
+      const [result, fields] = await conn.query(sql2);
+      conn.release();
+      if (Array.isArray(result)) {
+        return { rows: result.map(serializeRow), columns: (fields == null ? void 0 : fields.map((f) => f.name)) ?? [] };
+      }
+      return { affectedRows: result.affectedRows ?? 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    var _a;
+    const pool = getPool$3(name);
+    const conn = await pool.getConnection();
+    try {
+      const [idRows] = await conn.query("SELECT CONNECTION_ID() AS id");
+      const connId = Number(((_a = idRows[0]) == null ? void 0 : _a.id) ?? 0);
+      runningQueries$7.set(queryId, { conn, connId });
+      if (db) await conn.query(`USE ${ident(db)}`);
+      const [result, fields] = await conn.query(sql2);
+      if (Array.isArray(result)) {
+        return { rows: result.map(serializeRow), columns: (fields == null ? void 0 : fields.map((f) => f.name)) ?? [] };
+      }
+      return { affectedRows: result.affectedRows ?? 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    } finally {
+      runningQueries$7.delete(queryId);
+      try {
+        conn.release();
+      } catch {
+      }
+    }
+  },
+  async cancelQuery(name, queryId) {
+    const entry = runningQueries$7.get(queryId);
+    if (!entry) return { ok: false, error: "没有匹配的运行中查询" };
+    try {
+      const pool = getPool$3(name);
+      await pool.query(`KILL QUERY ${entry.connId}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sql2, db) {
+    const pool = getPool$3(name);
+    const stmts = splitSQLStatements(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    const conn = await pool.getConnection();
+    try {
+      if (db) await conn.query(`USE ${ident(db)}`);
+      for (const stmt of stmts) {
+        try {
+          const [r] = await conn.query(stmt);
+          if (Array.isArray(r)) results.push({ sql: stmt, ok: true, rowCount: r.length });
+          else results.push({ sql: stmt, ok: true, affectedRows: r.affectedRows ?? 0 });
+          totalOk++;
+        } catch (e) {
+          results.push({ sql: stmt, ok: false, error: (e == null ? void 0 : e.message) ?? String(e) });
+          totalFail++;
+        }
+      }
+    } finally {
+      conn.release();
+    }
+    return { results, totalOk, totalFail };
+  },
+  async getCreateTableDDL(name, db, table) {
+    const [rows] = await getPool$3(name).query(`SHOW CREATE TABLE ${ident(db)}.${ident(table)}`);
+    if (!rows[0]) throw new Error(`表 ${db}.${table} 不存在`);
+    return String(rows[0]["Create Table"] ?? rows[0]["Create View"] ?? "");
+  },
+  async createDatabase(name, db, charset = "utf8mb4", collation = "utf8mb4_general_ci") {
+    try {
+      await getPool$3(name).query(`CREATE DATABASE ${ident(db)} DEFAULT CHARACTER SET ${charset} COLLATE ${collation}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      await getPool$3(name).query(`DROP DATABASE ${ident(db)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      await getPool$3(name).query(`DROP TABLE ${ident(db)}.${ident(table)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      await getPool$3(name).query(`TRUNCATE TABLE ${ident(db)}.${ident(table)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dumpDatabase(name, db, options = {}) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options };
+    const lines = [];
+    const now = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+    lines.push(`-- Navicat 数据库导出`);
+    lines.push(`-- Source: ${db} (MariaDB)`);
+    lines.push(`-- Generated: ${now}`);
+    lines.push(``);
+    lines.push(`SET NAMES utf8mb4;`);
+    lines.push(`SET FOREIGN_KEY_CHECKS = 0;`);
+    lines.push(``);
+    const tables = await this.listTables(name, db);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) lines.push(`DROP TABLE IF EXISTS ${ident(t.name)};`);
+      if (opts.includeStructure) {
+        const ddl = await this.getCreateTableDDL(name, db, t.name);
+        lines.push(ddl + ";");
+        lines.push(``);
+      }
+      if (opts.includeData) {
+        const rows = await this.getAllTableData(name, db, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          const colList = cols.map((c) => ident(c)).join(",");
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500);
+            const values = chunk.map((r) => "(" + cols.map((c) => escapeSqlValue(r[c])).join(",") + ")").join(",\n");
+            lines.push(`INSERT INTO ${ident(t.name)} (${colList}) VALUES
+${values};`);
+          }
+          lines.push(``);
+        }
+      }
+    }
+    try {
+      const seqs = await this.listSequences(name, db);
+      for (const s of seqs) {
+        lines.push(`-- ----- Sequence: ${s.name} -----`);
+        if (opts.addDropTable) lines.push(`DROP SEQUENCE IF EXISTS ${ident(s.name)};`);
+        if (opts.includeStructure) {
+          const ddl = await this.getObjectDDL(name, db, "SEQUENCE", s.name);
+          if (ddl && !ddl.startsWith("--")) lines.push(ddl);
+        }
+        lines.push(``);
+      }
+    } catch {
+    }
+    lines.push(`SET FOREIGN_KEY_CHECKS = 1;`);
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    const pool = getPool$3(name);
+    const conn = await pool.getConnection();
+    try {
+      if (mode === "replace") await conn.query(`TRUNCATE TABLE ${ident(db)}.${ident(table)}`);
+      const verb = mode === "copy" ? "INSERT IGNORE" : mode === "update" ? "REPLACE" : "INSERT";
+      const colList = columns.map((c) => ident(c)).join(",");
+      const placeholders = "(" + columns.map(() => "?").join(",") + ")";
+      let total = 0;
+      for (let i = 0; i < rows.length; i += 1e3) {
+        const chunk = rows.slice(i, i + 1e3);
+        const sql2 = `${verb} INTO ${ident(db)}.${ident(table)} (${colList}) VALUES ${chunk.map(() => placeholders).join(",")}`;
+        const params = [];
+        for (const r of chunk) for (const c of columns) params.push(r[c] === void 0 ? null : r[c]);
+        const [result] = await conn.query(sql2, params);
+        total += result.affectedRows ?? 0;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    } finally {
+      conn.release();
+    }
+  },
+  async updateRow(name, db, table, pkColumns, pkValues, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const pool = getPool$3(name);
+      const setCols = Object.keys(changes);
+      const setPart = setCols.map((c) => `${ident(c)} = ?`).join(", ");
+      const wherePart = pkColumns.map((c) => `${ident(c)} = ?`).join(" AND ");
+      const sql2 = `UPDATE ${ident(db)}.${ident(table)} SET ${setPart} WHERE ${wherePart} LIMIT 1`;
+      const params = [...setCols.map((c) => changes[c]), ...pkColumns.map((c) => pkValues[c])];
+      const [r] = await pool.query(sql2, params);
+      return { ok: true, affectedRows: r.affectedRows ?? 0 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async deleteRows(name, db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    const pool = getPool$3(name);
+    const conn = await pool.getConnection();
+    try {
+      let total = 0;
+      if (pkColumns.length === 1) {
+        const col = pkColumns[0];
+        const vals = pkValuesList.map((v) => v[col]);
+        const sql2 = `DELETE FROM ${ident(db)}.${ident(table)} WHERE ${ident(col)} IN (${vals.map(() => "?").join(",")})`;
+        const [r] = await conn.query(sql2, vals);
+        total = r.affectedRows ?? 0;
+      } else {
+        const wherePart = pkColumns.map((c) => `${ident(c)} = ?`).join(" AND ");
+        const sql2 = `DELETE FROM ${ident(db)}.${ident(table)} WHERE ${wherePart} LIMIT 1`;
+        for (const pkv of pkValuesList) {
+          const [r] = await conn.query(sql2, pkColumns.map((c) => pkv[c]));
+          total += r.affectedRows ?? 0;
+        }
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    } finally {
+      conn.release();
+    }
+  },
+  async insertRow(name, db, table, row) {
+    try {
+      const pool = getPool$3(name);
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      if (cols.length === 0) return { ok: false, affectedRows: 0, error: "没有要插入的字段" };
+      const colList = cols.map((c) => ident(c)).join(",");
+      const placeholders = cols.map(() => "?").join(",");
+      const sql2 = `INSERT INTO ${ident(db)}.${ident(table)} (${colList}) VALUES (${placeholders})`;
+      const [r] = await pool.query(sql2, cols.map((c) => row[c]));
+      return {
+        ok: true,
+        affectedRows: r.affectedRows ?? 0,
+        insertedId: r.insertId ?? void 0
+      };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async alterDatabase(name, db, charset, collation) {
+    try {
+      const cs = charset || "utf8mb4";
+      const co = collation || "utf8mb4_general_ci";
+      await getPool$3(name).query(`ALTER DATABASE ${ident(db)} CHARACTER SET ${cs} COLLATE ${co}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    const pool = getPool$3(name);
+    const conn = await pool.getConnection();
+    try {
+      await conn.query(`CREATE TABLE ${ident(db)}.${ident(newTable)} LIKE ${ident(db)}.${ident(srcTable)}`);
+      if (includeData) {
+        await conn.query(`INSERT INTO ${ident(db)}.${ident(newTable)} SELECT * FROM ${ident(db)}.${ident(srcTable)}`);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    } finally {
+      conn.release();
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      await getPool$3(name).query(`RENAME TABLE ${ident(db)}.${ident(oldName)} TO ${ident(db)}.${ident(newName)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    try {
+      const verb = { analyze: "ANALYZE", optimize: "OPTIMIZE", check: "CHECK", repair: "REPAIR" }[op];
+      const [rows] = await getPool$3(name).query(`${verb} TABLE ${ident(db)}.${ident(table)}`);
+      const lines = rows.map((r) => `${r.Op ?? op}: ${r.Msg_type ?? ""} - ${r.Msg_text ?? ""}`);
+      return { ok: true, output: lines.join("\n") };
+    } catch (e) {
+      return { ok: false, output: "", error: e == null ? void 0 : e.message };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options = {}) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options };
+    const objects = [];
+    const rows = [];
+    const pool = getPool$3(name);
+    if (opts.searchObjectNames) {
+      const [t] = await pool.query(
+        `SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE ?`,
+        [db, `%${keyword}%`]
+      );
+      t.forEach((r) => objects.push({ type: "table", name: r.TABLE_NAME, table: r.TABLE_NAME }));
+      const [c] = await pool.query(
+        `SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND COLUMN_NAME LIKE ?`,
+        [db, `%${keyword}%`]
+      );
+      c.forEach((r) => objects.push({ type: "column", name: r.COLUMN_NAME, table: r.TABLE_NAME, column: r.COLUMN_NAME }));
+    }
+    if (opts.searchData) {
+      const [cols] = await pool.query(
+        `SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND DATA_TYPE IN ('char','varchar','text','tinytext','mediumtext','longtext')`,
+        [db]
+      );
+      const op = opts.caseSensitive ? "LIKE BINARY" : "LIKE";
+      for (const c of cols) {
+        const t = c.TABLE_NAME;
+        const cn = c.COLUMN_NAME;
+        try {
+          const [r] = await pool.query(
+            `SELECT ${ident(cn)} AS v FROM ${ident(db)}.${ident(t)} WHERE ${ident(cn)} ${op} ? LIMIT 50`,
+            [`%${keyword}%`]
+          );
+          r.forEach((row) => rows.push({ table: t, column: cn, value: String(row.v ?? "").slice(0, 200) }));
+        } catch {
+        }
+      }
+    }
+    return { objects, rows };
+  },
+  // ===== 会话 / 进程 =====
+  async listSessions(name) {
+    const [rows] = await getPool$3(name).query(`SHOW FULL PROCESSLIST`);
+    return rows.map((r) => ({
+      id: r.Id,
+      user: r.User ?? "",
+      host: r.Host ?? "",
+      db: r.db ?? "",
+      command: r.Command ?? "",
+      state: r.State ?? "",
+      durationSec: Number(r.Time ?? 0),
+      sql: r.Info ? String(r.Info) : ""
+    }));
+  },
+  async killSession(name, sessionId) {
+    try {
+      const id = Number(sessionId);
+      if (!Number.isFinite(id)) return { ok: false, error: "无效的会话 ID" };
+      await getPool$3(name).query(`KILL ${id}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 监控：变量 + 状态 =====
+  async serverStats(name) {
+    const pool = getPool$3(name);
+    const [varRows] = await pool.query("SHOW GLOBAL VARIABLES");
+    const [statRows] = await pool.query("SHOW GLOBAL STATUS");
+    const variables = varRows.map((r) => ({
+      name: String(r.Variable_name ?? ""),
+      value: r.Value === null || r.Value === void 0 ? "" : String(r.Value),
+      group: groupForMariaDb(String(r.Variable_name ?? ""))
+    }));
+    const status = statRows.map((r) => ({
+      name: String(r.Variable_name ?? ""),
+      value: r.Value === null || r.Value === void 0 ? "" : String(r.Value),
+      group: groupForMariaDb(String(r.Variable_name ?? ""))
+    }));
+    return { variables, status };
+  },
+  // ===== 用户管理 =====
+  async listUsers(name) {
+    const pool = getPool$3(name);
+    try {
+      const [rows] = await pool.query(
+        `SELECT User AS user, Host AS host, plugin,
                 password_expired AS expires, account_locked AS locked
          FROM mysql.user
-         ORDER BY User, Host`);return t.map(n=>({user:String(n.user??""),host:String(n.host??""),plugin:String(n.plugin??""),expires:String(n.expires??"N"),locked:n.locked==="Y"||n.locked===1||n.locked===!0}))}catch{const[t]=await r.query("SELECT User AS user, Host AS host FROM mysql.user ORDER BY User, Host");return t.map(n=>({user:String(n.user??""),host:String(n.host??"")}))}},async createUser(e,r){const t=D(e);try{const n=ve(r.user,r.host),s=r.plugin&&r.password?` IDENTIFIED WITH ${R(r.plugin)} BY ${Et(r.password)}`:r.plugin?` IDENTIFIED VIA ${R(r.plugin)}`:r.password?` IDENTIFIED BY ${Et(r.password)}`:"";return await t.query(`CREATE USER ${n}${s}`),r.superuser?await t.query(`GRANT ALL PRIVILEGES ON *.* TO ${n} WITH GRANT OPTION`):r.defaultDb&&await t.query(`GRANT ALL PRIVILEGES ON ${R(r.defaultDb)}.* TO ${n}`),await t.query("FLUSH PRIVILEGES"),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dropUser(e,r,t){try{return await D(e).query(`DROP USER ${ve(r,t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserPassword(e,r,t,n){try{const s=D(e),a=ve(r,n);return await s.query(`ALTER USER ${a} IDENTIFIED BY ${Et(t)}`),await s.query("FLUSH PRIVILEGES"),{ok:!0}}catch(s){try{const a=D(e),o=ve(r,n);return await a.query(`SET PASSWORD FOR ${o} = PASSWORD(${Et(t)})`),await a.query("FLUSH PRIVILEGES"),{ok:!0}}catch(a){return{ok:!1,error:(a==null?void 0:a.message)??(s==null?void 0:s.message)??String(s)}}}},async setUserLocked(e,r,t,n){try{const s=ve(r,n);return await D(e).query(`ALTER USER ${s} ACCOUNT ${t?"LOCK":"UNLOCK"}`),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async listUserGrants(e,r,t){const n=D(e),s=ve(r,t);try{const[a]=await n.query(`SHOW GRANTS FOR ${s}`);return a.map(o=>{const c=Object.keys(o)[0];return String(o[c]??"")}).filter(Boolean)}catch(a){if(/no such grant|no privileges/i.test((a==null?void 0:a.message)??""))return[];throw a}},async grantPrivileges(e,r){try{const t=Rr(r,"GRANT"),n=D(e);return await n.query(t),await n.query("FLUSH PRIVILEGES"),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=Rr(r,"REVOKE"),n=D(e);return await n.query(t),await n.query("FLUSH PRIVILEGES"),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async listTriggers(e,r,t){const n=D(e),s=[r];let a="TRIGGER_SCHEMA = ?";t&&(a+=" AND EVENT_OBJECT_TABLE = ?",s.push(t));const[o]=await n.query(`SELECT TRIGGER_NAME, EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE,
+         ORDER BY User, Host`
+      );
+      return rows.map((r) => ({
+        user: String(r.user ?? ""),
+        host: String(r.host ?? ""),
+        plugin: String(r.plugin ?? ""),
+        expires: String(r.expires ?? "N"),
+        locked: r.locked === "Y" || r.locked === 1 || r.locked === true
+      }));
+    } catch {
+      const [rows] = await pool.query(
+        `SELECT User AS user, Host AS host FROM mysql.user ORDER BY User, Host`
+      );
+      return rows.map((r) => ({
+        user: String(r.user ?? ""),
+        host: String(r.host ?? "")
+      }));
+    }
+  },
+  async createUser(name, opts) {
+    const pool = getPool$3(name);
+    try {
+      const u = userExpr(opts.user, opts.host);
+      const auth = opts.plugin && opts.password ? ` IDENTIFIED WITH ${ident(opts.plugin)} BY ${quoteSqlString(opts.password)}` : opts.plugin ? ` IDENTIFIED VIA ${ident(opts.plugin)}` : opts.password ? ` IDENTIFIED BY ${quoteSqlString(opts.password)}` : "";
+      await pool.query(`CREATE USER ${u}${auth}`);
+      if (opts.superuser) {
+        await pool.query(`GRANT ALL PRIVILEGES ON *.* TO ${u} WITH GRANT OPTION`);
+      } else if (opts.defaultDb) {
+        await pool.query(`GRANT ALL PRIVILEGES ON ${ident(opts.defaultDb)}.* TO ${u}`);
+      }
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user, host) {
+    try {
+      await getPool$3(name).query(`DROP USER ${userExpr(user, host)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password, host) {
+    try {
+      const pool = getPool$3(name);
+      const u = userExpr(user, host);
+      await pool.query(`ALTER USER ${u} IDENTIFIED BY ${quoteSqlString(password)}`);
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      try {
+        const pool = getPool$3(name);
+        const u = userExpr(user, host);
+        await pool.query(`SET PASSWORD FOR ${u} = PASSWORD(${quoteSqlString(password)})`);
+        await pool.query(`FLUSH PRIVILEGES`);
+        return { ok: true };
+      } catch (e2) {
+        return { ok: false, error: (e2 == null ? void 0 : e2.message) ?? (e == null ? void 0 : e.message) ?? String(e) };
+      }
+    }
+  },
+  async setUserLocked(name, user, locked, host) {
+    try {
+      const u = userExpr(user, host);
+      await getPool$3(name).query(`ALTER USER ${u} ACCOUNT ${locked ? "LOCK" : "UNLOCK"}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user, host) {
+    const pool = getPool$3(name);
+    const u = userExpr(user, host);
+    try {
+      const [rows] = await pool.query(`SHOW GRANTS FOR ${u}`);
+      return rows.map((r) => {
+        const k = Object.keys(r)[0];
+        return String(r[k] ?? "");
+      }).filter(Boolean);
+    } catch (e) {
+      if (/no such grant|no privileges/i.test((e == null ? void 0 : e.message) ?? "")) return [];
+      throw e;
+    }
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const sql2 = buildGrantStmt(change, "GRANT");
+      const pool = getPool$3(name);
+      await pool.query(sql2);
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const sql2 = buildGrantStmt(change, "REVOKE");
+      const pool = getPool$3(name);
+      await pool.query(sql2);
+      await pool.query(`FLUSH PRIVILEGES`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 触发器 =====
+  async listTriggers(name, db, table) {
+    const pool = getPool$3(name);
+    const params = [db];
+    let where = `TRIGGER_SCHEMA = ?`;
+    if (table) {
+      where += ` AND EVENT_OBJECT_TABLE = ?`;
+      params.push(table);
+    }
+    const [rows] = await pool.query(
+      `SELECT TRIGGER_NAME, EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE,
               ACTION_TIMING, EVENT_MANIPULATION, ACTION_STATEMENT
        FROM information_schema.TRIGGERS
-       WHERE ${a}
-       ORDER BY TRIGGER_NAME`,s);return o.map(c=>({name:String(c.TRIGGER_NAME??""),table:String(c.EVENT_OBJECT_TABLE??""),timing:String(c.ACTION_TIMING??""),event:String(c.EVENT_MANIPULATION??""),body:c.ACTION_STATEMENT?String(c.ACTION_STATEMENT):"",enabled:!0}))},async setTriggerEnabled(){return{ok:!1,error:"MariaDB 不支持启用 / 禁用触发器，需重建该触发器"}},async dropTrigger(e,r,t){try{return await D(e).query(`DROP TRIGGER IF EXISTS ${R(r)}.${R(t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listPartitions(e,r,t){const[n]=await D(e).query(`SELECT PARTITION_NAME, PARTITION_METHOD, SUBPARTITION_METHOD,
+       WHERE ${where}
+       ORDER BY TRIGGER_NAME`,
+      params
+    );
+    return rows.map((r) => ({
+      name: String(r.TRIGGER_NAME ?? ""),
+      table: String(r.EVENT_OBJECT_TABLE ?? ""),
+      timing: String(r.ACTION_TIMING ?? ""),
+      event: String(r.EVENT_MANIPULATION ?? ""),
+      body: r.ACTION_STATEMENT ? String(r.ACTION_STATEMENT) : "",
+      enabled: true
+    }));
+  },
+  async setTriggerEnabled() {
+    return { ok: false, error: "MariaDB 不支持启用 / 禁用触发器，需重建该触发器" };
+  },
+  async dropTrigger(name, db, trigger) {
+    try {
+      await getPool$3(name).query(`DROP TRIGGER IF EXISTS ${ident(db)}.${ident(trigger)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 表分区 =====
+  async listPartitions(name, db, table) {
+    const [rows] = await getPool$3(name).query(
+      `SELECT PARTITION_NAME, PARTITION_METHOD, SUBPARTITION_METHOD,
               PARTITION_EXPRESSION, PARTITION_DESCRIPTION,
               TABLE_ROWS, TABLESPACE_NAME
        FROM information_schema.PARTITIONS
        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
          AND PARTITION_NAME IS NOT NULL
-       ORDER BY PARTITION_ORDINAL_POSITION`,[r,t]);return n.map(s=>({name:String(s.PARTITION_NAME??""),partitionType:String(s.PARTITION_METHOD??""),highValue:s.PARTITION_DESCRIPTION?String(s.PARTITION_DESCRIPTION):"",rows:Number(s.TABLE_ROWS??0),tablespace:s.TABLESPACE_NAME?String(s.TABLESPACE_NAME):""}))},async listSequences(e,r){const t=D(e),[n]=await t.query(`SELECT TABLE_NAME, TABLE_COMMENT
+       ORDER BY PARTITION_ORDINAL_POSITION`,
+      [db, table]
+    );
+    return rows.map((r) => ({
+      name: String(r.PARTITION_NAME ?? ""),
+      partitionType: String(r.PARTITION_METHOD ?? ""),
+      highValue: r.PARTITION_DESCRIPTION ? String(r.PARTITION_DESCRIPTION) : "",
+      rows: Number(r.TABLE_ROWS ?? 0),
+      tablespace: r.TABLESPACE_NAME ? String(r.TABLESPACE_NAME) : ""
+    }));
+  },
+  // ===== 序列（MariaDB 10.3+ 独有） =====
+  async listSequences(name, db) {
+    const pool = getPool$3(name);
+    const [rows] = await pool.query(
+      `SELECT TABLE_NAME, TABLE_COMMENT
        FROM information_schema.TABLES
        WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'SEQUENCE'
-       ORDER BY TABLE_NAME`,[r]);if(n.length===0)return[];const s=[];for(const a of n){const o=String(a.TABLE_NAME);try{const[c]=await t.query(`SELECT * FROM ${R(r)}.${R(o)}`),i=c[0]??{};s.push({name:o,lastValue:i.next_not_cached_value!==void 0?Number(i.next_not_cached_value):null,minValue:i.minimum_value!==void 0?Number(i.minimum_value):null,maxValue:i.maximum_value!==void 0?Number(i.maximum_value):null,incrementBy:i.increment!==void 0?Number(i.increment):1,cycleFlag:!!i.cycle_option&&Number(i.cycle_option)!==0,cacheSize:i.cache_size!==void 0?Number(i.cache_size):0,comment:a.TABLE_COMMENT?String(a.TABLE_COMMENT):""})}catch{s.push({name:o,comment:a.TABLE_COMMENT?String(a.TABLE_COMMENT):""})}}return s},async createSequence(e,r,t,n={}){try{const s=D(e),a=[`CREATE SEQUENCE ${R(r)}.${R(t)}`];return n.startWith!=null&&a.push(`START WITH ${Number(n.startWith)}`),n.incrementBy!=null&&a.push(`INCREMENT BY ${Number(n.incrementBy)}`),n.minValue!=null&&a.push(`MINVALUE ${Number(n.minValue)}`),n.maxValue!=null&&a.push(`MAXVALUE ${Number(n.maxValue)}`),n.cache!=null&&a.push(`CACHE ${Number(n.cache)}`),n.cycle!=null&&a.push(n.cycle?"CYCLE":"NOCYCLE"),await s.query(a.join(" ")),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async dropSequence(e,r,t){try{return await D(e).query(`DROP SEQUENCE IF EXISTS ${R(r)}.${R(t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async getObjectDDL(e,r,t,n){const s=D(e);switch(t){case"TABLE":return this.getCreateTableDDL(e,r,n);case"VIEW":{const[a]=await s.query(`SHOW CREATE VIEW ${R(r)}.${R(n)}`);if(!a[0])throw new Error(`视图 ${r}.${n} 不存在`);return String(a[0]["Create View"]??"")+";"}case"TRIGGER":{const[a]=await s.query(`SHOW CREATE TRIGGER ${R(r)}.${R(n)}`);if(!a[0])throw new Error(`触发器 ${r}.${n} 不存在`);const o=Object.keys(a[0]).find(c=>/SQL Original Statement|Create Trigger|Statement/i.test(c));return o?String(a[0][o]??"")+";":`-- 未能解析触发器 ${n}`}case"FUNCTION":{const[a]=await s.query(`SHOW CREATE FUNCTION ${R(r)}.${R(n)}`);if(!a[0])throw new Error(`函数 ${r}.${n} 不存在`);return String(a[0]["Create Function"]??"")+";"}case"PROCEDURE":{const[a]=await s.query(`SHOW CREATE PROCEDURE ${R(r)}.${R(n)}`);if(!a[0])throw new Error(`存储过程 ${r}.${n} 不存在`);return String(a[0]["Create Procedure"]??"")+";"}case"SEQUENCE":try{const[a]=await s.query(`SHOW CREATE SEQUENCE ${R(r)}.${R(n)}`);if(!a[0])return`-- 序列 ${n} 不存在`;const o=Object.keys(a[0]).find(c=>/Create Table|Create Sequence/i.test(c));return o?String(a[0][o]??"")+";":`-- 未能解析序列 ${n}`}catch(a){return`-- 当前 MariaDB 版本不支持 SEQUENCE 对象（需要 10.3+）：${(a==null?void 0:a.message)??""}`}case"PACKAGE":case"PACKAGE_BODY":try{const a=t==="PACKAGE"?"PACKAGE":"PACKAGE BODY",[o]=await s.query(`SHOW CREATE ${a} ${R(r)}.${R(n)}`);if(!o[0])return`-- ${t} ${n} 不存在`;const c=Object.keys(o[0]).find(i=>/Create Package/i.test(i));return c?String(o[0][c]??"")+";":`-- 未能解析 ${t} ${n}`}catch(a){return`-- 当前 MariaDB 不支持 ${t} 对象（需要 10.3+ 且开启 sql_mode=ORACLE）：${(a==null?void 0:a.message)??""}`}case"MATERIALIZED_VIEW":return"-- MariaDB 不支持物化视图";case"SYNONYM":return"-- MariaDB 不支持同义词";default:return`-- 不识别的对象类型: ${t}`}}};async function xn(){for(const[e,r]of Ye.entries()){try{await r.end()}catch{}Ye.delete(e)}}const Ve=new Map,it=new Map;function re(e){const r=Ve.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}const ke=new Map;function or(e,r){const t=$e(e.ssl,e.host);return new hn.Pool({host:e.host,port:e.port,user:e.user,password:e.password,database:r??e.database??"postgres",max:5,connectionTimeoutMillis:5e3,ssl:t??void 0})}const Ut=new Map;async function P(e,r){const t=`${e}::${r}`;let n=ke.get(t);if(n)return n;const s=Ut.get(e);if(!s)throw new Error(`连接 "${e}" 未打开`);n=or(s,r);const a=await n.connect();return await a.query("SELECT 1"),a.release(),ke.set(t,n),n}function O(e){if(typeof e!="string"||e.length===0)throw new Error("PG 标识符不能为空");if(e.length>63)throw new Error(`PG 标识符过长 (>63): ${e.slice(0,60)}...`);if(/[\x00-\x1F]/.test(e))throw new Error("PG 标识符包含控制字符");return'"'+e.replace(/"/g,'""')+'"'}function Ue(e){return e==null?"NULL":typeof e=="number"||typeof e=="boolean"?String(e):`'${String(e).replace(/'/g,"''")}'`}function pe(e){const r=e.indexOf(".");return r>0?{schema:e.slice(0,r),tname:e.slice(r+1)}:{schema:"public",tname:e}}function Q(e){const{schema:r,tname:t}=pe(e);return`${O(r)}.${O(t)}`}function Ne(e,r){return e==="public"?r:`${e}.${r}`}const Hn={type:"PostgreSQL",async test(e){const r=or(e);try{const t=await r.connect();return await t.query("SELECT 1"),t.release(),await r.end(),{ok:!0}}catch(t){try{await r.end()}catch{}return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){if(Ve.has(e.name))return{ok:!0};try{const r=or(e),t=await r.connect();return await t.query("SELECT 1"),t.release(),Ve.set(e.name,r),Ut.set(e.name,e),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=Ve.get(e);if(r){try{await r.end()}catch{}Ve.delete(e)}for(const[t,n]of Array.from(ke.entries()))if(t.startsWith(`${e}::`)){try{await n.end()}catch{}ke.delete(t)}Ut.delete(e);for(const[t,n]of Array.from(it.entries()))it.delete(t)},async listDatabases(e){return(await re(e).query("SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname")).rows.map(t=>t.datname)},async listTables(e,r){return(await(await P(e,r)).query(`SELECT t.tablename, t.schemaname,
+       ORDER BY TABLE_NAME`,
+      [db]
+    );
+    if (rows.length === 0) return [];
+    const result = [];
+    for (const r of rows) {
+      const seqName = String(r.TABLE_NAME);
+      try {
+        const [seqRows] = await pool.query(
+          `SELECT * FROM ${ident(db)}.${ident(seqName)}`
+        );
+        const sr = seqRows[0] ?? {};
+        result.push({
+          name: seqName,
+          lastValue: sr.next_not_cached_value !== void 0 ? Number(sr.next_not_cached_value) : null,
+          minValue: sr.minimum_value !== void 0 ? Number(sr.minimum_value) : null,
+          maxValue: sr.maximum_value !== void 0 ? Number(sr.maximum_value) : null,
+          incrementBy: sr.increment !== void 0 ? Number(sr.increment) : 1,
+          cycleFlag: !!sr.cycle_option && Number(sr.cycle_option) !== 0,
+          cacheSize: sr.cache_size !== void 0 ? Number(sr.cache_size) : 0,
+          comment: r.TABLE_COMMENT ? String(r.TABLE_COMMENT) : ""
+        });
+      } catch {
+        result.push({ name: seqName, comment: r.TABLE_COMMENT ? String(r.TABLE_COMMENT) : "" });
+      }
+    }
+    return result;
+  },
+  async createSequence(name, db, seq, opts = {}) {
+    try {
+      const pool = getPool$3(name);
+      const parts = [`CREATE SEQUENCE ${ident(db)}.${ident(seq)}`];
+      if (opts.startWith != null) parts.push(`START WITH ${Number(opts.startWith)}`);
+      if (opts.incrementBy != null) parts.push(`INCREMENT BY ${Number(opts.incrementBy)}`);
+      if (opts.minValue != null) parts.push(`MINVALUE ${Number(opts.minValue)}`);
+      if (opts.maxValue != null) parts.push(`MAXVALUE ${Number(opts.maxValue)}`);
+      if (opts.cache != null) parts.push(`CACHE ${Number(opts.cache)}`);
+      if (opts.cycle != null) parts.push(opts.cycle ? "CYCLE" : "NOCYCLE");
+      await pool.query(parts.join(" "));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropSequence(name, db, seq) {
+    try {
+      await getPool$3(name).query(`DROP SEQUENCE IF EXISTS ${ident(db)}.${ident(seq)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 通用对象 DDL 反查 =====
+  async getObjectDDL(name, db, kind, objName) {
+    const pool = getPool$3(name);
+    switch (kind) {
+      case "TABLE": {
+        return this.getCreateTableDDL(name, db, objName);
+      }
+      case "VIEW": {
+        const [rows] = await pool.query(
+          `SHOW CREATE VIEW ${ident(db)}.${ident(objName)}`
+        );
+        if (!rows[0]) throw new Error(`视图 ${db}.${objName} 不存在`);
+        return String(rows[0]["Create View"] ?? "") + ";";
+      }
+      case "TRIGGER": {
+        const [rows] = await pool.query(
+          `SHOW CREATE TRIGGER ${ident(db)}.${ident(objName)}`
+        );
+        if (!rows[0]) throw new Error(`触发器 ${db}.${objName} 不存在`);
+        const k = Object.keys(rows[0]).find((k2) => /SQL Original Statement|Create Trigger|Statement/i.test(k2));
+        return k ? String(rows[0][k] ?? "") + ";" : `-- 未能解析触发器 ${objName}`;
+      }
+      case "FUNCTION": {
+        const [rows] = await pool.query(
+          `SHOW CREATE FUNCTION ${ident(db)}.${ident(objName)}`
+        );
+        if (!rows[0]) throw new Error(`函数 ${db}.${objName} 不存在`);
+        return String(rows[0]["Create Function"] ?? "") + ";";
+      }
+      case "PROCEDURE": {
+        const [rows] = await pool.query(
+          `SHOW CREATE PROCEDURE ${ident(db)}.${ident(objName)}`
+        );
+        if (!rows[0]) throw new Error(`存储过程 ${db}.${objName} 不存在`);
+        return String(rows[0]["Create Procedure"] ?? "") + ";";
+      }
+      case "SEQUENCE": {
+        try {
+          const [rows] = await pool.query(
+            `SHOW CREATE SEQUENCE ${ident(db)}.${ident(objName)}`
+          );
+          if (!rows[0]) return `-- 序列 ${objName} 不存在`;
+          const k = Object.keys(rows[0]).find((k2) => /Create Table|Create Sequence/i.test(k2));
+          return k ? String(rows[0][k] ?? "") + ";" : `-- 未能解析序列 ${objName}`;
+        } catch (e) {
+          return `-- 当前 MariaDB 版本不支持 SEQUENCE 对象（需要 10.3+）：${(e == null ? void 0 : e.message) ?? ""}`;
+        }
+      }
+      case "PACKAGE":
+      case "PACKAGE_BODY": {
+        try {
+          const verb = kind === "PACKAGE" ? "PACKAGE" : "PACKAGE BODY";
+          const [rows] = await pool.query(
+            `SHOW CREATE ${verb} ${ident(db)}.${ident(objName)}`
+          );
+          if (!rows[0]) return `-- ${kind} ${objName} 不存在`;
+          const k = Object.keys(rows[0]).find((k2) => /Create Package/i.test(k2));
+          return k ? String(rows[0][k] ?? "") + ";" : `-- 未能解析 ${kind} ${objName}`;
+        } catch (e) {
+          return `-- 当前 MariaDB 不支持 ${kind} 对象（需要 10.3+ 且开启 sql_mode=ORACLE）：${(e == null ? void 0 : e.message) ?? ""}`;
+        }
+      }
+      case "MATERIALIZED_VIEW":
+        return `-- MariaDB 不支持物化视图`;
+      case "SYNONYM":
+        return `-- MariaDB 不支持同义词`;
+      default:
+        return `-- 不识别的对象类型: ${kind}`;
+    }
+  }
+};
+async function closeAllMariaDb() {
+  for (const [n, p] of pools$3.entries()) {
+    try {
+      await p.end();
+    } catch {
+    }
+    pools$3.delete(n);
+  }
+}
+const pools$2 = /* @__PURE__ */ new Map();
+const runningQueries$6 = /* @__PURE__ */ new Map();
+function getPool$2(name) {
+  const p = pools$2.get(name);
+  if (!p) throw new Error(`连接 "${name}" 未打开`);
+  return p;
+}
+const dbPools$1 = /* @__PURE__ */ new Map();
+function makePool(cfg, dbName) {
+  const ssl = buildTlsOptions(cfg.ssl, cfg.host);
+  return new pg.Pool({
+    host: cfg.host,
+    port: cfg.port,
+    user: cfg.user,
+    password: cfg.password,
+    database: dbName ?? cfg.database ?? "postgres",
+    max: 5,
+    connectionTimeoutMillis: 5e3,
+    ssl: ssl ?? void 0
+  });
+}
+const configs$4 = /* @__PURE__ */ new Map();
+async function getDbPool$1(connName, dbName) {
+  const key = `${connName}::${dbName}`;
+  let p = dbPools$1.get(key);
+  if (p) return p;
+  const cfg = configs$4.get(connName);
+  if (!cfg) throw new Error(`连接 "${connName}" 未打开`);
+  p = makePool(cfg, dbName);
+  const c = await p.connect();
+  await c.query("SELECT 1");
+  c.release();
+  dbPools$1.set(key, p);
+  return p;
+}
+function pgIdent(s) {
+  if (typeof s !== "string" || s.length === 0) {
+    throw new Error("PG 标识符不能为空");
+  }
+  if (s.length > 63) {
+    throw new Error(`PG 标识符过长 (>63): ${s.slice(0, 60)}...`);
+  }
+  if (/[\x00-\x1F]/.test(s)) {
+    throw new Error("PG 标识符包含控制字符");
+  }
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function pgQuote(s) {
+  if (s === null || s === void 0) return "NULL";
+  if (typeof s === "number" || typeof s === "boolean") return String(s);
+  return `'${String(s).replace(/'/g, "''")}'`;
+}
+function splitFqn$1(table) {
+  const idx = table.indexOf(".");
+  if (idx > 0) return { schema: table.slice(0, idx), tname: table.slice(idx + 1) };
+  return { schema: "public", tname: table };
+}
+function fqn(table) {
+  const { schema, tname } = splitFqn$1(table);
+  return `${pgIdent(schema)}.${pgIdent(tname)}`;
+}
+function displayName$1(schema, name) {
+  return schema === "public" ? name : `${schema}.${name}`;
+}
+const PostgresDriver = {
+  type: "PostgreSQL",
+  async test(cfg) {
+    const p = makePool(cfg);
+    try {
+      const c = await p.connect();
+      await c.query("SELECT 1");
+      c.release();
+      await p.end();
+      return { ok: true };
+    } catch (e) {
+      try {
+        await p.end();
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (pools$2.has(cfg.name)) return { ok: true };
+    try {
+      const p = makePool(cfg);
+      const c = await p.connect();
+      await c.query("SELECT 1");
+      c.release();
+      pools$2.set(cfg.name, p);
+      configs$4.set(cfg.name, cfg);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const p = pools$2.get(name);
+    if (p) {
+      try {
+        await p.end();
+      } catch {
+      }
+      pools$2.delete(name);
+    }
+    for (const [k, dp] of Array.from(dbPools$1.entries())) {
+      if (k.startsWith(`${name}::`)) {
+        try {
+          await dp.end();
+        } catch {
+        }
+        dbPools$1.delete(k);
+      }
+    }
+    configs$4.delete(name);
+    for (const [qid, _info] of Array.from(runningQueries$6.entries())) {
+      runningQueries$6.delete(qid);
+    }
+  },
+  async listDatabases(name) {
+    const r = await getPool$2(name).query(
+      `SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname`
+    );
+    return r.rows.map((row) => row.datname);
+  },
+  async listTables(name, db) {
+    const p = await getDbPool$1(name, db);
+    const r = await p.query(
+      `SELECT t.tablename, t.schemaname,
               COALESCE(s.n_live_tup, 0)::bigint AS n_live_tup,
               obj_description((quote_ident(t.schemaname) || '.' || quote_ident(t.tablename))::regclass) AS comment,
               c.reltuples::bigint AS reltuples
@@ -77,13 +2264,49 @@ ${p};`)}s.push("")}}}try{const c=await this.listSequences(e,r);for(const i of c)
        LEFT JOIN pg_class c ON c.relname = t.tablename
                             AND c.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = t.schemaname)
        WHERE t.schemaname NOT IN ('pg_catalog', 'information_schema')
-       ORDER BY t.schemaname, t.tablename`)).rows.map(s=>({name:Ne(s.schemaname,s.tablename),rows:Number(s.n_live_tup??s.reltuples??0),engine:"",comment:s.comment??"",createdAt:""}))},async listViews(e,r){return(await(await P(e,r)).query(`SELECT viewname, schemaname FROM pg_views
+       ORDER BY t.schemaname, t.tablename`
+    );
+    return r.rows.map((row) => ({
+      name: displayName$1(row.schemaname, row.tablename),
+      // 优先 n_live_tup（实际行数），回退 reltuples（估算）
+      rows: Number(row.n_live_tup ?? row.reltuples ?? 0),
+      engine: "",
+      comment: row.comment ?? "",
+      createdAt: ""
+    }));
+  },
+  async listViews(name, db) {
+    const p = await getDbPool$1(name, db);
+    const r = await p.query(
+      `SELECT viewname, schemaname FROM pg_views
        WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-       ORDER BY schemaname, viewname`)).rows.map(s=>Ne(s.schemaname,s.viewname))},async listFunctions(e,r){const n=await(await P(e,r)).query(`SELECT p.proname, p.prokind, n.nspname
+       ORDER BY schemaname, viewname`
+    );
+    return r.rows.map((row) => displayName$1(row.schemaname, row.viewname));
+  },
+  async listFunctions(name, db) {
+    const p = await getDbPool$1(name, db);
+    const r = await p.query(
+      `SELECT p.proname, p.prokind, n.nspname
        FROM pg_proc p
        JOIN pg_namespace n ON p.pronamespace = n.oid
        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-       ORDER BY n.nspname, p.proname`),s=[],a=[];return n.rows.forEach(o=>{const c=Ne(o.nspname,o.proname);o.prokind==="p"?a.push(c):s.push(c)}),{functions:s,procedures:a}},async getTableColumns(e,r,t){const n=await P(e,r),{schema:s,tname:a}=pe(t);return(await n.query(`WITH pk AS (
+       ORDER BY n.nspname, p.proname`
+    );
+    const functions = [];
+    const procedures = [];
+    r.rows.forEach((row) => {
+      const n = displayName$1(row.nspname, row.proname);
+      if (row.prokind === "p") procedures.push(n);
+      else functions.push(n);
+    });
+    return { functions, procedures };
+  },
+  async getTableColumns(name, db, table) {
+    const p = await getDbPool$1(name, db);
+    const { schema, tname } = splitFqn$1(table);
+    const r = await p.query(
+      `WITH pk AS (
          SELECT a.attname AS column_name
          FROM pg_index i
          JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
@@ -102,7 +2325,41 @@ ${p};`)}s.push("")}}}try{const c=await this.listSequences(e,r);for(const i of c)
        FROM information_schema.columns c
        LEFT JOIN pk ON pk.column_name = c.column_name
        WHERE c.table_schema = $1 AND c.table_name = $2
-       ORDER BY c.ordinal_position`,[s,a])).rows.map(c=>{let i=String(c.data_type??"");return i==="character varying"&&c.character_maximum_length?i=`varchar(${c.character_maximum_length})`:i==="character"&&c.character_maximum_length?i=`char(${c.character_maximum_length})`:i==="numeric"&&c.numeric_precision?i=c.numeric_scale!=null?`numeric(${c.numeric_precision},${c.numeric_scale})`:`numeric(${c.numeric_precision})`:i==="USER-DEFINED"&&c.udt_name?i=String(c.udt_name):i==="ARRAY"&&c.udt_name&&(i=`${String(c.udt_name).replace(/^_/,"")}[]`),{name:c.column_name,type:i,nullable:c.is_nullable==="YES",pk:!!c.is_pk,comment:c.column_comment??"",defaultValue:c.column_default,autoIncrement:!!c.is_serial,virtual:c.is_generated&&c.is_generated!=="NEVER",collation:c.collation_name??null}})},async getTableIndexes(e,r,t){const n=await P(e,r),{schema:s,tname:a}=pe(t);return(await n.query(`SELECT i.relname AS index_name,
+       ORDER BY c.ordinal_position`,
+      [schema, tname]
+    );
+    return r.rows.map((row) => {
+      let typeStr = String(row.data_type ?? "");
+      if (typeStr === "character varying" && row.character_maximum_length) {
+        typeStr = `varchar(${row.character_maximum_length})`;
+      } else if (typeStr === "character" && row.character_maximum_length) {
+        typeStr = `char(${row.character_maximum_length})`;
+      } else if (typeStr === "numeric" && row.numeric_precision) {
+        typeStr = row.numeric_scale != null ? `numeric(${row.numeric_precision},${row.numeric_scale})` : `numeric(${row.numeric_precision})`;
+      } else if (typeStr === "USER-DEFINED" && row.udt_name) {
+        typeStr = String(row.udt_name);
+      } else if (typeStr === "ARRAY" && row.udt_name) {
+        const base = String(row.udt_name).replace(/^_/, "");
+        typeStr = `${base}[]`;
+      }
+      return {
+        name: row.column_name,
+        type: typeStr,
+        nullable: row.is_nullable === "YES",
+        pk: !!row.is_pk,
+        comment: row.column_comment ?? "",
+        defaultValue: row.column_default,
+        autoIncrement: !!row.is_serial,
+        virtual: row.is_generated && row.is_generated !== "NEVER",
+        collation: row.collation_name ?? null
+      };
+    });
+  },
+  async getTableIndexes(name, db, table) {
+    const p = await getDbPool$1(name, db);
+    const { schema, tname } = splitFqn$1(table);
+    const r = await p.query(
+      `SELECT i.relname AS index_name,
               am.amname AS method,
               ix.indisunique AS is_unique,
               ix.indisprimary AS is_primary,
@@ -116,7 +2373,23 @@ ${p};`)}s.push("")}}}try{const c=await this.listSequences(e,r);for(const i of c)
        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(ix.indkey)
        WHERE n.nspname = $1 AND t.relname = $2
        GROUP BY i.relname, am.amname, ix.indisunique, ix.indisprimary, i.oid
-       ORDER BY ix.indisprimary DESC, i.relname`,[s,a])).rows.map(c=>({name:c.index_name,type:c.is_primary?"PRIMARY":(c.method??"btree").toUpperCase(),method:c.method,unique:!!c.is_unique,columns:Array.isArray(c.cols)?c.cols.map(String):[],comment:c.comment??""}))},async getTableForeignKeys(e,r,t){const n=await P(e,r),{schema:s,tname:a}=pe(t);return(await n.query(`SELECT con.conname AS name,
+       ORDER BY ix.indisprimary DESC, i.relname`,
+      [schema, tname]
+    );
+    return r.rows.map((row) => ({
+      name: row.index_name,
+      type: row.is_primary ? "PRIMARY" : (row.method ?? "btree").toUpperCase(),
+      method: row.method,
+      unique: !!row.is_unique,
+      columns: Array.isArray(row.cols) ? row.cols.map(String) : [],
+      comment: row.comment ?? ""
+    }));
+  },
+  async getTableForeignKeys(name, db, table) {
+    const p = await getDbPool$1(name, db);
+    const { schema, tname } = splitFqn$1(table);
+    const r = await p.query(
+      `SELECT con.conname AS name,
               array_agg(att.attname ORDER BY u.attposition) AS local_cols,
               ref_n.nspname AS ref_schema,
               ref_c.relname AS ref_table,
@@ -140,54 +2413,676 @@ ${p};`)}s.push("")}}}try{const c=await this.listSequences(e,r);for(const i of c)
                                 AND ref_att.attnum = con.confkey[u.attposition]
        WHERE con.contype = 'f' AND n.nspname = $1 AND c.relname = $2
        GROUP BY con.conname, ref_n.nspname, ref_c.relname, con.confupdtype, con.confdeltype
-       ORDER BY con.conname`,[s,a])).rows.map(c=>({name:c.name,columns:Array.isArray(c.local_cols)?c.local_cols.map(String):[],referencedSchema:c.ref_schema,referencedTable:c.ref_table,referencedColumns:Array.isArray(c.ref_cols)?c.ref_cols.map(String):[],onUpdate:c.on_update??void 0,onDelete:c.on_delete??void 0}))},async getTableData(e,r,t,n,s){var E;const a=await P(e,r),o=Math.max(0,(n-1)*s),c=await a.query(`SELECT COUNT(*)::text AS c FROM ${Q(t)}`),i=Number(((E=c.rows[0])==null?void 0:E.c)??0),u=Math.min(Math.max(1,s),1e6);return{rows:(await a.query(`SELECT * FROM ${Q(t)} LIMIT $1 OFFSET $2`,[u,o])).rows.map(V),total:i}},async getAllTableData(e,r,t){return(await(await P(e,r)).query(`SELECT * FROM ${Q(t)}`)).rows.map(V)},async execute(e,r,t){var s,a;const n=t?await P(e,t):re(e);try{const o=await n.query(r),c=Array.isArray(o)?o[o.length-1]:o;return Array.isArray(c.rows)&&c.rows.length>0?{rows:c.rows.map(V),columns:((s=c.fields)==null?void 0:s.map(i=>i.name))??[]}:c.command==="SELECT"?{rows:[],columns:((a=c.fields)==null?void 0:a.map(i=>i.name))??[]}:{affectedRows:c.rowCount??0}}catch(o){return{error:(o==null?void 0:o.message)??String(o)}}},async executeCancellable(e,r,t,n){var o,c,i;const a=await(t?await P(e,t):re(e)).connect();try{const u=await a.query("SELECT pg_backend_pid() AS pid"),l=Number(((o=u.rows[0])==null?void 0:o.pid)??0);it.set(n,{client:a,pid:l});const E=await a.query(r);return Array.isArray(E.rows)&&E.rows.length>0?{rows:E.rows.map(V),columns:((c=E.fields)==null?void 0:c.map(f=>f.name))??[]}:E.command==="SELECT"?{rows:[],columns:((i=E.fields)==null?void 0:i.map(f=>f.name))??[]}:{affectedRows:E.rowCount??0}}catch(u){return{error:(u==null?void 0:u.message)??String(u)}}finally{it.delete(n);try{a.release()}catch{}}},async cancelQuery(e,r){var n;const t=it.get(r);if(!t)return{ok:!1,error:"没有匹配的运行中查询"};try{const s=re(e);return(n=(await s.query("SELECT pg_cancel_backend($1) AS ok",[t.pid])).rows[0])!=null&&n.ok||await s.query("SELECT pg_terminate_backend($1)",[t.pid]),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async executeScript(e,r,t){const n=t?await P(e,t):re(e),s=ge(r),a=[];let o=0,c=0;const i=await n.connect();try{for(const u of s)try{const l=await i.query(u);Array.isArray(l.rows)&&l.rows.length>0?a.push({sql:u,ok:!0,rowCount:l.rows.length}):a.push({sql:u,ok:!0,affectedRows:l.rowCount??0}),o++}catch(l){a.push({sql:u,ok:!1,error:l==null?void 0:l.message}),c++}}finally{i.release()}return{results:a,totalOk:o,totalFail:c}},async getCreateTableDDL(e,r,t){var E;const n=await this.getTableColumns(e,r,t),s=await this.getTableIndexes(e,r,t)??[],a=await this.getTableForeignKeys(e,r,t)??[],{schema:o,tname:c}=pe(t),i=n.map(f=>{let p=`  ${O(f.name)} ${f.type}`;return f.collation&&(p+=` COLLATE "${f.collation}"`),f.nullable||(p+=" NOT NULL"),f.defaultValue!==null&&f.defaultValue!==void 0&&String(f.defaultValue)!==""&&(p+=` DEFAULT ${f.defaultValue}`),p}),u=n.filter(f=>f.pk).map(f=>O(f.name));u.length>0&&i.push(`  PRIMARY KEY (${u.join(", ")})`);for(const f of a){const p=f.referencedSchema?`${O(f.referencedSchema)}.`:"";i.push(`  CONSTRAINT ${O(f.name)} FOREIGN KEY (${f.columns.map(O).join(", ")}) REFERENCES ${p}${O(f.referencedTable)} (${f.referencedColumns.map(O).join(", ")})`+(f.onUpdate?` ON UPDATE ${f.onUpdate}`:"")+(f.onDelete?` ON DELETE ${f.onDelete}`:""))}let l=`CREATE TABLE ${O(o)}.${O(c)} (
-${i.join(`,
-`)}
-);`;for(const f of n)f.comment&&(l+=`
-COMMENT ON COLUMN ${O(o)}.${O(c)}.${O(f.name)} IS ${Ue(f.comment)};`);try{const p=await(await P(e,r)).query("SELECT obj_description((quote_ident($1) || '.' || quote_ident($2))::regclass) AS comment",[o,c]);(E=p.rows[0])!=null&&E.comment&&(l+=`
-COMMENT ON TABLE ${O(o)}.${O(c)} IS ${Ue(p.rows[0].comment)};`)}catch{}for(const f of s){if(f.type==="PRIMARY")continue;const p=f.unique?"UNIQUE ":"",m=f.method&&f.method.toLowerCase()!=="btree"?` USING ${f.method}`:"";l+=`
-CREATE ${p}INDEX ${O(f.name)} ON ${O(o)}.${O(c)}${m} (${f.columns.map(O).join(", ")});`}return l},async getObjectDDL(e,r,t,n){var c,i,u,l,E,f;const s=await P(e,r),{schema:a,tname:o}=pe(n);if(t==="TABLE")return this.getCreateTableDDL(e,r,n);if(t==="VIEW"){const m=((i=(c=(await s.query("SELECT pg_get_viewdef(($1 || '.' || $2)::regclass, true) AS definition",[O(a),O(o)])).rows[0])==null?void 0:c.definition)==null?void 0:i.trim())??"";return`CREATE OR REPLACE VIEW ${O(a)}.${O(o)} AS
-${m};`}if(t==="MATERIALIZED_VIEW"){const m=((l=(u=(await s.query("SELECT pg_get_viewdef(($1 || '.' || $2)::regclass, true) AS definition",[O(a),O(o)])).rows[0])==null?void 0:u.definition)==null?void 0:l.trim())??"";return`CREATE MATERIALIZED VIEW ${O(a)}.${O(o)} AS
-${m};`}if(t==="FUNCTION"||t==="PROCEDURE")return((E=(await s.query(`SELECT pg_get_functiondef(p.oid) AS definition
+       ORDER BY con.conname`,
+      [schema, tname]
+    );
+    return r.rows.map((row) => ({
+      name: row.name,
+      columns: Array.isArray(row.local_cols) ? row.local_cols.map(String) : [],
+      referencedSchema: row.ref_schema,
+      referencedTable: row.ref_table,
+      referencedColumns: Array.isArray(row.ref_cols) ? row.ref_cols.map(String) : [],
+      onUpdate: row.on_update ?? void 0,
+      onDelete: row.on_delete ?? void 0
+    }));
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    var _a;
+    const p = await getDbPool$1(name, db);
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const cnt = await p.query(`SELECT COUNT(*)::text AS c FROM ${fqn(table)}`);
+    const total = Number(((_a = cnt.rows[0]) == null ? void 0 : _a.c) ?? 0);
+    const safePageSize = Math.min(Math.max(1, pageSize), 1e6);
+    const data = await p.query(`SELECT * FROM ${fqn(table)} LIMIT $1 OFFSET $2`, [safePageSize, offset]);
+    return { rows: data.rows.map(serializeRow), total };
+  },
+  async getAllTableData(name, db, table) {
+    const p = await getDbPool$1(name, db);
+    const r = await p.query(`SELECT * FROM ${fqn(table)}`);
+    return r.rows.map(serializeRow);
+  },
+  async execute(name, sql2, db) {
+    var _a, _b;
+    const p = db ? await getDbPool$1(name, db) : getPool$2(name);
+    try {
+      const r = await p.query(sql2);
+      const last = Array.isArray(r) ? r[r.length - 1] : r;
+      if (Array.isArray(last.rows) && last.rows.length > 0) {
+        return {
+          rows: last.rows.map(serializeRow),
+          columns: ((_a = last.fields) == null ? void 0 : _a.map((f) => f.name)) ?? []
+        };
+      }
+      if (last.command === "SELECT") {
+        return { rows: [], columns: ((_b = last.fields) == null ? void 0 : _b.map((f) => f.name)) ?? [] };
+      }
+      return { affectedRows: last.rowCount ?? 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    var _a, _b, _c;
+    const p = db ? await getDbPool$1(name, db) : getPool$2(name);
+    const client = await p.connect();
+    try {
+      const pidR = await client.query("SELECT pg_backend_pid() AS pid");
+      const pid = Number(((_a = pidR.rows[0]) == null ? void 0 : _a.pid) ?? 0);
+      runningQueries$6.set(queryId, { client, pid });
+      const r = await client.query(sql2);
+      if (Array.isArray(r.rows) && r.rows.length > 0) {
+        return { rows: r.rows.map(serializeRow), columns: ((_b = r.fields) == null ? void 0 : _b.map((f) => f.name)) ?? [] };
+      }
+      if (r.command === "SELECT") {
+        return { rows: [], columns: ((_c = r.fields) == null ? void 0 : _c.map((f) => f.name)) ?? [] };
+      }
+      return { affectedRows: r.rowCount ?? 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    } finally {
+      runningQueries$6.delete(queryId);
+      try {
+        client.release();
+      } catch {
+      }
+    }
+  },
+  async cancelQuery(name, queryId) {
+    var _a;
+    const entry = runningQueries$6.get(queryId);
+    if (!entry) return { ok: false, error: "没有匹配的运行中查询" };
+    try {
+      const p = getPool$2(name);
+      const r = await p.query(`SELECT pg_cancel_backend($1) AS ok`, [entry.pid]);
+      if (!((_a = r.rows[0]) == null ? void 0 : _a.ok)) {
+        await p.query(`SELECT pg_terminate_backend($1)`, [entry.pid]);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sql2, db) {
+    const p = db ? await getDbPool$1(name, db) : getPool$2(name);
+    const stmts = splitSQLStatements(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    const c = await p.connect();
+    try {
+      for (const stmt of stmts) {
+        try {
+          const r = await c.query(stmt);
+          if (Array.isArray(r.rows) && r.rows.length > 0) {
+            results.push({ sql: stmt, ok: true, rowCount: r.rows.length });
+          } else {
+            results.push({ sql: stmt, ok: true, affectedRows: r.rowCount ?? 0 });
+          }
+          totalOk++;
+        } catch (e) {
+          results.push({ sql: stmt, ok: false, error: e == null ? void 0 : e.message });
+          totalFail++;
+        }
+      }
+    } finally {
+      c.release();
+    }
+    return { results, totalOk, totalFail };
+  },
+  async getCreateTableDDL(name, db, table) {
+    var _a;
+    const cols = await this.getTableColumns(name, db, table);
+    const indexes = await this.getTableIndexes(name, db, table) ?? [];
+    const fks = await this.getTableForeignKeys(name, db, table) ?? [];
+    const { schema, tname } = splitFqn$1(table);
+    const colDefs = cols.map((c) => {
+      let line = `  ${pgIdent(c.name)} ${c.type}`;
+      if (c.collation) line += ` COLLATE "${c.collation}"`;
+      if (!c.nullable) line += " NOT NULL";
+      if (c.defaultValue !== null && c.defaultValue !== void 0 && String(c.defaultValue) !== "") {
+        line += ` DEFAULT ${c.defaultValue}`;
+      }
+      return line;
+    });
+    const pks = cols.filter((c) => c.pk).map((c) => pgIdent(c.name));
+    if (pks.length > 0) {
+      colDefs.push(`  PRIMARY KEY (${pks.join(", ")})`);
+    }
+    for (const fk of fks) {
+      const refSchema = fk.referencedSchema ? `${pgIdent(fk.referencedSchema)}.` : "";
+      colDefs.push(
+        `  CONSTRAINT ${pgIdent(fk.name)} FOREIGN KEY (${fk.columns.map(pgIdent).join(", ")}) REFERENCES ${refSchema}${pgIdent(fk.referencedTable)} (${fk.referencedColumns.map(pgIdent).join(", ")})` + (fk.onUpdate ? ` ON UPDATE ${fk.onUpdate}` : "") + (fk.onDelete ? ` ON DELETE ${fk.onDelete}` : "")
+      );
+    }
+    let ddl = `CREATE TABLE ${pgIdent(schema)}.${pgIdent(tname)} (
+${colDefs.join(",\n")}
+);`;
+    for (const c of cols) {
+      if (c.comment) {
+        ddl += `
+COMMENT ON COLUMN ${pgIdent(schema)}.${pgIdent(tname)}.${pgIdent(c.name)} IS ${pgQuote(c.comment)};`;
+      }
+    }
+    try {
+      const p = await getDbPool$1(name, db);
+      const cmt = await p.query(
+        `SELECT obj_description((quote_ident($1) || '.' || quote_ident($2))::regclass) AS comment`,
+        [schema, tname]
+      );
+      if ((_a = cmt.rows[0]) == null ? void 0 : _a.comment) {
+        ddl += `
+COMMENT ON TABLE ${pgIdent(schema)}.${pgIdent(tname)} IS ${pgQuote(cmt.rows[0].comment)};`;
+      }
+    } catch {
+    }
+    for (const idx of indexes) {
+      if (idx.type === "PRIMARY") continue;
+      const unique = idx.unique ? "UNIQUE " : "";
+      const using = idx.method && idx.method.toLowerCase() !== "btree" ? ` USING ${idx.method}` : "";
+      ddl += `
+CREATE ${unique}INDEX ${pgIdent(idx.name)} ON ${pgIdent(schema)}.${pgIdent(tname)}${using} (${idx.columns.map(pgIdent).join(", ")});`;
+    }
+    return ddl;
+  },
+  async getObjectDDL(name, db, kind, objName) {
+    var _a, _b, _c, _d, _e, _f;
+    const p = await getDbPool$1(name, db);
+    const { schema, tname } = splitFqn$1(objName);
+    if (kind === "TABLE") {
+      return this.getCreateTableDDL(name, db, objName);
+    }
+    if (kind === "VIEW") {
+      const r = await p.query(
+        `SELECT pg_get_viewdef(($1 || '.' || $2)::regclass, true) AS definition`,
+        [pgIdent(schema), pgIdent(tname)]
+      );
+      const def = ((_b = (_a = r.rows[0]) == null ? void 0 : _a.definition) == null ? void 0 : _b.trim()) ?? "";
+      return `CREATE OR REPLACE VIEW ${pgIdent(schema)}.${pgIdent(tname)} AS
+${def};`;
+    }
+    if (kind === "MATERIALIZED_VIEW") {
+      const r = await p.query(
+        `SELECT pg_get_viewdef(($1 || '.' || $2)::regclass, true) AS definition`,
+        [pgIdent(schema), pgIdent(tname)]
+      );
+      const def = ((_d = (_c = r.rows[0]) == null ? void 0 : _c.definition) == null ? void 0 : _d.trim()) ?? "";
+      return `CREATE MATERIALIZED VIEW ${pgIdent(schema)}.${pgIdent(tname)} AS
+${def};`;
+    }
+    if (kind === "FUNCTION" || kind === "PROCEDURE") {
+      const r = await p.query(
+        `SELECT pg_get_functiondef(p.oid) AS definition
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-         WHERE n.nspname = $1 AND p.proname = $2 LIMIT 1`,[a,o])).rows[0])==null?void 0:E.definition)??`-- 找不到 ${t} ${n}`;if(t==="SEQUENCE"){const m=(await s.query(`SELECT s.seqstart AS start_value, s.seqincrement AS increment_by,
+         WHERE n.nspname = $1 AND p.proname = $2 LIMIT 1`,
+        [schema, tname]
+      );
+      return ((_e = r.rows[0]) == null ? void 0 : _e.definition) ?? `-- 找不到 ${kind} ${objName}`;
+    }
+    if (kind === "SEQUENCE") {
+      const r = await p.query(
+        `SELECT s.seqstart AS start_value, s.seqincrement AS increment_by,
                 s.seqmin AS min_value, s.seqmax AS max_value,
                 s.seqcache AS cache_size, s.seqcycle AS cycle
          FROM pg_sequence s
          JOIN pg_class c ON c.oid = s.seqrelid
          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname = $1 AND c.relname = $2`,[a,o])).rows[0];return m?[`CREATE SEQUENCE ${O(a)}.${O(o)}`,`  START WITH ${m.start_value}`,`  INCREMENT BY ${m.increment_by}`,`  MINVALUE ${m.min_value}`,`  MAXVALUE ${m.max_value}`,`  CACHE ${m.cache_size}`,m.cycle?"  CYCLE":"  NO CYCLE",";"].join(`
-`):`-- 序列 ${n} 不存在`}if(t==="TRIGGER"){const p=await s.query(`SELECT pg_get_triggerdef(t.oid, true) AS definition
+         WHERE n.nspname = $1 AND c.relname = $2`,
+        [schema, tname]
+      );
+      const seq = r.rows[0];
+      if (!seq) return `-- 序列 ${objName} 不存在`;
+      return [
+        `CREATE SEQUENCE ${pgIdent(schema)}.${pgIdent(tname)}`,
+        `  START WITH ${seq.start_value}`,
+        `  INCREMENT BY ${seq.increment_by}`,
+        `  MINVALUE ${seq.min_value}`,
+        `  MAXVALUE ${seq.max_value}`,
+        `  CACHE ${seq.cache_size}`,
+        seq.cycle ? "  CYCLE" : "  NO CYCLE",
+        ";"
+      ].join("\n");
+    }
+    if (kind === "TRIGGER") {
+      const r = await p.query(
+        `SELECT pg_get_triggerdef(t.oid, true) AS definition
          FROM pg_trigger t
          WHERE NOT t.tgisinternal AND t.tgname = $1
-         LIMIT 1`,[o]);return(f=p.rows[0])!=null&&f.definition?p.rows[0].definition+";":`-- 触发器 ${n} 不存在`}return`-- 暂不支持 ${t} 的 DDL 反查`},async createDatabase(e,r,t,n){try{const s=[`CREATE DATABASE ${O(r)}`];return t&&s.push(`ENCODING ${Ue(t)}`),n&&(s.push(`LC_COLLATE ${Ue(n)}`),s.push(`LC_CTYPE ${Ue(n)}`),s.push("TEMPLATE template0")),await re(e).query(s.join(" ")),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async dropDatabase(e,r){try{try{await re(e).query(`SELECT pg_terminate_backend(pid)
+         LIMIT 1`,
+        [tname]
+      );
+      return ((_f = r.rows[0]) == null ? void 0 : _f.definition) ? r.rows[0].definition + ";" : `-- 触发器 ${objName} 不存在`;
+    }
+    return `-- 暂不支持 ${kind} 的 DDL 反查`;
+  },
+  async createDatabase(name, db, charset, collation) {
+    try {
+      const parts = [`CREATE DATABASE ${pgIdent(db)}`];
+      if (charset) parts.push(`ENCODING ${pgQuote(charset)}`);
+      if (collation) {
+        parts.push(`LC_COLLATE ${pgQuote(collation)}`);
+        parts.push(`LC_CTYPE ${pgQuote(collation)}`);
+        parts.push(`TEMPLATE template0`);
+      }
+      await getPool$2(name).query(parts.join(" "));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      try {
+        await getPool$2(name).query(
+          `SELECT pg_terminate_backend(pid)
            FROM pg_stat_activity
-           WHERE datname = $1 AND pid <> pg_backend_pid()`,[r])}catch{}const t=`${e}::${r}`,n=ke.get(t);if(n){try{await n.end()}catch{}ke.delete(t)}return await re(e).query(`DROP DATABASE IF EXISTS ${O(r)}`),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropTable(e,r,t){try{return await(await P(e,r)).query(`DROP TABLE ${Q(t)}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async truncateTable(e,r,t){try{return await(await P(e,r)).query(`TRUNCATE TABLE ${Q(t)} RESTART IDENTITY CASCADE`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async dumpDatabase(e,r,t={}){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t},s=[],a=new Date().toISOString().replace("T"," ").slice(0,19);if(s.push("-- Navicat PostgreSQL 导出"),s.push(`-- Source: ${r}`),s.push(`-- Generated: ${a}`),s.push(""),s.push("SET statement_timeout = 0;"),s.push("SET client_encoding = 'UTF8';"),s.push("SET standard_conforming_strings = on;"),s.push(""),n.includeStructure)try{const c=await this.listSequences(e,r);for(const i of c){n.addDropTable&&s.push(`DROP SEQUENCE IF EXISTS ${O(i.name)} CASCADE;`);const u=await this.getObjectDDL(e,r,"SEQUENCE",i.name);s.push(u),s.push("")}}catch{}const o=await this.listTables(e,r);for(const c of o){if(s.push(`-- ----- Table: ${c.name} -----`),n.addDropTable&&s.push(`DROP TABLE IF EXISTS ${Q(c.name)} CASCADE;`),n.includeStructure){const i=await this.getCreateTableDDL(e,r,c.name);s.push(i),s.push("")}if(n.includeData){const i=await this.getAllTableData(e,r,c.name);if(i.length>0){const u=Object.keys(i[0]),l=u.map(O).join(", ");for(let E=0;E<i.length;E+=500){const p=i.slice(E,E+500).map(m=>"("+u.map(S=>Re(m[S])).join(", ")+")").join(`,
-`);s.push(`INSERT INTO ${Q(c.name)} (${l}) VALUES
-${p};`)}s.push("")}}}if(n.includeStructure)try{const c=await this.listViews(e,r);for(const i of c){n.addDropTable&&s.push(`DROP VIEW IF EXISTS ${Q(i)} CASCADE;`);const u=await this.getObjectDDL(e,r,"VIEW",i);s.push(u),s.push("")}}catch{}return s.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};const c=await(await P(e,r)).connect();try{a==="replace"&&await c.query(`TRUNCATE TABLE ${Q(t)}`);const i=n.map(O).join(",");let u="";if(a==="copy"||a==="update"){const p=(await this.getTableColumns(e,r,t)).filter(m=>m.pk).map(m=>O(m.name));p.length>0&&(u=`(${p.join(",")})`)}const l=a==="copy"&&u?` ON CONFLICT ${u} DO NOTHING`:a==="update"&&u?` ON CONFLICT ${u} DO UPDATE SET ${n.map(f=>`${O(f)} = EXCLUDED.${O(f)}`).join(",")}`:"";let E=0;for(let f=0;f<s.length;f+=500){const p=s.slice(f,f+500),m=[],S=[];let d=1;for(const y of p){const _=[];for(const w of n)_.push(`$${d++}`),S.push(y[w]===void 0?null:y[w]);m.push(`(${_.join(",")})`)}const A=`INSERT INTO ${Q(t)} (${i}) VALUES ${m.join(",")}${l}`,T=await c.query(A,S);E+=T.rowCount??0}return{ok:!0,affectedRows:E}}catch(i){return{ok:!1,affectedRows:0,error:i==null?void 0:i.message}}finally{c.release()}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const o=await P(e,r),c=Object.keys(a);let i=1;const u=c.map(m=>`${O(m)} = $${i++}`).join(", "),l=n.map(m=>`${O(m)} = $${i++}`).join(" AND "),E=`UPDATE ${Q(t)} SET ${u} WHERE ${l}`,f=[...c.map(m=>a[m]),...n.map(m=>s[m])];return{ok:!0,affectedRows:(await o.query(E,f)).rowCount??0}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const a=await P(e,r);let o=0;if(n.length===1){const c=n[0],i=s.map(E=>E[c]),u=i.map((E,f)=>`$${f+1}`).join(",");o=(await a.query(`DELETE FROM ${Q(t)} WHERE ${O(c)} IN (${u})`,i)).rowCount??0}else for(const c of s){let i=1;const u=n.map(E=>`${O(E)} = $${i++}`).join(" AND "),l=await a.query(`DELETE FROM ${Q(t)} WHERE ${u}`,n.map(E=>c[E]));o+=l.rowCount??0}return{ok:!0,affectedRows:o}}catch(a){return{ok:!1,affectedRows:0,error:a==null?void 0:a.message}}},async insertRow(e,r,t,n){try{const s=await P(e,r),a=Object.keys(n).filter(l=>n[l]!==void 0);if(a.length===0)return{ok:!1,affectedRows:0,error:"没有要插入的字段"};const o=a.map(O).join(","),c=a.map((l,E)=>`$${E+1}`).join(","),i=`INSERT INTO ${Q(t)} (${o}) VALUES (${c}) RETURNING *`,u=await s.query(i,a.map(l=>n[l]));return{ok:!0,affectedRows:u.rowCount??0,insertedId:u.rows[0]}}catch(s){return{ok:!1,affectedRows:0,error:s==null?void 0:s.message}}},async alterDatabase(e,r,t,n){return{ok:!1,error:"PostgreSQL 不支持修改库级字符集（需要重建库）"}},async duplicateTable(e,r,t,n,s){try{const a=await P(e,r),{schema:o}=pe(t),c=`${O(o)}.${O(n)}`;return await a.query(`CREATE TABLE ${c} (LIKE ${Q(t)} INCLUDING ALL)`),s&&await a.query(`INSERT INTO ${c} SELECT * FROM ${Q(t)}`),{ok:!0}}catch(a){return{ok:!1,error:a==null?void 0:a.message}}},async renameTable(e,r,t,n){try{return await(await P(e,r)).query(`ALTER TABLE ${Q(t)} RENAME TO ${O(n)}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async maintainTable(e,r,t,n){var s;try{const a=await P(e,r),o=Q(t),c=[];if(n==="analyze"){await a.query(`ANALYZE ${o}`),c.push(`ANALYZE ${o} 完成`);try{const u=(await a.query(`SELECT n_live_tup, n_dead_tup, last_analyze, last_autoanalyze, last_vacuum, last_autovacuum
+           WHERE datname = $1 AND pid <> pg_backend_pid()`,
+          [db]
+        );
+      } catch {
+      }
+      const key = `${name}::${db}`;
+      const p = dbPools$1.get(key);
+      if (p) {
+        try {
+          await p.end();
+        } catch {
+        }
+        dbPools$1.delete(key);
+      }
+      await getPool$2(name).query(`DROP DATABASE IF EXISTS ${pgIdent(db)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      const p = await getDbPool$1(name, db);
+      await p.query(`DROP TABLE ${fqn(table)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      const p = await getDbPool$1(name, db);
+      await p.query(`TRUNCATE TABLE ${fqn(table)} RESTART IDENTITY CASCADE`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dumpDatabase(name, db, options = {}) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options };
+    const lines = [];
+    const now = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+    lines.push(`-- Navicat PostgreSQL 导出`);
+    lines.push(`-- Source: ${db}`);
+    lines.push(`-- Generated: ${now}`);
+    lines.push(``);
+    lines.push(`SET statement_timeout = 0;`);
+    lines.push(`SET client_encoding = 'UTF8';`);
+    lines.push(`SET standard_conforming_strings = on;`);
+    lines.push(``);
+    if (opts.includeStructure) {
+      try {
+        const seqs = await this.listSequences(name, db);
+        for (const s of seqs) {
+          if (opts.addDropTable) lines.push(`DROP SEQUENCE IF EXISTS ${pgIdent(s.name)} CASCADE;`);
+          const ddl = await this.getObjectDDL(name, db, "SEQUENCE", s.name);
+          lines.push(ddl);
+          lines.push(``);
+        }
+      } catch {
+      }
+    }
+    const tables = await this.listTables(name, db);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) lines.push(`DROP TABLE IF EXISTS ${fqn(t.name)} CASCADE;`);
+      if (opts.includeStructure) {
+        const ddl = await this.getCreateTableDDL(name, db, t.name);
+        lines.push(ddl);
+        lines.push(``);
+      }
+      if (opts.includeData) {
+        const rows = await this.getAllTableData(name, db, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          const colList = cols.map(pgIdent).join(", ");
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500);
+            const values = chunk.map((r) => "(" + cols.map((c) => escapeSqlValue(r[c])).join(", ") + ")").join(",\n");
+            lines.push(`INSERT INTO ${fqn(t.name)} (${colList}) VALUES
+${values};`);
+          }
+          lines.push(``);
+        }
+      }
+    }
+    if (opts.includeStructure) {
+      try {
+        const views = await this.listViews(name, db);
+        for (const v of views) {
+          if (opts.addDropTable) lines.push(`DROP VIEW IF EXISTS ${fqn(v)} CASCADE;`);
+          const ddl = await this.getObjectDDL(name, db, "VIEW", v);
+          lines.push(ddl);
+          lines.push(``);
+        }
+      } catch {
+      }
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    const p = await getDbPool$1(name, db);
+    const c = await p.connect();
+    try {
+      if (mode === "replace") await c.query(`TRUNCATE TABLE ${fqn(table)}`);
+      const colList = columns.map(pgIdent).join(",");
+      let conflictTarget = "";
+      if (mode === "copy" || mode === "update") {
+        const cols = await this.getTableColumns(name, db, table);
+        const pkCols = cols.filter((c2) => c2.pk).map((c2) => pgIdent(c2.name));
+        if (pkCols.length > 0) conflictTarget = `(${pkCols.join(",")})`;
+      }
+      const conflictClause = mode === "copy" && conflictTarget ? ` ON CONFLICT ${conflictTarget} DO NOTHING` : mode === "update" && conflictTarget ? ` ON CONFLICT ${conflictTarget} DO UPDATE SET ${columns.map((col) => `${pgIdent(col)} = EXCLUDED.${pgIdent(col)}`).join(",")}` : "";
+      let total = 0;
+      for (let i = 0; i < rows.length; i += 500) {
+        const chunk = rows.slice(i, i + 500);
+        const placeholderRows = [];
+        const params = [];
+        let idx = 1;
+        for (const row of chunk) {
+          const phs = [];
+          for (const col of columns) {
+            phs.push(`$${idx++}`);
+            params.push(row[col] === void 0 ? null : row[col]);
+          }
+          placeholderRows.push(`(${phs.join(",")})`);
+        }
+        const sql2 = `INSERT INTO ${fqn(table)} (${colList}) VALUES ${placeholderRows.join(",")}${conflictClause}`;
+        const r = await c.query(sql2, params);
+        total += r.rowCount ?? 0;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    } finally {
+      c.release();
+    }
+  },
+  async updateRow(name, db, table, pkColumns, pkValues, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const p = await getDbPool$1(name, db);
+      const setCols = Object.keys(changes);
+      let idx = 1;
+      const setPart = setCols.map((c) => `${pgIdent(c)} = $${idx++}`).join(", ");
+      const wherePart = pkColumns.map((c) => `${pgIdent(c)} = $${idx++}`).join(" AND ");
+      const sql2 = `UPDATE ${fqn(table)} SET ${setPart} WHERE ${wherePart}`;
+      const params = [...setCols.map((c) => changes[c]), ...pkColumns.map((c) => pkValues[c])];
+      const r = await p.query(sql2, params);
+      return { ok: true, affectedRows: r.rowCount ?? 0 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async deleteRows(name, db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const p = await getDbPool$1(name, db);
+      let total = 0;
+      if (pkColumns.length === 1) {
+        const col = pkColumns[0];
+        const vals = pkValuesList.map((v) => v[col]);
+        const placeholders = vals.map((_, i) => `$${i + 1}`).join(",");
+        const r = await p.query(`DELETE FROM ${fqn(table)} WHERE ${pgIdent(col)} IN (${placeholders})`, vals);
+        total = r.rowCount ?? 0;
+      } else {
+        for (const pkv of pkValuesList) {
+          let idx = 1;
+          const wherePart = pkColumns.map((c) => `${pgIdent(c)} = $${idx++}`).join(" AND ");
+          const r = await p.query(
+            `DELETE FROM ${fqn(table)} WHERE ${wherePart}`,
+            pkColumns.map((c) => pkv[c])
+          );
+          total += r.rowCount ?? 0;
+        }
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async insertRow(name, db, table, row) {
+    try {
+      const p = await getDbPool$1(name, db);
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      if (cols.length === 0) return { ok: false, affectedRows: 0, error: "没有要插入的字段" };
+      const colList = cols.map(pgIdent).join(",");
+      const placeholders = cols.map((_, i) => `$${i + 1}`).join(",");
+      const sql2 = `INSERT INTO ${fqn(table)} (${colList}) VALUES (${placeholders}) RETURNING *`;
+      const r = await p.query(sql2, cols.map((c) => row[c]));
+      return {
+        ok: true,
+        affectedRows: r.rowCount ?? 0,
+        // RETURNING * 拿到完整行，便于 UI 用主键回填
+        insertedId: r.rows[0]
+      };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async alterDatabase(_name, _db, _charset, _collation) {
+    return { ok: false, error: "PostgreSQL 不支持修改库级字符集（需要重建库）" };
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    try {
+      const p = await getDbPool$1(name, db);
+      const { schema } = splitFqn$1(srcTable);
+      const dstFqn = `${pgIdent(schema)}.${pgIdent(newTable)}`;
+      await p.query(`CREATE TABLE ${dstFqn} (LIKE ${fqn(srcTable)} INCLUDING ALL)`);
+      if (includeData) {
+        await p.query(`INSERT INTO ${dstFqn} SELECT * FROM ${fqn(srcTable)}`);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      const p = await getDbPool$1(name, db);
+      await p.query(`ALTER TABLE ${fqn(oldName)} RENAME TO ${pgIdent(newName)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    var _a;
+    try {
+      const p = await getDbPool$1(name, db);
+      const t = fqn(table);
+      const lines = [];
+      if (op === "analyze") {
+        await p.query(`ANALYZE ${t}`);
+        lines.push(`ANALYZE ${t} 完成`);
+        try {
+          const r = await p.query(
+            `SELECT n_live_tup, n_dead_tup, last_analyze, last_autoanalyze, last_vacuum, last_autovacuum
              FROM pg_stat_user_tables
-             WHERE schemaname = $1 AND relname = $2`,[pe(t).schema,pe(t).tname])).rows[0];u&&(c.push(`live tuples: ${u.n_live_tup??0}, dead tuples: ${u.n_dead_tup??0}`),u.last_analyze&&c.push(`last_analyze: ${u.last_analyze}`),u.last_vacuum&&c.push(`last_vacuum: ${u.last_vacuum}`))}catch{}}else if(n==="optimize"){const i=await a.connect();try{await i.query("COMMIT"),await i.query(`VACUUM (ANALYZE) ${o}`),c.push(`VACUUM (ANALYZE) ${o} 完成`)}finally{i.release()}}else if(n==="check")try{const i=await a.query(`SELECT i.indexrelid::regclass AS idx
+             WHERE schemaname = $1 AND relname = $2`,
+            [splitFqn$1(table).schema, splitFqn$1(table).tname]
+          );
+          const row = r.rows[0];
+          if (row) {
+            lines.push(`live tuples: ${row.n_live_tup ?? 0}, dead tuples: ${row.n_dead_tup ?? 0}`);
+            if (row.last_analyze) lines.push(`last_analyze: ${row.last_analyze}`);
+            if (row.last_vacuum) lines.push(`last_vacuum: ${row.last_vacuum}`);
+          }
+        } catch {
+        }
+      } else if (op === "optimize") {
+        const c = await p.connect();
+        try {
+          await c.query("COMMIT");
+          await c.query(`VACUUM (ANALYZE) ${t}`);
+          lines.push(`VACUUM (ANALYZE) ${t} 完成`);
+        } finally {
+          c.release();
+        }
+      } else if (op === "check") {
+        try {
+          const idx = await p.query(
+            `SELECT i.indexrelid::regclass AS idx
              FROM pg_index i
              JOIN pg_class c ON c.oid = i.indrelid
              JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = $1 AND c.relname = $2`,[pe(t).schema,pe(t).tname]);let u=0;for(const l of i.rows)try{await a.query("SELECT bt_index_check($1::regclass)",[String(l.idx)]),u++}catch(E){if(/extension/i.test((E==null?void 0:E.message)??""))break;c.push(`index ${l.idx} 异常: ${(E==null?void 0:E.message)??E}`)}if(u>0)c.push(`已校验 ${u} 个索引（amcheck.bt_index_check）`);else{const l=await a.query(`SELECT COUNT(*)::text AS c FROM ${o}`);c.push(`SELECT COUNT(*) = ${((s=l.rows[0])==null?void 0:s.c)??0}（amcheck 未安装，做 sanity 检查）`)}}catch(i){c.push(`check 失败: ${(i==null?void 0:i.message)??i}`)}else n==="repair"&&(await a.query(`REINDEX TABLE ${o}`),c.push(`REINDEX TABLE ${o} 完成`));return{ok:!0,output:c.join(`
-`)}}catch(a){return{ok:!1,output:"",error:a==null?void 0:a.message}}},async searchInDatabase(e,r,t,n={}){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n},a=[],o=[];if(!t)return{objects:a,rows:o};const c=await P(e,r),i=s.caseSensitive?"LIKE":"ILIKE",u=`%${t}%`;if(s.searchObjectNames){try{const l=await c.query(`SELECT schemaname, tablename FROM pg_tables
+             WHERE n.nspname = $1 AND c.relname = $2`,
+            [splitFqn$1(table).schema, splitFqn$1(table).tname]
+          );
+          let checked = 0;
+          for (const row of idx.rows) {
+            try {
+              await p.query(`SELECT bt_index_check($1::regclass)`, [String(row.idx)]);
+              checked++;
+            } catch (e) {
+              if (/extension/i.test((e == null ? void 0 : e.message) ?? "")) {
+                break;
+              }
+              lines.push(`index ${row.idx} 异常: ${(e == null ? void 0 : e.message) ?? e}`);
+            }
+          }
+          if (checked > 0) lines.push(`已校验 ${checked} 个索引（amcheck.bt_index_check）`);
+          else {
+            const r = await p.query(`SELECT COUNT(*)::text AS c FROM ${t}`);
+            lines.push(`SELECT COUNT(*) = ${((_a = r.rows[0]) == null ? void 0 : _a.c) ?? 0}（amcheck 未安装，做 sanity 检查）`);
+          }
+        } catch (e) {
+          lines.push(`check 失败: ${(e == null ? void 0 : e.message) ?? e}`);
+        }
+      } else if (op === "repair") {
+        await p.query(`REINDEX TABLE ${t}`);
+        lines.push(`REINDEX TABLE ${t} 完成`);
+      }
+      return { ok: true, output: lines.join("\n") };
+    } catch (e) {
+      return { ok: false, output: "", error: e == null ? void 0 : e.message };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options = {}) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options };
+    const objects = [];
+    const rows = [];
+    if (!keyword) return { objects, rows };
+    const p = await getDbPool$1(name, db);
+    const op = opts.caseSensitive ? "LIKE" : "ILIKE";
+    const literal = `%${keyword}%`;
+    if (opts.searchObjectNames) {
+      try {
+        const t = await p.query(
+          `SELECT schemaname, tablename FROM pg_tables
            WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-             AND tablename ${i} $1`,[u]);for(const E of l.rows)a.push({type:"table",name:E.tablename,table:Ne(E.schemaname,E.tablename)})}catch{}try{const l=await c.query(`SELECT c.table_schema, c.table_name, c.column_name
+             AND tablename ${op} $1`,
+          [literal]
+        );
+        for (const r of t.rows) {
+          objects.push({ type: "table", name: r.tablename, table: displayName$1(r.schemaname, r.tablename) });
+        }
+      } catch {
+      }
+      try {
+        const c = await p.query(
+          `SELECT c.table_schema, c.table_name, c.column_name
            FROM information_schema.columns c
            WHERE c.table_schema NOT IN ('pg_catalog', 'information_schema')
-             AND c.column_name ${i} $1`,[u]);for(const E of l.rows)a.push({type:"column",name:E.column_name,table:Ne(E.table_schema,E.table_name),column:E.column_name})}catch{}try{const l=await c.query(`SELECT schemaname, viewname FROM pg_views
+             AND c.column_name ${op} $1`,
+          [literal]
+        );
+        for (const r of c.rows) {
+          objects.push({
+            type: "column",
+            name: r.column_name,
+            table: displayName$1(r.table_schema, r.table_name),
+            column: r.column_name
+          });
+        }
+      } catch {
+      }
+      try {
+        const v = await p.query(
+          `SELECT schemaname, viewname FROM pg_views
            WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-             AND viewname ${i} $1`,[u]);for(const E of l.rows)a.push({type:"view",name:E.viewname,table:Ne(E.schemaname,E.viewname)})}catch{}try{const l=await c.query(`SELECT n.nspname, p.proname FROM pg_proc p
+             AND viewname ${op} $1`,
+          [literal]
+        );
+        for (const r of v.rows) {
+          objects.push({ type: "view", name: r.viewname, table: displayName$1(r.schemaname, r.viewname) });
+        }
+      } catch {
+      }
+      try {
+        const f = await p.query(
+          `SELECT n.nspname, p.proname FROM pg_proc p
            JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-             AND p.proname ${i} $1`,[u]);for(const E of l.rows)a.push({type:"function",name:E.proname})}catch{}}if(s.searchData)try{const l=await c.query(`SELECT table_schema, table_name, column_name
+             AND p.proname ${op} $1`,
+          [literal]
+        );
+        for (const r of f.rows) {
+          objects.push({ type: "function", name: r.proname });
+        }
+      } catch {
+      }
+    }
+    if (opts.searchData) {
+      try {
+        const cols = await p.query(
+          `SELECT table_schema, table_name, column_name
            FROM information_schema.columns
            WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
-             AND data_type IN ('character varying', 'character', 'text', 'json', 'jsonb', 'uuid', 'name')`);for(const E of l.rows){const f=`${O(E.table_schema)}.${O(E.table_name)}`,p=O(E.column_name),m=E.data_type==="json"||E.data_type==="jsonb";try{const S=await c.query(`SELECT ${p}::text AS v FROM ${f}
-               WHERE ${m?`${p}::text`:p} ${i} $1
-               LIMIT 50`,[u]);for(const d of S.rows)o.push({table:Ne(E.table_schema,E.table_name),column:E.column_name,value:String(d.v??"").slice(0,200)});if(o.length>=1e3)break}catch{}}}catch{}return{objects:a,rows:o}},async listSequences(e,r){var a;const t=await P(e,r),n=await t.query(`SELECT n.nspname AS schema, c.relname AS name,
+             AND data_type IN ('character varying', 'character', 'text', 'json', 'jsonb', 'uuid', 'name')`
+        );
+        for (const c of cols.rows) {
+          const t = `${pgIdent(c.table_schema)}.${pgIdent(c.table_name)}`;
+          const col = pgIdent(c.column_name);
+          const isJson = c.data_type === "json" || c.data_type === "jsonb";
+          try {
+            const r = await p.query(
+              `SELECT ${col}::text AS v FROM ${t}
+               WHERE ${isJson ? `${col}::text` : col} ${op} $1
+               LIMIT 50`,
+              [literal]
+            );
+            for (const row of r.rows) {
+              rows.push({
+                table: displayName$1(c.table_schema, c.table_name),
+                column: c.column_name,
+                value: String(row.v ?? "").slice(0, 200)
+              });
+            }
+            if (rows.length >= 1e3) break;
+          } catch {
+          }
+        }
+      } catch {
+      }
+    }
+    return { objects, rows };
+  },
+  // =========================================================================
+  // 序列
+  // =========================================================================
+  async listSequences(name, db) {
+    var _a;
+    const p = await getDbPool$1(name, db);
+    const r = await p.query(
+      `SELECT n.nspname AS schema, c.relname AS name,
               s.seqstart AS start_value,
               s.seqincrement AS increment_by,
               s.seqmin AS min_value,
@@ -199,7 +3094,72 @@ ${p};`)}s.push("")}}}if(n.includeStructure)try{const c=await this.listViews(e,r)
        JOIN pg_class c ON c.oid = s.seqrelid
        JOIN pg_namespace n ON n.oid = c.relnamespace
        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-       ORDER BY n.nspname, c.relname`),s=[];for(const o of n.rows){let c=null;try{const u=(a=(await t.query(`SELECT last_value FROM ${O(o.schema)}.${O(o.name)}`)).rows[0])==null?void 0:a.last_value;u!=null&&(c=Number(u))}catch{}s.push({name:Ne(o.schema,o.name),lastValue:c,minValue:o.min_value==null?null:Number(o.min_value),maxValue:o.max_value==null?null:Number(o.max_value),incrementBy:Number(o.increment_by??1),cycleFlag:!!o.cycle,cacheSize:Number(o.cache_size??1),comment:o.comment??""})}return s},async createSequence(e,r,t,n={}){try{const s=await P(e,r),{schema:a,tname:o}=pe(t),c=[`CREATE SEQUENCE ${O(a)}.${O(o)}`];return n.startWith!=null&&c.push(`START WITH ${n.startWith}`),n.incrementBy!=null&&c.push(`INCREMENT BY ${n.incrementBy}`),n.minValue!=null&&c.push(`MINVALUE ${n.minValue}`),n.maxValue!=null&&c.push(`MAXVALUE ${n.maxValue}`),n.cache!=null&&c.push(`CACHE ${n.cache}`),n.cycle&&c.push("CYCLE"),await s.query(c.join(" ")),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async dropSequence(e,r,t){try{return await(await P(e,r)).query(`DROP SEQUENCE ${Q(t)}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async listTriggers(e,r,t){const n=await P(e,r),s=[];let a="NOT t.tgisinternal AND n.nspname NOT IN ('pg_catalog', 'information_schema')";if(t){const{schema:c,tname:i}=pe(t);a+=" AND n.nspname = $1 AND c.relname = $2",s.push(c,i)}return(await n.query(`SELECT t.tgname AS name,
+       ORDER BY n.nspname, c.relname`
+    );
+    const out = [];
+    for (const row of r.rows) {
+      let lastValue = null;
+      try {
+        const lv = await p.query(
+          `SELECT last_value FROM ${pgIdent(row.schema)}.${pgIdent(row.name)}`
+        );
+        const v = (_a = lv.rows[0]) == null ? void 0 : _a.last_value;
+        if (v != null) lastValue = Number(v);
+      } catch {
+      }
+      out.push({
+        name: displayName$1(row.schema, row.name),
+        lastValue,
+        minValue: row.min_value == null ? null : Number(row.min_value),
+        maxValue: row.max_value == null ? null : Number(row.max_value),
+        incrementBy: Number(row.increment_by ?? 1),
+        cycleFlag: !!row.cycle,
+        cacheSize: Number(row.cache_size ?? 1),
+        comment: row.comment ?? ""
+      });
+    }
+    return out;
+  },
+  async createSequence(name, db, seq, opts = {}) {
+    try {
+      const p = await getDbPool$1(name, db);
+      const { schema, tname } = splitFqn$1(seq);
+      const parts = [`CREATE SEQUENCE ${pgIdent(schema)}.${pgIdent(tname)}`];
+      if (opts.startWith != null) parts.push(`START WITH ${opts.startWith}`);
+      if (opts.incrementBy != null) parts.push(`INCREMENT BY ${opts.incrementBy}`);
+      if (opts.minValue != null) parts.push(`MINVALUE ${opts.minValue}`);
+      if (opts.maxValue != null) parts.push(`MAXVALUE ${opts.maxValue}`);
+      if (opts.cache != null) parts.push(`CACHE ${opts.cache}`);
+      if (opts.cycle) parts.push("CYCLE");
+      await p.query(parts.join(" "));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropSequence(name, db, seq) {
+    try {
+      const p = await getDbPool$1(name, db);
+      await p.query(`DROP SEQUENCE ${fqn(seq)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  // =========================================================================
+  // 触发器
+  // =========================================================================
+  async listTriggers(name, db, table) {
+    const p = await getDbPool$1(name, db);
+    const params = [];
+    let where = `NOT t.tgisinternal AND n.nspname NOT IN ('pg_catalog', 'information_schema')`;
+    if (table) {
+      const { schema, tname } = splitFqn$1(table);
+      where += ` AND n.nspname = $1 AND c.relname = $2`;
+      params.push(schema, tname);
+    }
+    const r = await p.query(
+      `SELECT t.tgname AS name,
               n.nspname AS schema,
               c.relname AS table_name,
               CASE
@@ -217,23 +3177,124 @@ ${p};`)}s.push("")}}}if(n.includeStructure)try{const c=await this.listViews(e,r)
        FROM pg_trigger t
        JOIN pg_class c ON c.oid = t.tgrelid
        JOIN pg_namespace n ON n.oid = c.relnamespace
-       WHERE ${a}
-       ORDER BY n.nspname, c.relname, t.tgname`,s)).rows.map(c=>({name:c.name,table:Ne(c.schema,c.table_name),timing:c.timing,event:c.event,body:c.body,enabled:c.enabled==="O"||c.enabled==="A"||c.enabled==="R"}))},async setTriggerEnabled(e,r,t,n){try{const s=await P(e,r),a=await s.query(`SELECT n.nspname AS schema, c.relname AS table_name
+       WHERE ${where}
+       ORDER BY n.nspname, c.relname, t.tgname`,
+      params
+    );
+    return r.rows.map((row) => ({
+      name: row.name,
+      table: displayName$1(row.schema, row.table_name),
+      timing: row.timing,
+      event: row.event,
+      body: row.body,
+      enabled: row.enabled === "O" || row.enabled === "A" || row.enabled === "R"
+    }));
+  },
+  async setTriggerEnabled(name, db, trigger, enabled) {
+    try {
+      const p = await getDbPool$1(name, db);
+      const r = await p.query(
+        `SELECT n.nspname AS schema, c.relname AS table_name
          FROM pg_trigger t
          JOIN pg_class c ON c.oid = t.tgrelid
          JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE NOT t.tgisinternal AND t.tgname = $1
-         LIMIT 1`,[t]);if(!a.rows[0])return{ok:!1,error:`找不到触发器 ${t}`};const o=`${O(a.rows[0].schema)}.${O(a.rows[0].table_name)}`;return await s.query(`ALTER TABLE ${o} ${n?"ENABLE":"DISABLE"} TRIGGER ${O(t)}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async dropTrigger(e,r,t){try{const n=await P(e,r),s=await n.query(`SELECT n.nspname AS schema, c.relname AS table_name
+         LIMIT 1`,
+        [trigger]
+      );
+      if (!r.rows[0]) return { ok: false, error: `找不到触发器 ${trigger}` };
+      const tbl = `${pgIdent(r.rows[0].schema)}.${pgIdent(r.rows[0].table_name)}`;
+      await p.query(`ALTER TABLE ${tbl} ${enabled ? "ENABLE" : "DISABLE"} TRIGGER ${pgIdent(trigger)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropTrigger(name, db, trigger) {
+    try {
+      const p = await getDbPool$1(name, db);
+      const r = await p.query(
+        `SELECT n.nspname AS schema, c.relname AS table_name
          FROM pg_trigger t
          JOIN pg_class c ON c.oid = t.tgrelid
          JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE NOT t.tgisinternal AND t.tgname = $1
-         LIMIT 1`,[t]);if(!s.rows[0])return{ok:!1,error:`找不到触发器 ${t}`};const a=`${O(s.rows[0].schema)}.${O(s.rows[0].table_name)}`;return await n.query(`DROP TRIGGER ${O(t)} ON ${a}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async listMaterializedViews(e,r){return(await(await P(e,r)).query(`SELECT schemaname, matviewname AS name, definition,
+         LIMIT 1`,
+        [trigger]
+      );
+      if (!r.rows[0]) return { ok: false, error: `找不到触发器 ${trigger}` };
+      const tbl = `${pgIdent(r.rows[0].schema)}.${pgIdent(r.rows[0].table_name)}`;
+      await p.query(`DROP TRIGGER ${pgIdent(trigger)} ON ${tbl}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  // =========================================================================
+  // 物化视图
+  // =========================================================================
+  async listMaterializedViews(name, db) {
+    const p = await getDbPool$1(name, db);
+    const r = await p.query(
+      `SELECT schemaname, matviewname AS name, definition,
               ispopulated,
               obj_description((quote_ident(schemaname) || '.' || quote_ident(matviewname))::regclass) AS comment
        FROM pg_matviews
        WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-       ORDER BY schemaname, matviewname`)).rows.map(s=>({name:Ne(s.schemaname,s.name),refreshMode:"ON DEMAND",refreshMethod:s.ispopulated?"COMPLETE":"NOT POPULATED",query:s.definition??"",comment:s.comment??""}))},async refreshMaterializedView(e,r,t,n){try{const s=await P(e,r),a=n==="FAST"?"CONCURRENTLY ":"";return await s.query(`REFRESH MATERIALIZED VIEW ${a}${Q(t)}`),{ok:!0}}catch(s){if(n==="FAST"&&/unique index/i.test((s==null?void 0:s.message)??""))try{return await(await P(e,r)).query(`REFRESH MATERIALIZED VIEW ${Q(t)}`),{ok:!0}}catch(a){return{ok:!1,error:a==null?void 0:a.message}}return{ok:!1,error:s==null?void 0:s.message}}},async dropMaterializedView(e,r,t){try{return await(await P(e,r)).query(`DROP MATERIALIZED VIEW ${Q(t)}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async listPartitions(e,r,t){var l;const n=await P(e,r),{schema:s,tname:a}=pe(t),c=(l=(await n.query("SELECT pg_get_partkeydef((quote_ident($1) || '.' || quote_ident($2))::regclass) AS def",[s,a])).rows[0])==null?void 0:l.def;if(!c)return[];const i=String(c).split(" ")[0];return(await n.query(`SELECT child_n.nspname AS child_schema,
+       ORDER BY schemaname, matviewname`
+    );
+    return r.rows.map((row) => ({
+      name: displayName$1(row.schemaname, row.name),
+      refreshMode: "ON DEMAND",
+      refreshMethod: row.ispopulated ? "COMPLETE" : "NOT POPULATED",
+      query: row.definition ?? "",
+      comment: row.comment ?? ""
+    }));
+  },
+  async refreshMaterializedView(name, db, mv, method) {
+    try {
+      const p = await getDbPool$1(name, db);
+      const concurrently = method === "FAST" ? "CONCURRENTLY " : "";
+      await p.query(`REFRESH MATERIALIZED VIEW ${concurrently}${fqn(mv)}`);
+      return { ok: true };
+    } catch (e) {
+      if (method === "FAST" && /unique index/i.test((e == null ? void 0 : e.message) ?? "")) {
+        try {
+          const p = await getDbPool$1(name, db);
+          await p.query(`REFRESH MATERIALIZED VIEW ${fqn(mv)}`);
+          return { ok: true };
+        } catch (e2) {
+          return { ok: false, error: e2 == null ? void 0 : e2.message };
+        }
+      }
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropMaterializedView(name, db, mv) {
+    try {
+      const p = await getDbPool$1(name, db);
+      await p.query(`DROP MATERIALIZED VIEW ${fqn(mv)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  // =========================================================================
+  // 分区表
+  // =========================================================================
+  async listPartitions(name, db, table) {
+    var _a;
+    const p = await getDbPool$1(name, db);
+    const { schema, tname } = splitFqn$1(table);
+    const isPart = await p.query(
+      `SELECT pg_get_partkeydef((quote_ident($1) || '.' || quote_ident($2))::regclass) AS def`,
+      [schema, tname]
+    );
+    const partDef = (_a = isPart.rows[0]) == null ? void 0 : _a.def;
+    if (!partDef) return [];
+    const partType = String(partDef).split(" ")[0];
+    const r = await p.query(
+      `SELECT child_n.nspname AS child_schema,
               child_c.relname AS child_name,
               pg_get_expr(child_c.relpartbound, child_c.oid) AS bound_expr,
               child_c.reltuples::bigint AS rows,
@@ -245,63 +3306,1891 @@ ${p};`)}s.push("")}}}if(n.includeStructure)try{const c=await this.listViews(e,r)
        JOIN pg_namespace parent_n ON parent_n.oid = parent_c.relnamespace
        LEFT JOIN pg_tablespace ts ON ts.oid = child_c.reltablespace
        WHERE parent_n.nspname = $1 AND parent_c.relname = $2
-       ORDER BY child_c.relname`,[s,a])).rows.map(E=>({name:Ne(E.child_schema,E.child_name),partitionType:i,highValue:E.bound_expr??"",rows:Number(E.rows??0),tablespace:E.tablespace??void 0}))},async listSessions(e){return(await re(e).query(`SELECT pid, usename, client_addr, datname, state, query,
+       ORDER BY child_c.relname`,
+      [schema, tname]
+    );
+    return r.rows.map((row) => ({
+      name: displayName$1(row.child_schema, row.child_name),
+      partitionType: partType,
+      highValue: row.bound_expr ?? "",
+      rows: Number(row.rows ?? 0),
+      tablespace: row.tablespace ?? void 0
+    }));
+  },
+  // =========================================================================
+  // 会话
+  // =========================================================================
+  async listSessions(name) {
+    const p = getPool$2(name);
+    const r = await p.query(
+      `SELECT pid, usename, client_addr, datname, state, query,
               EXTRACT(EPOCH FROM (now() - backend_start))::int AS duration
        FROM pg_stat_activity
        WHERE pid <> pg_backend_pid()
-       ORDER BY pid`)).rows.map(n=>({id:n.pid,user:n.usename??"",host:n.client_addr?String(n.client_addr):"",db:n.datname??"",command:n.state??"",state:n.state??"",durationSec:Number(n.duration??0),sql:n.query??""}))},async killSession(e,r){try{const t=Number(r);return Number.isFinite(t)?(await re(e).query("SELECT pg_terminate_backend($1)",[t]),{ok:!0}):{ok:!1,error:"无效的会话 PID"}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async serverStats(e){var a,o;const r=re(e),n=((await r.query("SELECT name, setting AS value, category FROM pg_settings ORDER BY category, name")).rows??[]).map(c=>({name:String(c.name??""),value:c.value===null||c.value===void 0?"":String(c.value),group:c.category?String(c.category):"General"})),s=[];try{const c=await r.query(`SELECT datname, numbackends, xact_commit, xact_rollback,
+       ORDER BY pid`
+    );
+    return r.rows.map((row) => ({
+      id: row.pid,
+      user: row.usename ?? "",
+      host: row.client_addr ? String(row.client_addr) : "",
+      db: row.datname ?? "",
+      command: row.state ?? "",
+      state: row.state ?? "",
+      durationSec: Number(row.duration ?? 0),
+      sql: row.query ?? ""
+    }));
+  },
+  async killSession(name, sessionId) {
+    try {
+      const id = Number(sessionId);
+      if (!Number.isFinite(id)) return { ok: false, error: "无效的会话 PID" };
+      const p = getPool$2(name);
+      await p.query(`SELECT pg_terminate_backend($1)`, [id]);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // =========================================================================
+  // 监控：变量 + 状态
+  // =========================================================================
+  async serverStats(name) {
+    var _a, _b;
+    const p = getPool$2(name);
+    const settings = await p.query(
+      `SELECT name, setting AS value, category FROM pg_settings ORDER BY category, name`
+    );
+    const variables = (settings.rows ?? []).map((r) => ({
+      name: String(r.name ?? ""),
+      value: r.value === null || r.value === void 0 ? "" : String(r.value),
+      group: r.category ? String(r.category) : "General"
+    }));
+    const status = [];
+    try {
+      const dbStat = await p.query(
+        `SELECT datname, numbackends, xact_commit, xact_rollback,
                 blks_read, blks_hit, tup_returned, tup_fetched,
                 tup_inserted, tup_updated, tup_deleted, conflicts, deadlocks
          FROM pg_stat_database WHERE datname IS NOT NULL
-         ORDER BY datname`);for(const i of c.rows??[]){const u=String(i.datname??"");for(const[l,E]of Object.entries(i))l!=="datname"&&s.push({name:`${u}.${l}`,value:E==null?"":String(E),group:`Database: ${u}`})}}catch{}try{const c=await r.query("SELECT * FROM pg_stat_bgwriter");for(const i of c.rows??[])for(const[u,l]of Object.entries(i))s.push({name:u,value:l==null?"":String(l),group:"BgWriter"})}catch{}try{const c=await r.query("SELECT state, COUNT(*) AS c FROM pg_stat_activity GROUP BY state");for(const i of c.rows??[])s.push({name:`activity.${i.state??"idle"}`,value:String(i.c??0),group:"Activity"})}catch{}try{const c=await r.query("SELECT version() AS ver");(a=c.rows[0])!=null&&a.ver&&s.push({name:"version",value:c.rows[0].ver,group:"General"})}catch{}try{const c=await r.query(`SELECT to_char(now() - pg_postmaster_start_time(), 'DDDD" days "HH24:MI:SS') AS ts`);(o=c.rows[0])!=null&&o.ts&&s.push({name:"uptime",value:String(c.rows[0].ts),group:"General"})}catch{}return{variables:n,status:s}},async listUsers(e){return((await re(e).query(`SELECT rolname AS user, rolcanlogin AS can_login, rolsuper AS superuser,
+         ORDER BY datname`
+      );
+      for (const r of dbStat.rows ?? []) {
+        const dbName = String(r.datname ?? "");
+        for (const [k, v] of Object.entries(r)) {
+          if (k === "datname") continue;
+          status.push({ name: `${dbName}.${k}`, value: v == null ? "" : String(v), group: `Database: ${dbName}` });
+        }
+      }
+    } catch {
+    }
+    try {
+      const bg = await p.query(`SELECT * FROM pg_stat_bgwriter`);
+      for (const r of bg.rows ?? []) {
+        for (const [k, v] of Object.entries(r)) {
+          status.push({ name: k, value: v == null ? "" : String(v), group: "BgWriter" });
+        }
+      }
+    } catch {
+    }
+    try {
+      const act = await p.query(
+        `SELECT state, COUNT(*) AS c FROM pg_stat_activity GROUP BY state`
+      );
+      for (const r of act.rows ?? []) {
+        status.push({ name: `activity.${r.state ?? "idle"}`, value: String(r.c ?? 0), group: "Activity" });
+      }
+    } catch {
+    }
+    try {
+      const v = await p.query(`SELECT version() AS ver`);
+      if ((_a = v.rows[0]) == null ? void 0 : _a.ver) status.push({ name: "version", value: v.rows[0].ver, group: "General" });
+    } catch {
+    }
+    try {
+      const u = await p.query(`SELECT to_char(now() - pg_postmaster_start_time(), 'DDDD" days "HH24:MI:SS') AS ts`);
+      if ((_b = u.rows[0]) == null ? void 0 : _b.ts) status.push({ name: "uptime", value: String(u.rows[0].ts), group: "General" });
+    } catch {
+    }
+    return { variables, status };
+  },
+  // =========================================================================
+  // 用户 / 角色管理
+  // =========================================================================
+  async listUsers(name) {
+    const p = getPool$2(name);
+    const r = await p.query(
+      `SELECT rolname AS user, rolcanlogin AS can_login, rolsuper AS superuser,
               rolvaliduntil AS expires, rolcreatedb AS createdb, rolcreaterole AS createrole
-       FROM pg_roles ORDER BY rolname`)).rows??[]).map(n=>({user:String(n.user??""),plugin:n.can_login?"LOGIN":"NOLOGIN",expires:n.expires?new Date(n.expires).toISOString():"",superuser:!!n.superuser,locked:!1,comment:[n.superuser?"SUPERUSER":"",n.createdb?"CREATEDB":"",n.createrole?"CREATEROLE":""].filter(Boolean).join(", ")}))},async createUser(e,r){const t=re(e);try{const n=O(r.user),s=[];s.push(`CREATE ROLE ${n}`);const a=["LOGIN"];return r.superuser?a.push("SUPERUSER","CREATEDB","CREATEROLE"):a.push("CREATEDB"),r.password&&a.push(`PASSWORD ${Ue(r.password)}`),s.push(a.join(" ")),await t.query(s.join(" ")),r.defaultDb&&await t.query(`GRANT ALL ON DATABASE ${O(r.defaultDb)} TO ${n}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dropUser(e,r){try{const t=re(e);try{await t.query(`REASSIGN OWNED BY ${O(r)} TO CURRENT_USER`)}catch{}try{await t.query(`DROP OWNED BY ${O(r)} CASCADE`)}catch{}return await t.query(`DROP ROLE ${O(r)}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async setUserPassword(e,r,t){try{return await re(e).query(`ALTER ROLE ${O(r)} PASSWORD ${Ue(t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserLocked(e,r,t){try{return await re(e).query(`ALTER ROLE ${O(r)} ${t?"NOLOGIN":"LOGIN"}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listUserGrants(e,r){var s;const t=re(e),n=[];try{const a=await t.query(`SELECT datname FROM pg_database
+       FROM pg_roles ORDER BY rolname`
+    );
+    return (r.rows ?? []).map((row) => ({
+      user: String(row.user ?? ""),
+      plugin: row.can_login ? "LOGIN" : "NOLOGIN",
+      expires: row.expires ? new Date(row.expires).toISOString() : "",
+      superuser: !!row.superuser,
+      // PostgreSQL 没有 host / locked 概念
+      locked: false,
+      comment: [
+        row.superuser ? "SUPERUSER" : "",
+        row.createdb ? "CREATEDB" : "",
+        row.createrole ? "CREATEROLE" : ""
+      ].filter(Boolean).join(", ")
+    }));
+  },
+  async createUser(name, opts) {
+    const p = getPool$2(name);
+    try {
+      const ident2 = pgIdent(opts.user);
+      const parts = [];
+      parts.push(`CREATE ROLE ${ident2}`);
+      const attrs = ["LOGIN"];
+      if (opts.superuser) attrs.push("SUPERUSER", "CREATEDB", "CREATEROLE");
+      else attrs.push("CREATEDB");
+      if (opts.password) attrs.push(`PASSWORD ${pgQuote(opts.password)}`);
+      parts.push(attrs.join(" "));
+      await p.query(parts.join(" "));
+      if (opts.defaultDb) {
+        await p.query(`GRANT ALL ON DATABASE ${pgIdent(opts.defaultDb)} TO ${ident2}`);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user) {
+    try {
+      const p = getPool$2(name);
+      try {
+        await p.query(`REASSIGN OWNED BY ${pgIdent(user)} TO CURRENT_USER`);
+      } catch {
+      }
+      try {
+        await p.query(`DROP OWNED BY ${pgIdent(user)} CASCADE`);
+      } catch {
+      }
+      await p.query(`DROP ROLE ${pgIdent(user)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password) {
+    try {
+      await getPool$2(name).query(`ALTER ROLE ${pgIdent(user)} PASSWORD ${pgQuote(password)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked(name, user, locked) {
+    try {
+      await getPool$2(name).query(`ALTER ROLE ${pgIdent(user)} ${locked ? "NOLOGIN" : "LOGIN"}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user) {
+    var _a;
+    const p = getPool$2(name);
+    const out = [];
+    try {
+      const r1 = await p.query(
+        `SELECT datname FROM pg_database
          WHERE has_database_privilege($1, datname, 'CONNECT')
            AND NOT datistemplate
-         ORDER BY datname`,[r]);for(const o of a.rows??[])n.push(`CONNECT ON DATABASE ${o.datname}`)}catch{}try{const a=await t.query(`SELECT privilege_type, table_schema, table_name
+         ORDER BY datname`,
+        [user]
+      );
+      for (const r of r1.rows ?? []) {
+        out.push(`CONNECT ON DATABASE ${r.datname}`);
+      }
+    } catch {
+    }
+    try {
+      const r2 = await p.query(
+        `SELECT privilege_type, table_schema, table_name
          FROM information_schema.role_table_grants
          WHERE grantee = $1
            AND table_schema NOT IN ('pg_catalog', 'information_schema')
-         ORDER BY table_schema, table_name, privilege_type`,[r]);for(const o of a.rows??[]){const c=o;n.push(`${c.privilege_type} ON ${c.table_schema}.${c.table_name}`)}}catch{}try{const a=await t.query(`SELECT rolname FROM pg_roles
+         ORDER BY table_schema, table_name, privilege_type`,
+        [user]
+      );
+      for (const r of r2.rows ?? []) {
+        const row = r;
+        out.push(`${row.privilege_type} ON ${row.table_schema}.${row.table_name}`);
+      }
+    } catch {
+    }
+    try {
+      const r3 = await p.query(
+        `SELECT rolname FROM pg_roles
          WHERE oid IN (
            SELECT roleid FROM pg_auth_members
            WHERE member = (SELECT oid FROM pg_roles WHERE rolname = $1)
-         )`,[r]);for(const o of a.rows??[])n.push(`MEMBER OF ROLE ${o.rolname}`)}catch{}try{(s=(await t.query("SELECT rolsuper FROM pg_roles WHERE rolname = $1",[r])).rows[0])!=null&&s.rolsuper&&n.push("SUPERUSER")}catch{}return n},async grantPrivileges(e,r){try{const t=wr(r,"GRANT");return await re(e).query(t),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=wr(r,"REVOKE");return await re(e).query(t),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}}};function wr(e,r){const t=e.privileges==="ALL"?"ALL PRIVILEGES":e.privileges.map(a=>a.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");let n;if(e.table){const{schema:a,tname:o}=pe(e.table);n=`TABLE ${O(a)}.${O(o)}`}else e.db?n=`DATABASE ${O(e.db)}`:n="DATABASE postgres";const s=O(e.user);if(r==="GRANT"){const a=e.withGrantOption?" WITH GRANT OPTION":"";return`GRANT ${t} ON ${n} TO ${s}${a}`}return`REVOKE ${e.withGrantOption?"GRANT OPTION FOR ":""}${t} ON ${n} FROM ${s}`}async function Wn(){for(const[e,r]of Ve.entries()){try{await r.end()}catch{}Ve.delete(e)}for(const[e,r]of ke.entries()){try{await r.end()}catch{}ke.delete(e)}Ut.clear(),it.clear()}function tn(e){return async(r,t,n,s={})=>{const a={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...s},o=[],c=[];if(!n||typeof n!="string")return{objects:o,rows:c};const i=n.toLowerCase();if(a.searchObjectNames)try{const u=await e.listTables(r,t);for(const l of u){if(!(l!=null&&l.name))continue;const E=a.caseSensitive?l.name:l.name.toLowerCase(),f=a.caseSensitive?n:i;E.includes(f)&&o.push({type:"table",name:l.name,table:l.name})}}catch{}if(a.searchData)try{const u=await e.listTables(r,t),l=jn(n),E=a.caseSensitive?"LIKE":Gn(e.type);for(const f of u)if(f!=null&&f.name)try{const m=(await e.getTableColumns(r,t,f.name)).filter(S=>/char|text|string|varchar|clob/i.test(S.type??""));for(const S of m){if(!cr(f.name)||!cr(S.name))continue;const d=gr(e.type,f.name),A=gr(e.type,S.name),T=Yn(e.type,d,A,E,l,50),y=await e.execute(r,T,t);y.rows&&y.rows.forEach(_=>{c.push({table:f.name,column:S.name,value:String(_.v??"").slice(0,200)})})}}catch{}}catch{}return{objects:o,rows:c}}}function gr(e,r){if(typeof r!="string"||r.length===0)throw new Error("标识符不能为空");if(!cr(r))throw new Error(`非法标识符: ${Vn(r,60)}`);switch(e){case"MySQL":case"MariaDB":case"ClickHouse":return"`"+r.replace(/`/g,"``")+"`";case"SQL Server":return"["+r.replace(/]/g,"]]")+"]";case"PostgreSQL":case"SQLite":case"Oracle":case"Cassandra":default:return'"'+r.replace(/"/g,'""')+'"'}}function cr(e){return!(typeof e!="string"||e.length===0||e.length>128||/[\x00-\x1F`\"\[\]';]/.test(e)||e.includes("--")||e.includes("/*")||e.includes("*/"))}function jn(e){return`'%${String(e??"").replace(/\\/g,"\\\\").replace(/'/g,"''").replace(/\r?\n/g,"\\n").replace(/\r/g,"\\r").replace(/\t/g,"\\t").replace(/\x00/g,"\\0")}%'`}function Gn(e){switch(e){case"PostgreSQL":return"ILIKE";case"MySQL":case"MariaDB":return"LIKE";case"SQL Server":return"LIKE";default:return"LIKE"}}function Yn(e,r,t,n,s,a){const o=Math.max(1,Math.floor(Number.isFinite(a)?a:50));switch(e){case"SQL Server":return`SELECT TOP ${o} ${t} AS v FROM ${r} WHERE ${t} ${n} ${s}`;case"Oracle":return`SELECT ${t} AS v FROM ${r} WHERE ${t} ${n} ${s} FETCH FIRST ${o} ROWS ONLY`;case"Cassandra":case"MySQL":case"MariaDB":case"PostgreSQL":case"SQLite":case"ClickHouse":default:return`SELECT ${t} AS v FROM ${r} WHERE ${t} ${n} ${s} LIMIT ${o}`}}function Vn(e,r){return e.length<=r?e:e.slice(0,r)+"..."}const Ke=new Map,ut=new Map,Me=new Map;let gt=null;async function Wt(){return gt||(gt=await Rn({locateFile:e=>{const r=[];try{const n=Le.dirname(require.resolve("sql.js/package.json"));r.push(Le.join(n,"dist",e))}catch{}r.push(Le.join(process.cwd(),"node_modules","sql.js","dist",e));let t=__dirname;for(let n=0;n<6;n++){const s=Le.join(t,"node_modules","sql.js","dist",e);r.push(s);const a=Le.dirname(t);if(a===t)break;t=a}try{const n=process.resourcesPath;n&&r.push(Le.join(n,"app.asar.unpacked","node_modules","sql.js","dist",e))}catch{}for(const n of r)if(le.existsSync(n))return n;return e}}),gt)}function j(e){const r=Ke.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function te(e){if(!e.dirty)return;const r=e.db.export(),t=e.filePath+".tmp";le.writeFileSync(t,Buffer.from(r));try{le.renameSync(t,e.filePath)}catch{le.writeFileSync(e.filePath,Buffer.from(r));try{le.unlinkSync(t)}catch{}}e.dirty=!1}function b(e){return!(typeof e!="string"||e.length===0||e.length>256||/[\x00-\x1F]/.test(e)||/["\\;]/.test(e)||e.includes("--")||e.includes("/*")||e.includes("*/"))}function ue(e){if(!b(e))throw new Error(`非法 SQLite 标识符: ${String(e).slice(0,60)}`);return'"'+e.replace(/"/g,'""')+'"'}function ne(e,r){if(r.includes(".")){const[t,n]=r.split(".",2);return`${ue(t)}.${ue(n)}`}return e&&e!=="main"&&e!==""&&e!=="_main"?`${ue(e)}.${ue(r)}`:ue(r)}function ee(e){return"'"+String(e??"").replace(/'/g,"''")+"'"}function ir(e){const r=e.trim().replace(/^\s*--[^\n]*\n/g,"").toUpperCase();return r.startsWith("SELECT")||r.startsWith("PRAGMA")||r.startsWith("WITH")||r.startsWith("EXPLAIN")||r.startsWith("VALUES")}function G(e,r){const t=e.db.exec(r);return t.length===0?null:{columns:t[0].columns,values:t[0].values}}function Kn(e,r){const t=G(e,r);return t?t.values.map(n=>{const s={};return t.columns.forEach((a,o)=>{s[a]=n[o]}),s}):[]}function Or(e,r,t){const n=`PRAGMA "${r}".table_info(${ee(t)})`;return Kn(e,n).filter(a=>Number(a.pk??0)>0).sort((a,o)=>Number(a.pk)-Number(o.pk)).map(a=>String(a.name))}const At={type:"SQLite",async test(e){try{if(!e.host)return{ok:!1,error:"SQLite 连接需要在主机字段填写数据库文件路径"};const r=await Wt();let t;if(le.existsSync(e.host)){const n=le.readFileSync(e.host);t=new r.Database(new Uint8Array(n))}else t=new r.Database;try{t.exec("SELECT 1")}finally{t.close()}return{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async open(e){if(Ke.has(e.name))return{ok:!0};try{if(!e.host)return{ok:!1,error:"需要 SQLite 文件路径（写在主机字段）"};const r=Le.dirname(e.host);if(r&&!le.existsSync(r))try{le.mkdirSync(r,{recursive:!0})}catch{}const t=await Wt(),n=!le.existsSync(e.host),s=n?new t.Database:new t.Database(new Uint8Array(le.readFileSync(e.host)));s.exec("SELECT 1");try{s.exec("PRAGMA foreign_keys = ON")}catch{}const a={db:s,filePath:e.host,dirty:n,attached:new Map([["main",e.host]])};return Ke.set(e.name,a),ut.set(e.name,e),n&&te(a),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=Ke.get(e);if(r){try{te(r),r.db.close()}catch{}Ke.delete(e)}ut.delete(e);for(const[t,n]of Array.from(Me.entries()))n.connName===e&&Me.delete(t)},async listDatabases(e){const r=j(e),t=G(r,"PRAGMA database_list");if(!t)return["main"];const n=t.columns.indexOf("name"),s=t.columns.indexOf("file"),a=[];for(const o of t.values){const c=String(o[n]??"");c&&a.push(c),s>=0&&r.attached.set(c,String(o[s]??""))}return a.length>0?a:["main"]},async listTables(e,r){var o,c;const t=j(e),n=r||"main";if(!b(n))throw new Error(`非法 schema: ${n}`);const s=G(t,`SELECT name, sql FROM "${n}".sqlite_master
+         )`,
+        [user]
+      );
+      for (const r of r3.rows ?? []) {
+        out.push(`MEMBER OF ROLE ${r.rolname}`);
+      }
+    } catch {
+    }
+    try {
+      const r4 = await p.query(`SELECT rolsuper FROM pg_roles WHERE rolname = $1`, [user]);
+      if ((_a = r4.rows[0]) == null ? void 0 : _a.rolsuper) out.push("SUPERUSER");
+    } catch {
+    }
+    return out;
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const sql2 = pgGrantStmt(change, "GRANT");
+      await getPool$2(name).query(sql2);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const sql2 = pgGrantStmt(change, "REVOKE");
+      await getPool$2(name).query(sql2);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+function pgGrantStmt(change, op) {
+  const privs = change.privileges === "ALL" ? "ALL PRIVILEGES" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+  if (!privs) throw new Error("权限列表为空");
+  let target;
+  if (change.table) {
+    const { schema, tname } = splitFqn$1(change.table);
+    target = `TABLE ${pgIdent(schema)}.${pgIdent(tname)}`;
+  } else if (change.db) {
+    target = `DATABASE ${pgIdent(change.db)}`;
+  } else {
+    target = "DATABASE postgres";
+  }
+  const userIdent = pgIdent(change.user);
+  if (op === "GRANT") {
+    const grantOpt = change.withGrantOption ? " WITH GRANT OPTION" : "";
+    return `GRANT ${privs} ON ${target} TO ${userIdent}${grantOpt}`;
+  }
+  return `REVOKE ${change.withGrantOption ? "GRANT OPTION FOR " : ""}${privs} ON ${target} FROM ${userIdent}`;
+}
+async function closeAllPostgres() {
+  for (const [n, p] of pools$2.entries()) {
+    try {
+      await p.end();
+    } catch {
+    }
+    pools$2.delete(n);
+  }
+  for (const [k, p] of dbPools$1.entries()) {
+    try {
+      await p.end();
+    } catch {
+    }
+    dbPools$1.delete(k);
+  }
+  configs$4.clear();
+  runningQueries$6.clear();
+}
+function buildSearchInDatabase(driver) {
+  return async (name, db, keyword, options = {}) => {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options };
+    const objects = [];
+    const rows = [];
+    if (!keyword || typeof keyword !== "string") {
+      return { objects, rows };
+    }
+    const kwLower = keyword.toLowerCase();
+    if (opts.searchObjectNames) {
+      try {
+        const tables = await driver.listTables(name, db);
+        for (const t of tables) {
+          if (!(t == null ? void 0 : t.name)) continue;
+          const hay = opts.caseSensitive ? t.name : t.name.toLowerCase();
+          const needle = opts.caseSensitive ? keyword : kwLower;
+          if (hay.includes(needle)) {
+            objects.push({ type: "table", name: t.name, table: t.name });
+          }
+        }
+      } catch {
+      }
+    }
+    if (opts.searchData) {
+      try {
+        const tables = await driver.listTables(name, db);
+        const literal = quoteStringLiteral(keyword);
+        const likeOp = opts.caseSensitive ? "LIKE" : ilikeOp(driver.type);
+        for (const t of tables) {
+          if (!(t == null ? void 0 : t.name)) continue;
+          try {
+            const cols = await driver.getTableColumns(name, db, t.name);
+            const stringCols = cols.filter(
+              (c) => /char|text|string|varchar|clob/i.test(c.type ?? "")
+            );
+            for (const col of stringCols) {
+              if (!isSafeIdentifier(t.name) || !isSafeIdentifier(col.name)) continue;
+              const tableQ = quoteIdent$1(driver.type, t.name);
+              const colQ = quoteIdent$1(driver.type, col.name);
+              const sql2 = buildSearchSelect(driver.type, tableQ, colQ, likeOp, literal, 50);
+              const r = await driver.execute(name, sql2, db);
+              if (r.rows) {
+                r.rows.forEach((row) => {
+                  rows.push({
+                    table: t.name,
+                    column: col.name,
+                    value: String(row.v ?? "").slice(0, 200)
+                  });
+                });
+              }
+            }
+          } catch {
+          }
+        }
+      } catch {
+      }
+    }
+    return { objects, rows };
+  };
+}
+function quoteIdent$1(type, name) {
+  if (typeof name !== "string" || name.length === 0) {
+    throw new Error("标识符不能为空");
+  }
+  if (!isSafeIdentifier(name)) {
+    throw new Error(`非法标识符: ${truncate(name, 60)}`);
+  }
+  switch (type) {
+    case "MySQL":
+    case "MariaDB":
+    case "ClickHouse":
+      return "`" + name.replace(/`/g, "``") + "`";
+    case "SQL Server":
+      return "[" + name.replace(/]/g, "]]") + "]";
+    case "PostgreSQL":
+    case "SQLite":
+    case "Oracle":
+    case "Cassandra":
+    default:
+      return '"' + name.replace(/"/g, '""') + '"';
+  }
+}
+function isSafeIdentifier(s) {
+  if (typeof s !== "string") return false;
+  if (s.length === 0 || s.length > 128) return false;
+  if (/[\x00-\x1F`\"\[\]';]/.test(s)) return false;
+  if (s.includes("--") || s.includes("/*") || s.includes("*/")) return false;
+  return true;
+}
+function quoteStringLiteral(value) {
+  const s = String(value ?? "");
+  const escaped = s.replace(/\\/g, "\\\\").replace(/'/g, "''").replace(/\r?\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/\x00/g, "\\0");
+  return `'%${escaped}%'`;
+}
+function ilikeOp(type) {
+  switch (type) {
+    case "PostgreSQL":
+      return "ILIKE";
+    case "MySQL":
+    case "MariaDB":
+      return "LIKE";
+    case "SQL Server":
+      return "LIKE";
+    default:
+      return "LIKE";
+  }
+}
+function buildSearchSelect(type, tableQ, colQ, likeOp, literal, n) {
+  const safeN = Math.max(1, Math.floor(Number.isFinite(n) ? n : 50));
+  switch (type) {
+    case "SQL Server":
+      return `SELECT TOP ${safeN} ${colQ} AS v FROM ${tableQ} WHERE ${colQ} ${likeOp} ${literal}`;
+    case "Oracle":
+      return `SELECT ${colQ} AS v FROM ${tableQ} WHERE ${colQ} ${likeOp} ${literal} FETCH FIRST ${safeN} ROWS ONLY`;
+    case "Cassandra":
+    case "MySQL":
+    case "MariaDB":
+    case "PostgreSQL":
+    case "SQLite":
+    case "ClickHouse":
+    default:
+      return `SELECT ${colQ} AS v FROM ${tableQ} WHERE ${colQ} ${likeOp} ${literal} LIMIT ${safeN}`;
+  }
+}
+function truncate(s, n) {
+  if (s.length <= n) return s;
+  return s.slice(0, n) + "...";
+}
+const conns$1 = /* @__PURE__ */ new Map();
+const configs$3 = /* @__PURE__ */ new Map();
+const runningQueries$5 = /* @__PURE__ */ new Map();
+let SQL = null;
+async function getSqlJs() {
+  if (SQL) return SQL;
+  SQL = await initSqlJs({
+    locateFile: (file) => {
+      const candidates = [];
+      try {
+        const distDir = path__namespace.dirname(require.resolve("sql.js/package.json"));
+        candidates.push(path__namespace.join(distDir, "dist", file));
+      } catch {
+      }
+      candidates.push(path__namespace.join(process.cwd(), "node_modules", "sql.js", "dist", file));
+      let dir = __dirname;
+      for (let i = 0; i < 6; i++) {
+        const p = path__namespace.join(dir, "node_modules", "sql.js", "dist", file);
+        candidates.push(p);
+        const parent = path__namespace.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
+      }
+      try {
+        const resourcesPath = process.resourcesPath;
+        if (resourcesPath) {
+          candidates.push(path__namespace.join(resourcesPath, "app.asar.unpacked", "node_modules", "sql.js", "dist", file));
+        }
+      } catch {
+      }
+      for (const c of candidates) {
+        if (fs__namespace.existsSync(c)) return c;
+      }
+      return file;
+    }
+  });
+  return SQL;
+}
+function getConn(name) {
+  const c = conns$1.get(name);
+  if (!c) throw new Error(`连接 "${name}" 未打开`);
+  return c;
+}
+function flush(c) {
+  if (!c.dirty) return;
+  const data = c.db.export();
+  const tmp = c.filePath + ".tmp";
+  fs__namespace.writeFileSync(tmp, Buffer.from(data));
+  try {
+    fs__namespace.renameSync(tmp, c.filePath);
+  } catch {
+    fs__namespace.writeFileSync(c.filePath, Buffer.from(data));
+    try {
+      fs__namespace.unlinkSync(tmp);
+    } catch {
+    }
+  }
+  c.dirty = false;
+}
+function isSafeIdent(s) {
+  if (typeof s !== "string" || s.length === 0 || s.length > 256) return false;
+  if (/[\x00-\x1F]/.test(s)) return false;
+  if (/["\\;]/.test(s)) return false;
+  if (s.includes("--") || s.includes("/*") || s.includes("*/")) return false;
+  return true;
+}
+function quoteIdent(name) {
+  if (!isSafeIdent(name)) {
+    throw new Error(`非法 SQLite 标识符: ${String(name).slice(0, 60)}`);
+  }
+  return '"' + name.replace(/"/g, '""') + '"';
+}
+function quoteFqn(db, table) {
+  if (table.includes(".")) {
+    const [schema, t] = table.split(".", 2);
+    return `${quoteIdent(schema)}.${quoteIdent(t)}`;
+  }
+  if (db && db !== "main" && db !== "" && db !== "_main") {
+    return `${quoteIdent(db)}.${quoteIdent(table)}`;
+  }
+  return quoteIdent(table);
+}
+function strLit(s) {
+  return "'" + String(s ?? "").replace(/'/g, "''") + "'";
+}
+function isReadOnlyStmt(sql2) {
+  const u = sql2.trim().replace(/^\s*--[^\n]*\n/g, "").toUpperCase();
+  return u.startsWith("SELECT") || u.startsWith("PRAGMA") || u.startsWith("WITH") || u.startsWith("EXPLAIN") || u.startsWith("VALUES");
+}
+function execOne(c, sql2) {
+  const r = c.db.exec(sql2);
+  if (r.length === 0) return null;
+  return { columns: r[0].columns, values: r[0].values };
+}
+function rowsAsObjects(c, sql2) {
+  const r = execOne(c, sql2);
+  if (!r) return [];
+  return r.values.map((row) => {
+    const o = {};
+    r.columns.forEach((cn, i) => {
+      o[cn] = row[i];
+    });
+    return o;
+  });
+}
+function pkColumnsOf(c, schema, table) {
+  const sql2 = `PRAGMA "${schema}".table_info(${strLit(table)})`;
+  const rows = rowsAsObjects(c, sql2);
+  return rows.filter((r) => Number(r.pk ?? 0) > 0).sort((a, b) => Number(a.pk) - Number(b.pk)).map((r) => String(r.name));
+}
+const SqliteDriver = {
+  type: "SQLite",
+  async test(cfg) {
+    try {
+      if (!cfg.host) return { ok: false, error: "SQLite 连接需要在主机字段填写数据库文件路径" };
+      const sql2 = await getSqlJs();
+      let db;
+      if (fs__namespace.existsSync(cfg.host)) {
+        const buf = fs__namespace.readFileSync(cfg.host);
+        db = new sql2.Database(new Uint8Array(buf));
+      } else {
+        db = new sql2.Database();
+      }
+      try {
+        db.exec("SELECT 1");
+      } finally {
+        db.close();
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (conns$1.has(cfg.name)) return { ok: true };
+    try {
+      if (!cfg.host) return { ok: false, error: "需要 SQLite 文件路径（写在主机字段）" };
+      const dir = path__namespace.dirname(cfg.host);
+      if (dir && !fs__namespace.existsSync(dir)) {
+        try {
+          fs__namespace.mkdirSync(dir, { recursive: true });
+        } catch {
+        }
+      }
+      const sql2 = await getSqlJs();
+      const newlyCreated = !fs__namespace.existsSync(cfg.host);
+      const db = newlyCreated ? new sql2.Database() : new sql2.Database(new Uint8Array(fs__namespace.readFileSync(cfg.host)));
+      db.exec("SELECT 1");
+      try {
+        db.exec("PRAGMA foreign_keys = ON");
+      } catch {
+      }
+      const conn = {
+        db,
+        filePath: cfg.host,
+        dirty: newlyCreated,
+        attached: /* @__PURE__ */ new Map([["main", cfg.host]])
+      };
+      conns$1.set(cfg.name, conn);
+      configs$3.set(cfg.name, cfg);
+      if (newlyCreated) flush(conn);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const c = conns$1.get(name);
+    if (c) {
+      try {
+        flush(c);
+        c.db.close();
+      } catch {
+      }
+      conns$1.delete(name);
+    }
+    configs$3.delete(name);
+    for (const [qid, info] of Array.from(runningQueries$5.entries())) {
+      if (info.connName === name) runningQueries$5.delete(qid);
+    }
+  },
+  // ===== 库 / 对象列举 =====
+  async listDatabases(name) {
+    const c = getConn(name);
+    const r = execOne(c, "PRAGMA database_list");
+    if (!r) return ["main"];
+    const idxName = r.columns.indexOf("name");
+    const idxFile = r.columns.indexOf("file");
+    const out = [];
+    for (const row of r.values) {
+      const dbName = String(row[idxName] ?? "");
+      if (dbName) out.push(dbName);
+      if (idxFile >= 0) {
+        c.attached.set(dbName, String(row[idxFile] ?? ""));
+      }
+    }
+    return out.length > 0 ? out : ["main"];
+  },
+  async listTables(name, db) {
+    var _a, _b;
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema)) throw new Error(`非法 schema: ${schema}`);
+    const r = execOne(
+      c,
+      `SELECT name, sql FROM "${schema}".sqlite_master
        WHERE type='table' AND name NOT LIKE 'sqlite_%'
-       ORDER BY name`);if(!s)return[];const a=[];for(const i of s.values){const u=String(i[0]),l=String(i[1]??"");let E=0;try{const p=t.db.exec(`SELECT COUNT(*) FROM ${ne(n,u)}`);E=Number(((c=(o=p[0])==null?void 0:o.values[0])==null?void 0:c[0])??0)}catch{}let f="SQLite · table";/\bVIRTUAL TABLE\b/i.test(l)?f="SQLite · virtual":/WITHOUT\s+ROWID/i.test(l)?f="SQLite · without rowid":/\bSTRICT\b/i.test(l)&&(f="SQLite · strict"),a.push({name:u,rows:E,engine:f,comment:"",createdAt:""})}return a},async listViews(e,r){const t=j(e),n=r||"main";if(!b(n))throw new Error(`非法 schema: ${n}`);const s=G(t,`SELECT name FROM "${n}".sqlite_master WHERE type='view' ORDER BY name`);return s?s.values.map(a=>String(a[0])):[]},async listFunctions(){return{functions:[],procedures:[]}},async getTableColumns(e,r,t){const n=j(e),s=r||"main";if(!b(s))throw new Error(`非法 schema: ${s}`);if(!b(t))throw new Error(`非法表名: ${t}`);let a=!0,o=G(n,`PRAGMA "${s}".table_xinfo(${ee(t)})`);if(o||(a=!1,o=G(n,`PRAGMA "${s}".table_info(${ee(t)})`)),!o)return[];const c=u=>o.columns.indexOf(u),i=[];for(const u of o.values){const l=a?Number(u[c("hidden")]??0):0,E=l===2||l===3;i.push({name:String(u[c("name")]),type:String(u[c("type")]??""),nullable:Number(u[c("notnull")]??0)===0,pk:Number(u[c("pk")]??0)>0,comment:l===1?"隐藏列":E?"虚拟列":"",defaultValue:u[c("dflt_value")]===null?null:String(u[c("dflt_value")]),virtual:E})}return i},async getTableIndexes(e,r,t){const n=j(e),s=r||"main";if(!b(s)||!b(t))return[];const a=G(n,`PRAGMA "${s}".index_list(${ee(t)})`);if(!a)return[];const o=i=>a.columns.indexOf(i),c=[];for(const i of a.values){const u=String(i[o("name")]),l=Number(i[o("unique")]??0)===1,E=o("origin")>=0?String(i[o("origin")]??""):"c",f=G(n,`PRAGMA "${s}".index_info(${ee(u)})`),p=[];if(f){const S=d=>f.columns.indexOf(d);for(const d of f.values){const A=d[S("name")];A!=null&&p.push(String(A))}}let m="";E==="pk"?m="PRIMARY KEY":E==="u"?m="UNIQUE constraint":E==="c"&&(m="CREATE INDEX"),c.push({name:u,type:"BTREE",method:"BTREE",columns:p,unique:l,comment:m})}return c},async getTableForeignKeys(e,r,t){const n=j(e),s=r||"main";if(!b(s)||!b(t))return[];const a=G(n,`PRAGMA "${s}".foreign_key_list(${ee(t)})`);if(!a)return[];const o=i=>a.columns.indexOf(i),c=new Map;for(const i of a.values){const u=Number(i[o("id")]??0);Number(i[o("seq")]??0);const l=c.get(u)??{name:`fk_${t}_${u}`,columns:[],referencedTable:String(i[o("table")]??""),referencedColumns:[],onUpdate:String(i[o("on_update")]??""),onDelete:String(i[o("on_delete")]??"")};l.columns.push(String(i[o("from")]??"")),l.referencedColumns.push(String(i[o("to")]??"")),c.set(u,l)}return Array.from(c.values())},async getTableData(e,r,t,n,s){var m,S;const a=j(e),o=r||"main";if(!b(o)||!b(t))throw new Error("非法标识符");const c=Math.max(0,(n-1)*s),i=ne(o,t),u=a.db.exec(`SELECT COUNT(*) FROM ${i}`),l=Number(((S=(m=u[0])==null?void 0:m.values[0])==null?void 0:S[0])??0),E=a.db.exec(`SELECT * FROM ${i} LIMIT ${Math.max(1,s|0)} OFFSET ${c|0}`);if(E.length===0)return{rows:[],total:l};const f=E[0].columns;return{rows:E[0].values.map(d=>{const A={};return f.forEach((T,y)=>{A[T]=d[y]}),V(A)}),total:l}},async getAllTableData(e,r,t){const n=j(e),s=r||"main";if(!b(s)||!b(t))throw new Error("非法标识符");const a=n.db.exec(`SELECT * FROM ${ne(s,t)}`);if(a.length===0)return[];const o=a[0].columns;return a[0].values.map(c=>{const i={};return o.forEach((u,l)=>{i[u]=c[l]}),V(i)})},async execute(e,r,t){return Ot(j(e),r)},async executeScript(e,r,t){var u;const n=j(e),s=ge(r),a=[];let o=0,c=0,i=!1;for(const l of s){const E=Ot(n,l,!1);E.error?(a.push({sql:l,ok:!1,error:E.error}),c++):(a.push({sql:l,ok:!0,rowCount:(u=E.rows)==null?void 0:u.length,affectedRows:E.affectedRows}),o++,ir(l)||(i=!0))}return i&&(n.dirty=!0,te(n)),{results:a,totalOk:o,totalFail:c}},async executeCancellable(e,r,t,n){const s={connName:e,aborted:!1};Me.set(n,s);try{const a=j(e),o=ge(r);if(o.length<=1)return Ot(a,r);const c=[];let i=!1;try{a.db.run("BEGIN");for(const u of o){if(s.aborted)return a.db.run("ROLLBACK"),{error:"查询已被取消",rows:[]};const l=Ot(a,u,!1);if(l.error)return a.db.run("ROLLBACK"),l;c.push(l),ir(u)||(i=!0)}a.db.run("COMMIT"),i&&(a.dirty=!0,te(a))}catch(u){try{a.db.run("ROLLBACK")}catch{}return{error:(u==null?void 0:u.message)??String(u)}}return c[c.length-1]??{rows:[],affectedRows:0}}finally{Me.delete(n)}},async cancelQuery(e,r){const t=Me.get(r);return t?(t.aborted=!0,{ok:!0}):{ok:!1,error:"查询已结束或不存在"}},async getCreateTableDDL(e,r,t){const n=j(e),s=r||"main";if(!b(s)||!b(t))return"";const a=[],o=G(n,`SELECT type, sql FROM "${s}".sqlite_master
-       WHERE name = ${ee(t)}
+       ORDER BY name`
+    );
+    if (!r) return [];
+    const result = [];
+    for (const row of r.values) {
+      const tname = String(row[0]);
+      const ddl = String(row[1] ?? "");
+      let count = 0;
+      try {
+        const cr = c.db.exec(`SELECT COUNT(*) FROM ${quoteFqn(schema, tname)}`);
+        count = Number(((_b = (_a = cr[0]) == null ? void 0 : _a.values[0]) == null ? void 0 : _b[0]) ?? 0);
+      } catch {
+      }
+      let engine = "SQLite · table";
+      if (/\bVIRTUAL TABLE\b/i.test(ddl)) engine = "SQLite · virtual";
+      else if (/WITHOUT\s+ROWID/i.test(ddl)) engine = "SQLite · without rowid";
+      else if (/\bSTRICT\b/i.test(ddl)) engine = "SQLite · strict";
+      result.push({
+        name: tname,
+        rows: count,
+        engine,
+        comment: "",
+        createdAt: ""
+      });
+    }
+    return result;
+  },
+  async listViews(name, db) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema)) throw new Error(`非法 schema: ${schema}`);
+    const r = execOne(c, `SELECT name FROM "${schema}".sqlite_master WHERE type='view' ORDER BY name`);
+    if (!r) return [];
+    return r.values.map((row) => String(row[0]));
+  },
+  async listFunctions() {
+    return { functions: [], procedures: [] };
+  },
+  async getTableColumns(name, db, table) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema)) throw new Error(`非法 schema: ${schema}`);
+    if (!isSafeIdent(table)) throw new Error(`非法表名: ${table}`);
+    let useXinfo = true;
+    let r = execOne(c, `PRAGMA "${schema}".table_xinfo(${strLit(table)})`);
+    if (!r) {
+      useXinfo = false;
+      r = execOne(c, `PRAGMA "${schema}".table_info(${strLit(table)})`);
+    }
+    if (!r) return [];
+    const ix = (k) => r.columns.indexOf(k);
+    const cols = [];
+    for (const row of r.values) {
+      const hidden = useXinfo ? Number(row[ix("hidden")] ?? 0) : 0;
+      const virtual = hidden === 2 || hidden === 3;
+      cols.push({
+        name: String(row[ix("name")]),
+        type: String(row[ix("type")] ?? ""),
+        nullable: Number(row[ix("notnull")] ?? 0) === 0,
+        pk: Number(row[ix("pk")] ?? 0) > 0,
+        comment: hidden === 1 ? "隐藏列" : virtual ? "虚拟列" : "",
+        defaultValue: row[ix("dflt_value")] === null ? null : String(row[ix("dflt_value")]),
+        virtual
+      });
+    }
+    return cols;
+  },
+  async getTableIndexes(name, db, table) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) return [];
+    const list = execOne(c, `PRAGMA "${schema}".index_list(${strLit(table)})`);
+    if (!list) return [];
+    const ix = (k) => list.columns.indexOf(k);
+    const out = [];
+    for (const row of list.values) {
+      const idxName = String(row[ix("name")]);
+      const unique = Number(row[ix("unique")] ?? 0) === 1;
+      const origin = ix("origin") >= 0 ? String(row[ix("origin")] ?? "") : "c";
+      const colsR = execOne(c, `PRAGMA "${schema}".index_info(${strLit(idxName)})`);
+      const cols = [];
+      if (colsR) {
+        const ic = (k) => colsR.columns.indexOf(k);
+        for (const r2 of colsR.values) {
+          const cName = r2[ic("name")];
+          if (cName != null) cols.push(String(cName));
+        }
+      }
+      let comment = "";
+      if (origin === "pk") comment = "PRIMARY KEY";
+      else if (origin === "u") comment = "UNIQUE constraint";
+      else if (origin === "c") comment = "CREATE INDEX";
+      out.push({
+        name: idxName,
+        type: "BTREE",
+        method: "BTREE",
+        columns: cols,
+        unique,
+        comment
+      });
+    }
+    return out;
+  },
+  async getTableForeignKeys(name, db, table) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) return [];
+    const r = execOne(c, `PRAGMA "${schema}".foreign_key_list(${strLit(table)})`);
+    if (!r) return [];
+    const ix = (k) => r.columns.indexOf(k);
+    const grouped = /* @__PURE__ */ new Map();
+    for (const row of r.values) {
+      const id = Number(row[ix("id")] ?? 0);
+      Number(row[ix("seq")] ?? 0);
+      const cur = grouped.get(id) ?? {
+        name: `fk_${table}_${id}`,
+        columns: [],
+        referencedTable: String(row[ix("table")] ?? ""),
+        referencedColumns: [],
+        onUpdate: String(row[ix("on_update")] ?? ""),
+        onDelete: String(row[ix("on_delete")] ?? "")
+      };
+      cur.columns.push(String(row[ix("from")] ?? ""));
+      cur.referencedColumns.push(String(row[ix("to")] ?? ""));
+      grouped.set(id, cur);
+    }
+    return Array.from(grouped.values());
+  },
+  // ===== 数据查阅 =====
+  async getTableData(name, db, table, page, pageSize) {
+    var _a, _b;
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) {
+      throw new Error("非法标识符");
+    }
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const fqn2 = quoteFqn(schema, table);
+    const cnt = c.db.exec(`SELECT COUNT(*) FROM ${fqn2}`);
+    const total = Number(((_b = (_a = cnt[0]) == null ? void 0 : _a.values[0]) == null ? void 0 : _b[0]) ?? 0);
+    const r = c.db.exec(`SELECT * FROM ${fqn2} LIMIT ${Math.max(1, pageSize | 0)} OFFSET ${offset | 0}`);
+    if (r.length === 0) return { rows: [], total };
+    const cols = r[0].columns;
+    const rows = r[0].values.map((row) => {
+      const o = {};
+      cols.forEach((cn, i) => {
+        o[cn] = row[i];
+      });
+      return serializeRow(o);
+    });
+    return { rows, total };
+  },
+  async getAllTableData(name, db, table) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) {
+      throw new Error("非法标识符");
+    }
+    const r = c.db.exec(`SELECT * FROM ${quoteFqn(schema, table)}`);
+    if (r.length === 0) return [];
+    const cols = r[0].columns;
+    return r[0].values.map((row) => {
+      const o = {};
+      cols.forEach((cn, i) => {
+        o[cn] = row[i];
+      });
+      return serializeRow(o);
+    });
+  },
+  // ===== 执行 / 脚本 =====
+  async execute(name, sql2, _db) {
+    return runOne(getConn(name), sql2);
+  },
+  async executeScript(name, sql2, _db) {
+    var _a;
+    const c = getConn(name);
+    const stmts = splitSQLStatements(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    let needFlush = false;
+    for (const stmt of stmts) {
+      const r = runOne(c, stmt, false);
+      if (r.error) {
+        results.push({ sql: stmt, ok: false, error: r.error });
+        totalFail++;
+      } else {
+        results.push({
+          sql: stmt,
+          ok: true,
+          rowCount: (_a = r.rows) == null ? void 0 : _a.length,
+          affectedRows: r.affectedRows
+        });
+        totalOk++;
+        if (!isReadOnlyStmt(stmt)) needFlush = true;
+      }
+    }
+    if (needFlush) {
+      c.dirty = true;
+      flush(c);
+    }
+    return { results, totalOk, totalFail };
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    const slot = { connName: name, aborted: false };
+    runningQueries$5.set(queryId, slot);
+    try {
+      const c = getConn(name);
+      const stmts = splitSQLStatements(sql2);
+      if (stmts.length <= 1) {
+        return runOne(c, sql2);
+      }
+      const results = [];
+      let needFlush = false;
+      try {
+        c.db.run("BEGIN");
+        for (const stmt of stmts) {
+          if (slot.aborted) {
+            c.db.run("ROLLBACK");
+            return { error: "查询已被取消", rows: [] };
+          }
+          const r = runOne(c, stmt, false);
+          if (r.error) {
+            c.db.run("ROLLBACK");
+            return r;
+          }
+          results.push(r);
+          if (!isReadOnlyStmt(stmt)) needFlush = true;
+        }
+        c.db.run("COMMIT");
+        if (needFlush) {
+          c.dirty = true;
+          flush(c);
+        }
+      } catch (e) {
+        try {
+          c.db.run("ROLLBACK");
+        } catch {
+        }
+        return { error: (e == null ? void 0 : e.message) ?? String(e) };
+      }
+      return results[results.length - 1] ?? { rows: [], affectedRows: 0 };
+    } finally {
+      runningQueries$5.delete(queryId);
+    }
+  },
+  async cancelQuery(_name, queryId) {
+    const slot = runningQueries$5.get(queryId);
+    if (!slot) return { ok: false, error: "查询已结束或不存在" };
+    slot.aborted = true;
+    return { ok: true };
+  },
+  // ===== DDL =====
+  async getCreateTableDDL(name, db, table) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) return "";
+    const lines = [];
+    const r = execOne(
+      c,
+      `SELECT type, sql FROM "${schema}".sqlite_master
+       WHERE name = ${strLit(table)}
        ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 ELSE 2 END
-       LIMIT 1`);if(o&&o.values.length>0){const u=String(o.values[0][1]??"");u&&a.push(u+";")}const c=G(n,`SELECT name, sql FROM "${s}".sqlite_master
-       WHERE type='index' AND tbl_name = ${ee(t)} AND name NOT LIKE 'sqlite_autoindex_%'
-       ORDER BY name`);if(c&&c.values.length>0){a.push(""),a.push(`-- ----- Indexes on ${t} -----`);for(const u of c.values){const l=u[1];l&&a.push(String(l)+";")}}const i=G(n,`SELECT name, sql FROM "${s}".sqlite_master
-       WHERE type='trigger' AND tbl_name = ${ee(t)}
-       ORDER BY name`);if(i&&i.values.length>0){a.push(""),a.push(`-- ----- Triggers on ${t} -----`);for(const u of i.values){const l=u[1];l&&a.push(String(l)+";")}}return a.join(`
-`)},async getObjectDDL(e,r,t,n){const s=j(e),a=r||"main";if(!b(a)||!b(n))return"";const o=(t||"").toUpperCase();if(o==="TABLE"||o==="VIEW"||o==="MATERIALIZED_VIEW")return await At.getCreateTableDDL(e,a,n);if(o==="TRIGGER"){const i=G(s,`SELECT sql FROM "${a}".sqlite_master
-         WHERE type='trigger' AND name = ${ee(n)} LIMIT 1`);return i&&i.values.length>0?String(i.values[0][0]??"")+";":""}if(o==="FUNCTION"||o==="PROCEDURE"||o==="PACKAGE"||o==="PACKAGE_BODY")return`-- SQLite 不支持 ${t} 对象`;if(o==="SEQUENCE"){const i=G(s,`SELECT name, seq FROM "${a}".sqlite_sequence WHERE name = ${ee(n)}`);return i?i.values.length>0?`-- AUTOINCREMENT 序列 ${n} 当前值: ${i.values[0][1]}`:`-- 未找到序列 ${n}`:`-- 未找到序列 ${n}`}if(o==="SYNONYM")return"-- SQLite 不支持同义词";const c=G(s,`SELECT sql FROM "${a}".sqlite_master
-       WHERE type='index' AND name = ${ee(n)} LIMIT 1`);return c&&c.values.length>0?String(c.values[0][0]??"")+";":""},async createDatabase(e,r,t,n){if(!r||!b(r))return{ok:!1,error:"ATTACH 别名非法"};if(r==="main"||r==="temp")return{ok:!1,error:"main / temp 是保留 schema，请换一个别名"};try{const s=j(e),a=Le.dirname(s.filePath),o=Le.join(a,`${r}.sqlite`);if(!le.existsSync(o)){const c=await Wt(),i=new c.Database,u=i.export();le.writeFileSync(o,Buffer.from(u)),i.close()}return s.db.run(`ATTACH DATABASE ${ee(o)} AS "${r}"`),s.attached.set(r,o),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async dropDatabase(e,r){if(!r||!b(r))return{ok:!1,error:"schema 别名非法"};if(r==="main"||r==="temp")return{ok:!1,error:"main / temp 不允许 detach"};try{const t=j(e);return t.db.run(`DETACH DATABASE "${r}"`),t.attached.delete(r),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropTable(e,r,t){try{const n=j(e);return n.db.run(`DROP TABLE IF EXISTS ${ne(r||"main",t)}`),n.dirty=!0,te(n),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async truncateTable(e,r,t){try{const n=j(e),s=ne(r||"main",t);n.db.run("BEGIN");try{n.db.run(`DELETE FROM ${s}`);try{n.db.run(`DELETE FROM "${r||"main"}".sqlite_sequence WHERE name = ${ee(t)}`)}catch{}n.db.run("COMMIT")}catch(a){throw n.db.run("ROLLBACK"),a}return n.dirty=!0,te(n),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async dumpDatabase(e,r,t){var i,u,l;const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t??{}},s=j(e),a=r||"main";if(!b(a))throw new Error(`非法 schema: ${a}`);const o=[];o.push("-- Navicat SQLite 导出"),o.push(`-- Source: ${((i=ut.get(e))==null?void 0:i.host)??"(unknown)"}`),o.push(`-- Schema: ${a}`),o.push(`-- Generated: ${new Date().toISOString()}`),o.push(""),o.push("PRAGMA foreign_keys = OFF;"),o.push("BEGIN TRANSACTION;"),o.push("");const c=await At.listTables(e,a);for(const E of c){if(o.push(`-- ----- Table: ${E.name} -----`),n.addDropTable&&o.push(`DROP TABLE IF EXISTS ${ne(a,E.name)};`),n.includeStructure){const f=G(s,`SELECT sql FROM "${a}".sqlite_master
-           WHERE type='table' AND name = ${ee(E.name)} LIMIT 1`),p=(l=(u=f==null?void 0:f.values)==null?void 0:u[0])==null?void 0:l[0];p&&o.push(String(p)+";"),o.push("")}if(n.includeData){const f=await At.getAllTableData(e,a,E.name);if(f.length>0){const p=Object.keys(f[0]),m=p.map(ue).join(",");for(let S=0;S<f.length;S+=500){const A=f.slice(S,S+500).map(T=>"("+p.map(y=>Re(T[y])).join(",")+")").join(`,
-`);o.push(`INSERT INTO ${ne(a,E.name)} (${m}) VALUES
-${A};`)}o.push("")}}}if(n.includeStructure){const E=G(s,`SELECT sql FROM "${a}".sqlite_master
+       LIMIT 1`
+    );
+    if (r && r.values.length > 0) {
+      const ddl = String(r.values[0][1] ?? "");
+      if (ddl) lines.push(ddl + ";");
+    }
+    const idx = execOne(
+      c,
+      `SELECT name, sql FROM "${schema}".sqlite_master
+       WHERE type='index' AND tbl_name = ${strLit(table)} AND name NOT LIKE 'sqlite_autoindex_%'
+       ORDER BY name`
+    );
+    if (idx && idx.values.length > 0) {
+      lines.push("");
+      lines.push(`-- ----- Indexes on ${table} -----`);
+      for (const row of idx.values) {
+        const sqlText = row[1];
+        if (sqlText) lines.push(String(sqlText) + ";");
+      }
+    }
+    const trg = execOne(
+      c,
+      `SELECT name, sql FROM "${schema}".sqlite_master
+       WHERE type='trigger' AND tbl_name = ${strLit(table)}
+       ORDER BY name`
+    );
+    if (trg && trg.values.length > 0) {
+      lines.push("");
+      lines.push(`-- ----- Triggers on ${table} -----`);
+      for (const row of trg.values) {
+        const sqlText = row[1];
+        if (sqlText) lines.push(String(sqlText) + ";");
+      }
+    }
+    return lines.join("\n");
+  },
+  async getObjectDDL(name, db, kind, objName) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(objName)) return "";
+    const k = (kind || "").toUpperCase();
+    if (k === "TABLE" || k === "VIEW" || k === "MATERIALIZED_VIEW") {
+      return await SqliteDriver.getCreateTableDDL(name, schema, objName);
+    }
+    if (k === "TRIGGER") {
+      const r2 = execOne(
+        c,
+        `SELECT sql FROM "${schema}".sqlite_master
+         WHERE type='trigger' AND name = ${strLit(objName)} LIMIT 1`
+      );
+      return r2 && r2.values.length > 0 ? String(r2.values[0][0] ?? "") + ";" : "";
+    }
+    if (k === "FUNCTION" || k === "PROCEDURE" || k === "PACKAGE" || k === "PACKAGE_BODY") {
+      return `-- SQLite 不支持 ${kind} 对象`;
+    }
+    if (k === "SEQUENCE") {
+      const r2 = execOne(
+        c,
+        `SELECT name, seq FROM "${schema}".sqlite_sequence WHERE name = ${strLit(objName)}`
+      );
+      if (!r2) return `-- 未找到序列 ${objName}`;
+      return r2.values.length > 0 ? `-- AUTOINCREMENT 序列 ${objName} 当前值: ${r2.values[0][1]}` : `-- 未找到序列 ${objName}`;
+    }
+    if (k === "SYNONYM") return `-- SQLite 不支持同义词`;
+    const r = execOne(
+      c,
+      `SELECT sql FROM "${schema}".sqlite_master
+       WHERE type='index' AND name = ${strLit(objName)} LIMIT 1`
+    );
+    return r && r.values.length > 0 ? String(r.values[0][0] ?? "") + ";" : "";
+  },
+  async createDatabase(name, db, _charset, _collation) {
+    if (!db || !isSafeIdent(db)) {
+      return { ok: false, error: "ATTACH 别名非法" };
+    }
+    if (db === "main" || db === "temp") {
+      return { ok: false, error: "main / temp 是保留 schema，请换一个别名" };
+    }
+    try {
+      const c = getConn(name);
+      const baseDir = path__namespace.dirname(c.filePath);
+      const newFile = path__namespace.join(baseDir, `${db}.sqlite`);
+      if (!fs__namespace.existsSync(newFile)) {
+        const sql2 = await getSqlJs();
+        const tmpDb = new sql2.Database();
+        const data = tmpDb.export();
+        fs__namespace.writeFileSync(newFile, Buffer.from(data));
+        tmpDb.close();
+      }
+      c.db.run(`ATTACH DATABASE ${strLit(newFile)} AS "${db}"`);
+      c.attached.set(db, newFile);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropDatabase(name, db) {
+    if (!db || !isSafeIdent(db)) return { ok: false, error: "schema 别名非法" };
+    if (db === "main" || db === "temp") {
+      return { ok: false, error: "main / temp 不允许 detach" };
+    }
+    try {
+      const c = getConn(name);
+      c.db.run(`DETACH DATABASE "${db}"`);
+      c.attached.delete(db);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      const c = getConn(name);
+      c.db.run(`DROP TABLE IF EXISTS ${quoteFqn(db || "main", table)}`);
+      c.dirty = true;
+      flush(c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      const c = getConn(name);
+      const fqn2 = quoteFqn(db || "main", table);
+      c.db.run("BEGIN");
+      try {
+        c.db.run(`DELETE FROM ${fqn2}`);
+        try {
+          c.db.run(`DELETE FROM "${db || "main"}".sqlite_sequence WHERE name = ${strLit(table)}`);
+        } catch {
+        }
+        c.db.run("COMMIT");
+      } catch (e) {
+        c.db.run("ROLLBACK");
+        throw e;
+      }
+      c.dirty = true;
+      flush(c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dumpDatabase(name, db, options) {
+    var _a, _b, _c;
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options ?? {} };
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema)) throw new Error(`非法 schema: ${schema}`);
+    const lines = [];
+    lines.push(`-- Navicat SQLite 导出`);
+    lines.push(`-- Source: ${((_a = configs$3.get(name)) == null ? void 0 : _a.host) ?? "(unknown)"}`);
+    lines.push(`-- Schema: ${schema}`);
+    lines.push(`-- Generated: ${(/* @__PURE__ */ new Date()).toISOString()}`);
+    lines.push(``);
+    lines.push(`PRAGMA foreign_keys = OFF;`);
+    lines.push(`BEGIN TRANSACTION;`);
+    lines.push(``);
+    const tables = await SqliteDriver.listTables(name, schema);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) {
+        lines.push(`DROP TABLE IF EXISTS ${quoteFqn(schema, t.name)};`);
+      }
+      if (opts.includeStructure) {
+        const tblDdl = execOne(
+          c,
+          `SELECT sql FROM "${schema}".sqlite_master
+           WHERE type='table' AND name = ${strLit(t.name)} LIMIT 1`
+        );
+        const ddl = (_c = (_b = tblDdl == null ? void 0 : tblDdl.values) == null ? void 0 : _b[0]) == null ? void 0 : _c[0];
+        if (ddl) lines.push(String(ddl) + ";");
+        lines.push("");
+      }
+      if (opts.includeData) {
+        const rows = await SqliteDriver.getAllTableData(name, schema, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          const colList = cols.map(quoteIdent).join(",");
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500);
+            const values = chunk.map((r) => "(" + cols.map((cl) => escapeSqlValue(r[cl])).join(",") + ")").join(",\n");
+            lines.push(`INSERT INTO ${quoteFqn(schema, t.name)} (${colList}) VALUES
+${values};`);
+          }
+          lines.push("");
+        }
+      }
+    }
+    if (opts.includeStructure) {
+      const idx = execOne(
+        c,
+        `SELECT sql FROM "${schema}".sqlite_master
          WHERE type='index' AND sql IS NOT NULL AND name NOT LIKE 'sqlite_autoindex_%'
-         ORDER BY name`);if(E&&E.values.length>0){o.push("-- ----- Indexes -----");for(const m of E.values){const S=String(m[0]??"");S&&o.push(S+";")}o.push("")}const f=G(s,`SELECT name, sql FROM "${a}".sqlite_master
-         WHERE type='view' ORDER BY name`);if(f&&f.values.length>0){o.push("-- ----- Views -----");for(const m of f.values){n.addDropTable&&o.push(`DROP VIEW IF EXISTS ${ne(a,String(m[0]??""))};`);const S=String(m[1]??"");S&&o.push(S+";")}o.push("")}const p=G(s,`SELECT name, sql FROM "${a}".sqlite_master
-         WHERE type='trigger' ORDER BY name`);if(p&&p.values.length>0){o.push("-- ----- Triggers -----");for(const m of p.values){n.addDropTable&&o.push(`DROP TRIGGER IF EXISTS "${a}"."${String(m[0]??"").replace(/"/g,'""')}";`);const S=String(m[1]??"");S&&o.push(S+";")}o.push("")}}return o.push("COMMIT;"),o.push("PRAGMA foreign_keys = ON;"),o.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};const o=j(e),c=r||"main";if(!b(c)||!b(t))return{ok:!1,affectedRows:0,error:"非法标识符"};for(const i of n)if(!b(i))return{ok:!1,affectedRows:0,error:`非法列名: ${i}`};try{const i=ne(c,t);if(a==="replace"){o.db.run("BEGIN");try{o.db.run(`DELETE FROM ${i}`),o.db.run("COMMIT")}catch(S){throw o.db.run("ROLLBACK"),S}}const u=a==="copy"?"INSERT OR IGNORE":a==="update"?"INSERT OR REPLACE":"INSERT",l=n.map(ue).join(","),E=n.map(()=>"?").join(","),f=`${u} INTO ${i} (${l}) VALUES (${E})`,p=o.db.prepare(f);let m=0;o.db.run("BEGIN");try{for(const S of s)p.run(n.map(d=>{const A=S[d];return A===void 0?null:A})),m+=o.db.getRowsModified();o.db.run("COMMIT")}catch(S){throw o.db.run("ROLLBACK"),S}finally{p.free()}return o.dirty=!0,te(o),{ok:!0,affectedRows:m}}catch(i){return{ok:!1,affectedRows:0,error:i==null?void 0:i.message}}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};const o=j(e),c=r||"main";if(!b(c)||!b(t))return{ok:!1,affectedRows:0,error:"非法标识符"};let i=n,u=s;if(i.length===0){const l=Or(o,c,t);if(l.length>0)i=l;else{const E=s.rowid??s.ROWID??s._rowid_;if(E==null)return{ok:!1,affectedRows:0,error:"表没有主键，且未提供 ROWID 定位行"};i=["rowid"],u={rowid:E}}}for(const l of[...i,...Object.keys(a)])if(l!=="rowid"&&!b(l))return{ok:!1,affectedRows:0,error:`非法列名: ${l}`};try{const l=Object.keys(a),E=l.map(A=>`${ue(A)} = ?`).join(", "),f=i.map(A=>A==="rowid"?"ROWID = ?":`${ue(A)} = ?`).join(" AND "),p=`UPDATE ${ne(c,t)} SET ${E} WHERE ${f}`,m=o.db.prepare(p),S=[...l.map(A=>dt(a[A])),...i.map(A=>dt(u[A]))];m.run(S),m.free();const d=o.db.getRowsModified();return d>0&&(o.dirty=!0,te(o)),{ok:!0,affectedRows:d}}catch(l){return{ok:!1,affectedRows:0,error:l==null?void 0:l.message}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};const a=j(e),o=r||"main";if(!b(o)||!b(t))return{ok:!1,affectedRows:0,error:"非法标识符"};let c=n;if(c.length===0&&(c=Or(a,o,t),c.length===0))if(s.every(i=>i.rowid!=null||i.ROWID!=null||i._rowid_!=null))c=["rowid"];else return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};for(const i of c)if(i!=="rowid"&&!b(i))return{ok:!1,affectedRows:0,error:`非法列名: ${i}`};try{const i=c.map(f=>f==="rowid"?"ROWID = ?":`${ue(f)} = ?`).join(" AND "),u=`DELETE FROM ${ne(o,t)} WHERE ${i}`,l=a.db.prepare(u);let E=0;a.db.run("BEGIN");try{for(const f of s){const p=c.map(m=>dt(m==="rowid"?f.rowid??f.ROWID??f._rowid_:f[m]));l.run(p),E+=a.db.getRowsModified()}a.db.run("COMMIT")}catch(f){throw a.db.run("ROLLBACK"),f}finally{l.free()}return E>0&&(a.dirty=!0,te(a)),{ok:!0,affectedRows:E}}catch(i){return{ok:!1,affectedRows:0,error:i==null?void 0:i.message}}},async insertRow(e,r,t,n){var o,c,i,u;const s=j(e),a=r||"main";if(!b(a)||!b(t))return{ok:!1,affectedRows:0,error:"非法标识符"};try{const l=Object.keys(n).filter(T=>n[T]!==void 0);if(l.length===0){const T=ne(a,t);s.db.run(`INSERT INTO ${T} DEFAULT VALUES`);const y=s.db.getRowsModified(),w=(c=(o=s.db.exec("SELECT last_insert_rowid()")[0])==null?void 0:o.values[0])==null?void 0:c[0];return s.dirty=!0,te(s),{ok:!0,affectedRows:y,insertedId:w}}for(const T of l)if(!b(T))return{ok:!1,affectedRows:0,error:`非法列名: ${T}`};const E=l.map(ue).join(","),f=l.map(()=>"?").join(","),p=`INSERT INTO ${ne(a,t)} (${E}) VALUES (${f})`,m=s.db.prepare(p);m.run(l.map(T=>dt(n[T]))),m.free();const S=s.db.getRowsModified(),A=(u=(i=s.db.exec("SELECT last_insert_rowid()")[0])==null?void 0:i.values[0])==null?void 0:u[0];return s.dirty=!0,te(s),{ok:!0,affectedRows:S,insertedId:A}}catch(l){return{ok:!1,affectedRows:0,error:l==null?void 0:l.message}}},async alterDatabase(){return{ok:!1,error:"SQLite 没有库级字符集"}},async duplicateTable(e,r,t,n,s){const a=j(e),o=r||"main";if(!b(o)||!b(t)||!b(n))return{ok:!1,error:"非法标识符"};try{const c=G(a,`SELECT sql FROM "${o}".sqlite_master
-         WHERE type='table' AND name = ${ee(t)} LIMIT 1`);let i=c&&c.values.length>0?String(c.values[0][0]??""):"";if(i){const u=new RegExp('CREATE\\s+TABLE\\s+(IF\\s+NOT\\s+EXISTS\\s+)?("[^"]*"|`[^`]*`|\\[[^\\]]*\\]|\\w+)',"i");i=i.replace(u,(E,f,p)=>`CREATE TABLE ${f??""}${ue(n)}`),a.db.run(i),s&&a.db.run(`INSERT INTO ${ue(n)} SELECT * FROM ${ne(o,t)}`);const l=G(a,`SELECT name, sql FROM "${o}".sqlite_master
-           WHERE type='index' AND tbl_name = ${ee(t)}
-             AND sql IS NOT NULL AND name NOT LIKE 'sqlite_autoindex_%'`);if(l&&l.values.length>0)for(const E of l.values){const f=String(E[0]??"");let p=String(E[1]??"");if(!p||!f)continue;const m=`${n}_${f}_copy`;p=p.replace(new RegExp('CREATE\\s+(UNIQUE\\s+)?INDEX\\s+(IF\\s+NOT\\s+EXISTS\\s+)?("[^"]*"|`[^`]*`|\\[[^\\]]*\\]|\\w+)\\s+ON\\s+("[^"]*"|`[^`]*`|\\[[^\\]]*\\]|\\w+)',"i"),(S,d,A,T,y)=>`CREATE ${d??""}INDEX ${A??""}${ue(m)} ON ${ue(n)}`);try{a.db.run(p)}catch{}}}else{const u=ne(o,t),l=ne(o,n);a.db.run(s?`CREATE TABLE ${l} AS SELECT * FROM ${u}`:`CREATE TABLE ${l} AS SELECT * FROM ${u} WHERE 0`)}return a.dirty=!0,te(a),{ok:!0}}catch(c){return{ok:!1,error:c==null?void 0:c.message}}},async renameTable(e,r,t,n){const s=j(e),a=r||"main";if(!b(a)||!b(t)||!b(n))return{ok:!1,error:"非法标识符"};try{return s.db.run(`ALTER TABLE ${ne(a,t)} RENAME TO ${ue(n)}`),s.dirty=!0,te(s),{ok:!0}}catch(o){return{ok:!1,error:o==null?void 0:o.message}}},async maintainTable(e,r,t,n){const s=j(e),a=r||"main";if(!b(a)||!b(t))return{ok:!1,output:"",error:"非法标识符"};try{if(n==="analyze"){s.db.run(`ANALYZE ${ne(a,t)}`),s.dirty=!0,te(s);let o=`ANALYZE ${a}.${t} 完成`;try{const c=G(s,`SELECT idx, stat FROM "${a}".sqlite_stat1 WHERE tbl = ${ee(t)}`);c&&c.values.length>0&&(o+=`
-`+c.values.map(i=>`  ${i[0]??"<table>"}: ${i[1]}`).join(`
-`))}catch{}return{ok:!0,output:o}}if(n==="optimize")return s.db.run("PRAGMA optimize"),s.db.run("VACUUM"),s.dirty=!0,te(s),{ok:!0,output:"PRAGMA optimize + VACUUM 完成"};if(n==="check"){const o=G(s,`PRAGMA "${a}".integrity_check`),c=o?o.values.map(u=>String(u[0]??"")):[],i=G(s,`PRAGMA "${a}".foreign_key_check`);if(i&&i.values.length>0){c.push("--- foreign_key_check ---");for(const u of i.values)c.push(u.map(l=>String(l??"")).join(" | "))}return{ok:!0,output:c.length>0?c.join(`
-`):"ok"}}return n==="repair"?(s.db.run(`REINDEX ${ne(a,t)}`),s.dirty=!0,te(s),{ok:!0,output:`REINDEX ${a}.${t} 完成（SQLite 用 REINDEX 替代 REPAIR）`}):{ok:!1,output:"",error:"未知操作"}}catch(o){return{ok:!1,output:"",error:o==null?void 0:o.message}}},async searchInDatabase(e,r,t,n){return tn(At)(e,r,t,n)},async listTriggers(e,r,t){const n=j(e),s=r||"main";if(!b(s))return[];let a="type='trigger'";if(t){if(!b(t))return[];a+=` AND tbl_name = ${ee(t)}`}const o=G(n,`SELECT name, tbl_name, sql FROM "${s}".sqlite_master
-       WHERE ${a} ORDER BY name`);if(!o)return[];const c=i=>o.columns.indexOf(i);return o.values.map(i=>{const u=String(i[c("sql")]??""),l=/\bBEFORE\b/i.test(u)?"BEFORE":/\bAFTER\b/i.test(u)?"AFTER":/\bINSTEAD\s+OF\b/i.test(u)?"INSTEAD OF":"",E=/\bINSERT\b/i.test(u)?"INSERT":/\bUPDATE\b/i.test(u)?"UPDATE":/\bDELETE\b/i.test(u)?"DELETE":"";return{name:String(i[c("name")]??""),table:String(i[c("tbl_name")]??""),timing:l,event:E,body:u,enabled:!0}})},async setTriggerEnabled(){return{ok:!1,error:"SQLite 不支持禁用触发器，请改为 DROP / CREATE 重建"}},async dropTrigger(e,r,t){const n=j(e),s=r||"main";if(!b(s)||!b(t))return{ok:!1,error:"非法标识符"};try{return n.db.run(`DROP TRIGGER IF EXISTS "${s}"."${t.replace(/"/g,'""')}"`),n.dirty=!0,te(n),{ok:!0}}catch(a){return{ok:!1,error:a==null?void 0:a.message}}},async listSequences(e,r){const t=j(e),n=r||"main";if(!b(n))return[];try{const s=G(t,`SELECT name, seq FROM "${n}".sqlite_sequence ORDER BY name`);return s?s.values.map(a=>({name:String(a[0]??""),lastValue:a[1]==null?null:Number(a[1]),minValue:1,maxValue:null,incrementBy:1,cycleFlag:!1,cacheSize:0,comment:"AUTOINCREMENT counter"})):[]}catch{return[]}},async createSequence(){return{ok:!1,error:"SQLite 没有独立 SEQUENCE 对象。INTEGER PRIMARY KEY AUTOINCREMENT 列会自动维护 sqlite_sequence。"}},async dropSequence(e,r,t){const n=j(e),s=r||"main";if(!b(s))return{ok:!1,error:"非法 schema"};try{return n.db.run(`DELETE FROM "${s}".sqlite_sequence WHERE name = ${ee(t)}`),n.dirty=!0,te(n),{ok:!0}}catch(a){return{ok:!1,error:a==null?void 0:a.message}}},async listMaterializedViews(){return[]},async refreshMaterializedView(){return{ok:!1,error:"SQLite 不支持物化视图"}},async dropMaterializedView(){return{ok:!1,error:"SQLite 不支持物化视图"}},async listSynonyms(){return[]},async listPartitions(){return[]},async serverStats(e){var a;const r=j(e),t=[],n=[],s=["application_id","auto_vacuum","cache_size","cell_size_check","checkpoint_fullfsync","collation_list","compile_options","foreign_keys","fullfsync","ignore_check_constraints","journal_mode","journal_size_limit","legacy_alter_table","locking_mode","max_page_count","mmap_size","page_count","page_size","query_only","read_uncommitted","recursive_triggers","reverse_unordered_selects","secure_delete","synchronous","temp_store","threads","user_version","wal_autocheckpoint"];for(const o of s)try{const c=G(r,`PRAGMA ${o}`);if(!c||c.values.length===0)continue;c.values.length===1?t.push({name:o,value:String(c.values[0][0]??""),group:"Pragma"}):t.push({name:o,value:c.values.map(i=>i.join(" | ")).join(`
-`),group:"Pragma (multi-row)"})}catch{}try{const o=G(r,"SELECT sqlite_version() AS v, sqlite_source_id() AS s");o&&o.values.length>0&&(t.unshift({name:"sqlite_version",value:String(o.values[0][0]??""),group:"Engine"}),t.unshift({name:"source_id",value:String(o.values[0][1]??""),group:"Engine"}))}catch{}try{const o=(a=ut.get(e))==null?void 0:a.host;if(o){const c=le.statSync(o);n.push({name:"file.path",value:o,group:"File"}),n.push({name:"file.size",value:String(c.size),group:"File"}),n.push({name:"file.mtime",value:c.mtime.toISOString(),group:"File"})}}catch{}try{const o=G(r,"SELECT type, COUNT(*) FROM sqlite_master GROUP BY type ORDER BY type");if(o)for(const c of o.values)n.push({name:`objects.${c[0]}`,value:String(c[1]??0),group:"Objects"})}catch{}return{variables:t,status:n}},async listSessions(e){var t;const r=[];for(const[n,s]of Me.entries())s.connName===e&&r.push({id:n,user:"",host:"",db:((t=ut.get(e))==null?void 0:t.host)??"",command:"query",state:s.aborted?"aborted":"running",durationSec:0,sql:""});return r},async killSession(e,r){const t=Me.get(String(r));return t?(t.aborted=!0,{ok:!0}):{ok:!1,error:"查询不存在或已结束"}},async listUsers(){return[]},async createUser(){return{ok:!1,error:"SQLite 没有用户系统，请使用文件系统权限或 SQLCipher 等加密扩展"}},async dropUser(){return{ok:!1,error:"SQLite 没有用户系统"}},async setUserPassword(){return{ok:!1,error:"SQLite 没有用户系统"}},async setUserLocked(){return{ok:!1,error:"SQLite 没有用户系统"}},async listUserGrants(){return[]},async grantPrivileges(){return{ok:!1,error:"SQLite 没有用户系统"}},async revokePrivileges(){return{ok:!1,error:"SQLite 没有用户系统"}}};function Ot(e,r,t=!0){try{if(ir(r)){const s=e.db.exec(r);if(s.length===0)return{rows:[],columns:[]};const a=s[0].columns;return{rows:s[0].values.map(c=>{const i={};return a.forEach((u,l)=>{i[u]=c[l]}),V(i)}),columns:a}}return e.db.run(r),e.dirty=!0,t&&te(e),{affectedRows:e.db.getRowsModified()}}catch(n){return{error:(n==null?void 0:n.message)??String(n)}}}function dt(e){if(e===void 0||e===null)return null;if(typeof e=="boolean")return e?1:0;if(typeof e=="bigint")return e.toString();if(e instanceof Date)return e.toISOString().replace("T"," ").slice(0,19);if(typeof e=="object")try{return JSON.stringify(e)}catch{return String(e)}return e}async function Qn(){for(const[e,r]of Ke.entries()){try{te(r),r.db.close()}catch{}Ke.delete(e)}ut.clear(),Me.clear()}const Qe=new Map,pt=new Map,Bt=new Map,jt=new Map;function ur(e,r){const t=$e(e.ssl,e.host),n={trustServerCertificate:t?!t.rejectUnauthorized:!0,encrypt:!!t};return t&&(n.cryptoCredentialsDetails={key:t.key,cert:t.cert,ca:t.ca,servername:t.servername}),{server:e.host,port:e.port,user:e.user,password:e.password,database:r??e.database??"master",options:n,connectionTimeout:5e3,pool:{max:5,min:0,idleTimeoutMillis:3e4}}}async function ae(e,r){const t=`${e}::${r}`;let n=pt.get(t);if(n)return n;const s=Bt.get(e);if(!s)throw new Error(`连接 "${e}" 未打开`);return n=await new $t.ConnectionPool(ur(s,r)).connect(),pt.set(t,n),n}function X(e){const r=Qe.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}const rn={type:"SQL Server",async test(e){const r=new $t.ConnectionPool(ur(e));try{return await r.connect(),await r.request().query("SELECT 1"),await r.close(),{ok:!0}}catch(t){try{await r.close()}catch{}return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){if(Qe.has(e.name))return{ok:!0};try{const r=await new $t.ConnectionPool(ur(e)).connect();return await r.request().query("SELECT 1"),Qe.set(e.name,r),Bt.set(e.name,e),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=Qe.get(e);if(r){try{await r.close()}catch{}Qe.delete(e)}for(const[t,n]of pt.entries())if(t.startsWith(`${e}::`)){try{await n.close()}catch{}pt.delete(t)}Bt.delete(e)},async listDatabases(e){return(await X(e).request().query("SELECT name FROM sys.databases WHERE database_id > 4 ORDER BY name")).recordset.map(t=>t.name)},async listTables(e,r){return(await(await ae(e,r)).request().query(`
+         ORDER BY name`
+      );
+      if (idx && idx.values.length > 0) {
+        lines.push(`-- ----- Indexes -----`);
+        for (const row of idx.values) {
+          const ddl = String(row[0] ?? "");
+          if (ddl) lines.push(ddl + ";");
+        }
+        lines.push("");
+      }
+      const views = execOne(
+        c,
+        `SELECT name, sql FROM "${schema}".sqlite_master
+         WHERE type='view' ORDER BY name`
+      );
+      if (views && views.values.length > 0) {
+        lines.push(`-- ----- Views -----`);
+        for (const row of views.values) {
+          if (opts.addDropTable) {
+            lines.push(`DROP VIEW IF EXISTS ${quoteFqn(schema, String(row[0] ?? ""))};`);
+          }
+          const ddl = String(row[1] ?? "");
+          if (ddl) lines.push(ddl + ";");
+        }
+        lines.push("");
+      }
+      const trg = execOne(
+        c,
+        `SELECT name, sql FROM "${schema}".sqlite_master
+         WHERE type='trigger' ORDER BY name`
+      );
+      if (trg && trg.values.length > 0) {
+        lines.push(`-- ----- Triggers -----`);
+        for (const row of trg.values) {
+          if (opts.addDropTable) {
+            lines.push(`DROP TRIGGER IF EXISTS "${schema}"."${String(row[0] ?? "").replace(/"/g, '""')}";`);
+          }
+          const ddl = String(row[1] ?? "");
+          if (ddl) lines.push(ddl + ";");
+        }
+        lines.push("");
+      }
+    }
+    lines.push(`COMMIT;`);
+    lines.push(`PRAGMA foreign_keys = ON;`);
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) {
+      return { ok: false, affectedRows: 0, error: "非法标识符" };
+    }
+    for (const col of columns) {
+      if (!isSafeIdent(col)) return { ok: false, affectedRows: 0, error: `非法列名: ${col}` };
+    }
+    try {
+      const fqn2 = quoteFqn(schema, table);
+      if (mode === "replace") {
+        c.db.run("BEGIN");
+        try {
+          c.db.run(`DELETE FROM ${fqn2}`);
+          c.db.run("COMMIT");
+        } catch (e) {
+          c.db.run("ROLLBACK");
+          throw e;
+        }
+      }
+      const verb = mode === "copy" ? "INSERT OR IGNORE" : mode === "update" ? "INSERT OR REPLACE" : "INSERT";
+      const colList = columns.map(quoteIdent).join(",");
+      const placeholders = columns.map(() => "?").join(",");
+      const sqlText = `${verb} INTO ${fqn2} (${colList}) VALUES (${placeholders})`;
+      const stmt = c.db.prepare(sqlText);
+      let total = 0;
+      c.db.run("BEGIN");
+      try {
+        for (const r of rows) {
+          stmt.run(columns.map((cn) => {
+            const v = r[cn];
+            return v === void 0 ? null : v;
+          }));
+          total += c.db.getRowsModified();
+        }
+        c.db.run("COMMIT");
+      } catch (e) {
+        c.db.run("ROLLBACK");
+        throw e;
+      } finally {
+        stmt.free();
+      }
+      c.dirty = true;
+      flush(c);
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async updateRow(name, db, table, pkColumns, pkValues, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) {
+      return { ok: false, affectedRows: 0, error: "非法标识符" };
+    }
+    let pkCols = pkColumns;
+    let pkVals = pkValues;
+    if (pkCols.length === 0) {
+      const auto = pkColumnsOf(c, schema, table);
+      if (auto.length > 0) {
+        pkCols = auto;
+      } else {
+        const cr = pkValues.rowid ?? pkValues.ROWID ?? pkValues._rowid_;
+        if (cr == null) {
+          return { ok: false, affectedRows: 0, error: "表没有主键，且未提供 ROWID 定位行" };
+        }
+        pkCols = ["rowid"];
+        pkVals = { rowid: cr };
+      }
+    }
+    for (const col of [...pkCols, ...Object.keys(changes)]) {
+      if (col !== "rowid" && !isSafeIdent(col)) {
+        return { ok: false, affectedRows: 0, error: `非法列名: ${col}` };
+      }
+    }
+    try {
+      const setCols = Object.keys(changes);
+      const setPart = setCols.map((col) => `${quoteIdent(col)} = ?`).join(", ");
+      const wherePart = pkCols.map((col) => col === "rowid" ? "ROWID = ?" : `${quoteIdent(col)} = ?`).join(" AND ");
+      const sql2 = `UPDATE ${quoteFqn(schema, table)} SET ${setPart} WHERE ${wherePart}`;
+      const stmt = c.db.prepare(sql2);
+      const params = [
+        ...setCols.map((col) => normVal$1(changes[col])),
+        ...pkCols.map((col) => normVal$1(pkVals[col]))
+      ];
+      stmt.run(params);
+      stmt.free();
+      const affected = c.db.getRowsModified();
+      if (affected > 0) {
+        c.dirty = true;
+        flush(c);
+      }
+      return { ok: true, affectedRows: affected };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async deleteRows(name, db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) {
+      return { ok: false, affectedRows: 0, error: "非法标识符" };
+    }
+    let pkCols = pkColumns;
+    if (pkCols.length === 0) {
+      pkCols = pkColumnsOf(c, schema, table);
+      if (pkCols.length === 0) {
+        if (pkValuesList.every((v) => v.rowid != null || v.ROWID != null || v._rowid_ != null)) {
+          pkCols = ["rowid"];
+        } else {
+          return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+        }
+      }
+    }
+    for (const col of pkCols) {
+      if (col !== "rowid" && !isSafeIdent(col)) {
+        return { ok: false, affectedRows: 0, error: `非法列名: ${col}` };
+      }
+    }
+    try {
+      const wherePart = pkCols.map((col) => col === "rowid" ? "ROWID = ?" : `${quoteIdent(col)} = ?`).join(" AND ");
+      const sql2 = `DELETE FROM ${quoteFqn(schema, table)} WHERE ${wherePart}`;
+      const stmt = c.db.prepare(sql2);
+      let total = 0;
+      c.db.run("BEGIN");
+      try {
+        for (const pkv of pkValuesList) {
+          const params = pkCols.map((col) => {
+            if (col === "rowid") return normVal$1(pkv.rowid ?? pkv.ROWID ?? pkv._rowid_);
+            return normVal$1(pkv[col]);
+          });
+          stmt.run(params);
+          total += c.db.getRowsModified();
+        }
+        c.db.run("COMMIT");
+      } catch (e) {
+        c.db.run("ROLLBACK");
+        throw e;
+      } finally {
+        stmt.free();
+      }
+      if (total > 0) {
+        c.dirty = true;
+        flush(c);
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async insertRow(name, db, table, row) {
+    var _a, _b, _c, _d;
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) {
+      return { ok: false, affectedRows: 0, error: "非法标识符" };
+    }
+    try {
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      if (cols.length === 0) {
+        const fqn2 = quoteFqn(schema, table);
+        c.db.run(`INSERT INTO ${fqn2} DEFAULT VALUES`);
+        const affected2 = c.db.getRowsModified();
+        const ridR2 = c.db.exec("SELECT last_insert_rowid()");
+        const rid2 = (_b = (_a = ridR2[0]) == null ? void 0 : _a.values[0]) == null ? void 0 : _b[0];
+        c.dirty = true;
+        flush(c);
+        return { ok: true, affectedRows: affected2, insertedId: rid2 };
+      }
+      for (const col of cols) {
+        if (!isSafeIdent(col)) return { ok: false, affectedRows: 0, error: `非法列名: ${col}` };
+      }
+      const colList = cols.map(quoteIdent).join(",");
+      const placeholders = cols.map(() => "?").join(",");
+      const sql2 = `INSERT INTO ${quoteFqn(schema, table)} (${colList}) VALUES (${placeholders})`;
+      const stmt = c.db.prepare(sql2);
+      stmt.run(cols.map((col) => normVal$1(row[col])));
+      stmt.free();
+      const affected = c.db.getRowsModified();
+      const ridR = c.db.exec("SELECT last_insert_rowid()");
+      const rid = (_d = (_c = ridR[0]) == null ? void 0 : _c.values[0]) == null ? void 0 : _d[0];
+      c.dirty = true;
+      flush(c);
+      return { ok: true, affectedRows: affected, insertedId: rid };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async alterDatabase() {
+    return { ok: false, error: "SQLite 没有库级字符集" };
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(srcTable) || !isSafeIdent(newTable)) {
+      return { ok: false, error: "非法标识符" };
+    }
+    try {
+      const ddlR = execOne(
+        c,
+        `SELECT sql FROM "${schema}".sqlite_master
+         WHERE type='table' AND name = ${strLit(srcTable)} LIMIT 1`
+      );
+      let createSql = ddlR && ddlR.values.length > 0 ? String(ddlR.values[0][0] ?? "") : "";
+      if (!createSql) {
+        const fqnSrc = quoteFqn(schema, srcTable);
+        const fqnDst = quoteFqn(schema, newTable);
+        c.db.run(includeData ? `CREATE TABLE ${fqnDst} AS SELECT * FROM ${fqnSrc}` : `CREATE TABLE ${fqnDst} AS SELECT * FROM ${fqnSrc} WHERE 0`);
+      } else {
+        const re = new RegExp(
+          `CREATE\\s+TABLE\\s+(IF\\s+NOT\\s+EXISTS\\s+)?("[^"]*"|\`[^\`]*\`|\\[[^\\]]*\\]|\\w+)`,
+          "i"
+        );
+        createSql = createSql.replace(re, (_m, ifne, _orig) => {
+          return `CREATE TABLE ${ifne ?? ""}${quoteIdent(newTable)}`;
+        });
+        c.db.run(createSql);
+        if (includeData) {
+          c.db.run(`INSERT INTO ${quoteIdent(newTable)} SELECT * FROM ${quoteFqn(schema, srcTable)}`);
+        }
+        const idxList = execOne(
+          c,
+          `SELECT name, sql FROM "${schema}".sqlite_master
+           WHERE type='index' AND tbl_name = ${strLit(srcTable)}
+             AND sql IS NOT NULL AND name NOT LIKE 'sqlite_autoindex_%'`
+        );
+        if (idxList && idxList.values.length > 0) {
+          for (const row of idxList.values) {
+            const oldName = String(row[0] ?? "");
+            let idxDdl = String(row[1] ?? "");
+            if (!idxDdl || !oldName) continue;
+            const newIdxName = `${newTable}_${oldName}_copy`;
+            idxDdl = idxDdl.replace(
+              new RegExp(`CREATE\\s+(UNIQUE\\s+)?INDEX\\s+(IF\\s+NOT\\s+EXISTS\\s+)?("[^"]*"|\`[^\`]*\`|\\[[^\\]]*\\]|\\w+)\\s+ON\\s+("[^"]*"|\`[^\`]*\`|\\[[^\\]]*\\]|\\w+)`, "i"),
+              (_m, uniq, ifne, _idxName, _origTbl) => {
+                return `CREATE ${uniq ?? ""}INDEX ${ifne ?? ""}${quoteIdent(newIdxName)} ON ${quoteIdent(newTable)}`;
+              }
+            );
+            try {
+              c.db.run(idxDdl);
+            } catch {
+            }
+          }
+        }
+      }
+      c.dirty = true;
+      flush(c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(oldName) || !isSafeIdent(newName)) {
+      return { ok: false, error: "非法标识符" };
+    }
+    try {
+      c.db.run(`ALTER TABLE ${quoteFqn(schema, oldName)} RENAME TO ${quoteIdent(newName)}`);
+      c.dirty = true;
+      flush(c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(table)) {
+      return { ok: false, output: "", error: "非法标识符" };
+    }
+    try {
+      if (op === "analyze") {
+        c.db.run(`ANALYZE ${quoteFqn(schema, table)}`);
+        c.dirty = true;
+        flush(c);
+        let output = `ANALYZE ${schema}.${table} 完成`;
+        try {
+          const r = execOne(
+            c,
+            `SELECT idx, stat FROM "${schema}".sqlite_stat1 WHERE tbl = ${strLit(table)}`
+          );
+          if (r && r.values.length > 0) {
+            output += "\n" + r.values.map((row) => `  ${row[0] ?? "<table>"}: ${row[1]}`).join("\n");
+          }
+        } catch {
+        }
+        return { ok: true, output };
+      }
+      if (op === "optimize") {
+        c.db.run("PRAGMA optimize");
+        c.db.run("VACUUM");
+        c.dirty = true;
+        flush(c);
+        return { ok: true, output: "PRAGMA optimize + VACUUM 完成" };
+      }
+      if (op === "check") {
+        const r = execOne(c, `PRAGMA "${schema}".integrity_check`);
+        const lines = r ? r.values.map((row) => String(row[0] ?? "")) : [];
+        const fk = execOne(c, `PRAGMA "${schema}".foreign_key_check`);
+        if (fk && fk.values.length > 0) {
+          lines.push("--- foreign_key_check ---");
+          for (const row of fk.values) {
+            lines.push(row.map((v) => String(v ?? "")).join(" | "));
+          }
+        }
+        return { ok: true, output: lines.length > 0 ? lines.join("\n") : "ok" };
+      }
+      if (op === "repair") {
+        c.db.run(`REINDEX ${quoteFqn(schema, table)}`);
+        c.dirty = true;
+        flush(c);
+        return { ok: true, output: `REINDEX ${schema}.${table} 完成（SQLite 用 REINDEX 替代 REPAIR）` };
+      }
+      return { ok: false, output: "", error: "未知操作" };
+    } catch (e) {
+      return { ok: false, output: "", error: e == null ? void 0 : e.message };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options) {
+    return buildSearchInDatabase(SqliteDriver)(name, db, keyword, options);
+  },
+  // ===== 触发器 =====
+  async listTriggers(name, db, table) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema)) return [];
+    let where = `type='trigger'`;
+    if (table) {
+      if (!isSafeIdent(table)) return [];
+      where += ` AND tbl_name = ${strLit(table)}`;
+    }
+    const r = execOne(
+      c,
+      `SELECT name, tbl_name, sql FROM "${schema}".sqlite_master
+       WHERE ${where} ORDER BY name`
+    );
+    if (!r) return [];
+    const ix = (k) => r.columns.indexOf(k);
+    return r.values.map((row) => {
+      const sqlText = String(row[ix("sql")] ?? "");
+      const timing = /\bBEFORE\b/i.test(sqlText) ? "BEFORE" : /\bAFTER\b/i.test(sqlText) ? "AFTER" : /\bINSTEAD\s+OF\b/i.test(sqlText) ? "INSTEAD OF" : "";
+      const event = /\bINSERT\b/i.test(sqlText) ? "INSERT" : /\bUPDATE\b/i.test(sqlText) ? "UPDATE" : /\bDELETE\b/i.test(sqlText) ? "DELETE" : "";
+      return {
+        name: String(row[ix("name")] ?? ""),
+        table: String(row[ix("tbl_name")] ?? ""),
+        timing,
+        event,
+        body: sqlText,
+        enabled: true
+      };
+    });
+  },
+  async setTriggerEnabled() {
+    return { ok: false, error: "SQLite 不支持禁用触发器，请改为 DROP / CREATE 重建" };
+  },
+  async dropTrigger(name, db, trigger) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema) || !isSafeIdent(trigger)) {
+      return { ok: false, error: "非法标识符" };
+    }
+    try {
+      c.db.run(`DROP TRIGGER IF EXISTS "${schema}"."${trigger.replace(/"/g, '""')}"`);
+      c.dirty = true;
+      flush(c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  // ===== 序列（SQLite 用 sqlite_sequence 表跟踪 AUTOINCREMENT） =====
+  async listSequences(name, db) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema)) return [];
+    try {
+      const r = execOne(c, `SELECT name, seq FROM "${schema}".sqlite_sequence ORDER BY name`);
+      if (!r) return [];
+      return r.values.map((row) => ({
+        name: String(row[0] ?? ""),
+        lastValue: row[1] == null ? null : Number(row[1]),
+        minValue: 1,
+        maxValue: null,
+        incrementBy: 1,
+        cycleFlag: false,
+        cacheSize: 0,
+        comment: "AUTOINCREMENT counter"
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async createSequence() {
+    return { ok: false, error: "SQLite 没有独立 SEQUENCE 对象。INTEGER PRIMARY KEY AUTOINCREMENT 列会自动维护 sqlite_sequence。" };
+  },
+  async dropSequence(name, db, seq) {
+    const c = getConn(name);
+    const schema = db || "main";
+    if (!isSafeIdent(schema)) return { ok: false, error: "非法 schema" };
+    try {
+      c.db.run(`DELETE FROM "${schema}".sqlite_sequence WHERE name = ${strLit(seq)}`);
+      c.dirty = true;
+      flush(c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  // ===== 物化视图 / 同义词：SQLite 不支持 =====
+  async listMaterializedViews() {
+    return [];
+  },
+  async refreshMaterializedView() {
+    return { ok: false, error: "SQLite 不支持物化视图" };
+  },
+  async dropMaterializedView() {
+    return { ok: false, error: "SQLite 不支持物化视图" };
+  },
+  async listSynonyms() {
+    return [];
+  },
+  // ===== 分区 =====
+  async listPartitions() {
+    return [];
+  },
+  // ===== 监控：SQLite 没有真正的"服务器"，但有 PRAGMA 元数据 =====
+  async serverStats(name) {
+    var _a;
+    const c = getConn(name);
+    const variables = [];
+    const status = [];
+    const pragmas = [
+      "application_id",
+      "auto_vacuum",
+      "cache_size",
+      "cell_size_check",
+      "checkpoint_fullfsync",
+      "collation_list",
+      "compile_options",
+      "foreign_keys",
+      "fullfsync",
+      "ignore_check_constraints",
+      "journal_mode",
+      "journal_size_limit",
+      "legacy_alter_table",
+      "locking_mode",
+      "max_page_count",
+      "mmap_size",
+      "page_count",
+      "page_size",
+      "query_only",
+      "read_uncommitted",
+      "recursive_triggers",
+      "reverse_unordered_selects",
+      "secure_delete",
+      "synchronous",
+      "temp_store",
+      "threads",
+      "user_version",
+      "wal_autocheckpoint"
+    ];
+    for (const k of pragmas) {
+      try {
+        const r = execOne(c, `PRAGMA ${k}`);
+        if (!r || r.values.length === 0) continue;
+        if (r.values.length === 1) {
+          variables.push({ name: k, value: String(r.values[0][0] ?? ""), group: "Pragma" });
+        } else {
+          variables.push({
+            name: k,
+            value: r.values.map((row) => row.join(" | ")).join("\n"),
+            group: "Pragma (multi-row)"
+          });
+        }
+      } catch {
+      }
+    }
+    try {
+      const v = execOne(c, "SELECT sqlite_version() AS v, sqlite_source_id() AS s");
+      if (v && v.values.length > 0) {
+        variables.unshift({ name: "sqlite_version", value: String(v.values[0][0] ?? ""), group: "Engine" });
+        variables.unshift({ name: "source_id", value: String(v.values[0][1] ?? ""), group: "Engine" });
+      }
+    } catch {
+    }
+    try {
+      const file = (_a = configs$3.get(name)) == null ? void 0 : _a.host;
+      if (file) {
+        const stat = fs__namespace.statSync(file);
+        status.push({ name: "file.path", value: file, group: "File" });
+        status.push({ name: "file.size", value: String(stat.size), group: "File" });
+        status.push({ name: "file.mtime", value: stat.mtime.toISOString(), group: "File" });
+      }
+    } catch {
+    }
+    try {
+      const r = execOne(
+        c,
+        `SELECT type, COUNT(*) FROM sqlite_master GROUP BY type ORDER BY type`
+      );
+      if (r) {
+        for (const row of r.values) {
+          status.push({ name: `objects.${row[0]}`, value: String(row[1] ?? 0), group: "Objects" });
+        }
+      }
+    } catch {
+    }
+    return { variables, status };
+  },
+  // SQLite 没有连接级"会话"概念；为了与 UI 一致，返回当前活跃的可取消查询。
+  async listSessions(name) {
+    var _a;
+    const arr = [];
+    for (const [qid, info] of runningQueries$5.entries()) {
+      if (info.connName === name) {
+        arr.push({
+          id: qid,
+          user: "",
+          host: "",
+          db: ((_a = configs$3.get(name)) == null ? void 0 : _a.host) ?? "",
+          command: "query",
+          state: info.aborted ? "aborted" : "running",
+          durationSec: 0,
+          sql: ""
+        });
+      }
+    }
+    return arr;
+  },
+  async killSession(_name, sessionId) {
+    const slot = runningQueries$5.get(String(sessionId));
+    if (!slot) return { ok: false, error: "查询不存在或已结束" };
+    slot.aborted = true;
+    return { ok: true };
+  },
+  // ===== 用户管理：SQLite 没有内建用户系统 =====
+  async listUsers() {
+    return [];
+  },
+  async createUser() {
+    return { ok: false, error: "SQLite 没有用户系统，请使用文件系统权限或 SQLCipher 等加密扩展" };
+  },
+  async dropUser() {
+    return { ok: false, error: "SQLite 没有用户系统" };
+  },
+  async setUserPassword() {
+    return { ok: false, error: "SQLite 没有用户系统" };
+  },
+  async setUserLocked() {
+    return { ok: false, error: "SQLite 没有用户系统" };
+  },
+  async listUserGrants() {
+    return [];
+  },
+  async grantPrivileges() {
+    return { ok: false, error: "SQLite 没有用户系统" };
+  },
+  async revokePrivileges() {
+    return { ok: false, error: "SQLite 没有用户系统" };
+  }
+};
+function runOne(c, sql2, flushAfter = true) {
+  try {
+    if (isReadOnlyStmt(sql2)) {
+      const r = c.db.exec(sql2);
+      if (r.length === 0) return { rows: [], columns: [] };
+      const cols = r[0].columns;
+      const rows = r[0].values.map((row) => {
+        const o = {};
+        cols.forEach((cn, i) => {
+          o[cn] = row[i];
+        });
+        return serializeRow(o);
+      });
+      return { rows, columns: cols };
+    }
+    c.db.run(sql2);
+    c.dirty = true;
+    if (flushAfter) flush(c);
+    const changes = c.db.getRowsModified();
+    return { affectedRows: changes };
+  } catch (e) {
+    return { error: (e == null ? void 0 : e.message) ?? String(e) };
+  }
+}
+function normVal$1(v) {
+  if (v === void 0) return null;
+  if (v === null) return null;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "bigint") return v.toString();
+  if (v instanceof Date) return v.toISOString().replace("T", " ").slice(0, 19);
+  if (typeof v === "object") {
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return String(v);
+    }
+  }
+  return v;
+}
+async function closeAllSqlite() {
+  for (const [n, c] of conns$1.entries()) {
+    try {
+      flush(c);
+      c.db.close();
+    } catch {
+    }
+    conns$1.delete(n);
+  }
+  configs$3.clear();
+  runningQueries$5.clear();
+}
+const pools$1 = /* @__PURE__ */ new Map();
+const dbPools = /* @__PURE__ */ new Map();
+const configs$2 = /* @__PURE__ */ new Map();
+const runningRequests = /* @__PURE__ */ new Map();
+function buildConfig$1(cfg, dbName) {
+  const tls = buildTlsOptions(cfg.ssl, cfg.host);
+  const tlsOpts = {
+    trustServerCertificate: tls ? !tls.rejectUnauthorized : true,
+    encrypt: !!tls
+  };
+  if (tls) {
+    tlsOpts.cryptoCredentialsDetails = {
+      key: tls.key,
+      cert: tls.cert,
+      ca: tls.ca,
+      servername: tls.servername
+    };
+  }
+  return {
+    server: cfg.host,
+    port: cfg.port,
+    user: cfg.user,
+    password: cfg.password,
+    database: dbName ?? cfg.database ?? "master",
+    options: tlsOpts,
+    connectionTimeout: 5e3,
+    pool: { max: 5, min: 0, idleTimeoutMillis: 3e4 }
+  };
+}
+async function getDbPool(name, dbName) {
+  const key = `${name}::${dbName}`;
+  let p = dbPools.get(key);
+  if (p) return p;
+  const cfg = configs$2.get(name);
+  if (!cfg) throw new Error(`连接 "${name}" 未打开`);
+  p = await new sql__namespace.ConnectionPool(buildConfig$1(cfg, dbName)).connect();
+  dbPools.set(key, p);
+  return p;
+}
+function getPool$1(name) {
+  const p = pools$1.get(name);
+  if (!p) throw new Error(`连接 "${name}" 未打开`);
+  return p;
+}
+const MssqlDriver = {
+  type: "SQL Server",
+  async test(cfg) {
+    const pool = new sql__namespace.ConnectionPool(buildConfig$1(cfg));
+    try {
+      await pool.connect();
+      await pool.request().query("SELECT 1");
+      await pool.close();
+      return { ok: true };
+    } catch (e) {
+      try {
+        await pool.close();
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (pools$1.has(cfg.name)) return { ok: true };
+    try {
+      const p = await new sql__namespace.ConnectionPool(buildConfig$1(cfg)).connect();
+      await p.request().query("SELECT 1");
+      pools$1.set(cfg.name, p);
+      configs$2.set(cfg.name, cfg);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const p = pools$1.get(name);
+    if (p) {
+      try {
+        await p.close();
+      } catch {
+      }
+      pools$1.delete(name);
+    }
+    for (const [k, dp] of dbPools.entries()) {
+      if (k.startsWith(`${name}::`)) {
+        try {
+          await dp.close();
+        } catch {
+        }
+        dbPools.delete(k);
+      }
+    }
+    configs$2.delete(name);
+  },
+  async listDatabases(name) {
+    const r = await getPool$1(name).request().query(`SELECT name FROM sys.databases WHERE database_id > 4 ORDER BY name`);
+    return r.recordset.map((row) => row.name);
+  },
+  async listTables(name, db) {
+    const p = await getDbPool(name, db);
+    const r = await p.request().query(`
       SELECT t.name AS table_name, p.rows AS row_count
       FROM sys.tables t
       LEFT JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
       ORDER BY t.name
-    `)).recordset.map(s=>({name:s.table_name,rows:Number(s.row_count??0),engine:"MSSQL",comment:"",createdAt:""}))},async listViews(e,r){return(await(await ae(e,r)).request().query("SELECT name FROM sys.views ORDER BY name")).recordset.map(s=>s.name)},async listFunctions(e,r){const n=await(await ae(e,r)).request().query(`
+    `);
+    return r.recordset.map((row) => ({
+      name: row.table_name,
+      rows: Number(row.row_count ?? 0),
+      engine: "MSSQL",
+      comment: "",
+      createdAt: ""
+    }));
+  },
+  async listViews(name, db) {
+    const p = await getDbPool(name, db);
+    const r = await p.request().query(`SELECT name FROM sys.views ORDER BY name`);
+    return r.recordset.map((row) => row.name);
+  },
+  async listFunctions(name, db) {
+    const p = await getDbPool(name, db);
+    const r = await p.request().query(`
       SELECT name, type FROM sys.objects WHERE type IN ('FN', 'IF', 'TF', 'P') ORDER BY name
-    `),s=[],a=[];return n.recordset.forEach(o=>{o.type==="P"?a.push(o.name):s.push(o.name)}),{functions:s,procedures:a}},async getTableColumns(e,r,t){return(await(await ae(e,r)).request().input("t",$t.NVarChar,t).query(`
+    `);
+    const functions = [];
+    const procedures = [];
+    r.recordset.forEach((row) => {
+      if (row.type === "P") procedures.push(row.name);
+      else functions.push(row.name);
+    });
+    return { functions, procedures };
+  },
+  async getTableColumns(name, db, table) {
+    const p = await getDbPool(name, db);
+    const r = await p.request().input("t", sql__namespace.NVarChar, table).query(`
       SELECT
         c.COLUMN_NAME, c.DATA_TYPE, c.CHARACTER_MAXIMUM_LENGTH, c.IS_NULLABLE,
         c.COLUMN_DEFAULT,
@@ -313,13 +5202,325 @@ ${A};`)}o.push("")}}}if(n.includeStructure){const E=G(s,`SELECT sql FROM "${a}".
         ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
       WHERE c.TABLE_NAME = @t
       ORDER BY c.ORDINAL_POSITION
-    `)).recordset.map(a=>({name:a.COLUMN_NAME,type:a.CHARACTER_MAXIMUM_LENGTH?`${a.DATA_TYPE}(${a.CHARACTER_MAXIMUM_LENGTH})`:a.DATA_TYPE,nullable:a.IS_NULLABLE==="YES",pk:a.is_pk===1,comment:"",defaultValue:a.COLUMN_DEFAULT}))},async getTableData(e,r,t,n,s){var l;const a=await ae(e,r),o=Math.max(0,(n-1)*s),c=await a.request().query(`SELECT COUNT(*) AS c FROM [${t}]`),i=Number(((l=c.recordset[0])==null?void 0:l.c)??0);return{rows:(await a.request().query(`SELECT * FROM [${t}] ORDER BY (SELECT NULL) OFFSET ${o} ROWS FETCH NEXT ${s} ROWS ONLY`)).recordset.map(V),total:i}},async getAllTableData(e,r,t){return(await(await ae(e,r)).request().query(`SELECT * FROM [${t}]`)).recordset.map(V)},async execute(e,r,t){try{const s=await(t?await ae(e,t):X(e)).request().query(r);if(s.recordset&&s.recordset.length>0){const a=s.recordset.columns?Object.keys(s.recordset.columns):Object.keys(s.recordset[0]??{});return{rows:s.recordset.map(V),columns:a}}return{affectedRows:Array.isArray(s.rowsAffected)?s.rowsAffected.reduce((a,o)=>a+o,0):0}}catch(n){return{error:(n==null?void 0:n.message)??String(n)}}},async executeCancellable(e,r,t,n){try{const a=(t?await ae(e,t):X(e)).request();jt.set(n,a);try{const o=await a.query(r);if(o.recordset&&o.recordset.length>0){const c=o.recordset.columns?Object.keys(o.recordset.columns):Object.keys(o.recordset[0]??{});return{rows:o.recordset.map(V),columns:c}}return{affectedRows:Array.isArray(o.rowsAffected)?o.rowsAffected.reduce((c,i)=>c+i,0):0}}finally{jt.delete(n)}}catch(s){return{error:(s==null?void 0:s.message)??String(s)}}},async cancelQuery(e,r){const t=jt.get(r);if(!t)return{ok:!1,error:"没有匹配的运行中查询"};try{return t.cancel(),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async executeScript(e,r,t){const n=t?await ae(e,t):X(e),s=ge(r),a=[];let o=0,c=0;for(const i of s)try{const u=await n.request().query(i);u.recordset&&u.recordset.length>0?a.push({sql:i,ok:!0,rowCount:u.recordset.length}):a.push({sql:i,ok:!0,affectedRows:Array.isArray(u.rowsAffected)?u.rowsAffected.reduce((l,E)=>l+E,0):0}),o++}catch(u){a.push({sql:i,ok:!1,error:u==null?void 0:u.message}),c++}return{results:a,totalOk:o,totalFail:c}},async getCreateTableDDL(e,r,t){const n=await this.getTableColumns(e,r,t),s=n.map(o=>{let c=`  [${o.name}] ${o.type}`;return o.nullable||(c+=" NOT NULL"),o.defaultValue&&(c+=` DEFAULT ${o.defaultValue}`),c}),a=n.filter(o=>o.pk).map(o=>`[${o.name}]`);return a.length>0&&s.push(`  PRIMARY KEY (${a.join(", ")})`),`CREATE TABLE [${t}] (
-${s.join(`,
-`)}
-)`},async createDatabase(e,r){try{return await X(e).request().query(`CREATE DATABASE [${r}]`),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropDatabase(e,r){try{return await X(e).request().query(`DROP DATABASE [${r}]`),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropTable(e,r,t){try{return await(await ae(e,r)).request().query(`DROP TABLE [${t}]`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async truncateTable(e,r,t){try{return await(await ae(e,r)).request().query(`TRUNCATE TABLE [${t}]`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async dumpDatabase(e,r,t={}){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t},s=[];s.push("-- Navicat SQL Server 导出"),s.push(`-- Source: ${r}`),s.push(`-- Generated: ${new Date().toISOString()}`),s.push("");const a=await this.listTables(e,r);for(const o of a){if(s.push(`-- ----- Table: ${o.name} -----`),n.addDropTable&&s.push(`IF OBJECT_ID('[${o.name}]') IS NOT NULL DROP TABLE [${o.name}];`),n.includeStructure){const c=await this.getCreateTableDDL(e,r,o.name);s.push(c+";"),s.push("")}if(n.includeData){const c=await this.getAllTableData(e,r,o.name);if(c.length>0){const i=Object.keys(c[0]),u=i.map(l=>`[${l}]`).join(",");for(let l=0;l<c.length;l+=500){const f=c.slice(l,l+500).map(p=>"("+i.map(m=>Re(p[m])).join(",")+")").join(`,
-`);s.push(`INSERT INTO [${o.name}] (${u}) VALUES
-${f};`)}s.push("")}}}return s.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};const o=await ae(e,r);try{a==="replace"&&await o.request().query(`TRUNCATE TABLE [${t}]`);const c=n.map(u=>`[${u}]`).join(",");let i=0;for(let u=0;u<s.length;u+=200){const l=s.slice(u,u+200),E=o.transaction();await E.begin();try{for(const f of l){const p=E.request(),m=[];n.forEach((d,A)=>{p.input(`p${A}`,f[d]===void 0?null:f[d]),m.push(`@p${A}`)});const S=await p.query(`INSERT INTO [${t}] (${c}) VALUES (${m.join(",")})`);i+=Array.isArray(S.rowsAffected)?S.rowsAffected.reduce((d,A)=>d+A,0):0}await E.commit()}catch(f){throw await E.rollback(),f}}return{ok:!0,affectedRows:i}}catch(c){return{ok:!1,affectedRows:0,error:c==null?void 0:c.message}}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const o=await ae(e,r),c=Object.keys(a),i=o.request(),u=c.map((p,m)=>(i.input(`s${m}`,a[p]===void 0?null:a[p]),`[${p}] = @s${m}`)).join(", "),l=n.map((p,m)=>(i.input(`w${m}`,s[p]===void 0?null:s[p]),`[${p}] = @w${m}`)).join(" AND "),E=await i.query(`UPDATE [${t}] SET ${u} WHERE ${l}`);return{ok:!0,affectedRows:Array.isArray(E.rowsAffected)?E.rowsAffected.reduce((p,m)=>p+m,0):0}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const a=await ae(e,r);let o=0;for(const c of s){const i=a.request(),u=n.map((E,f)=>(i.input(`w${f}`,c[E]===void 0?null:c[E]),`[${E}] = @w${f}`)).join(" AND "),l=await i.query(`DELETE FROM [${t}] WHERE ${u}`);o+=Array.isArray(l.rowsAffected)?l.rowsAffected.reduce((E,f)=>E+f,0):0}return{ok:!0,affectedRows:o}}catch(a){return{ok:!1,affectedRows:0,error:a==null?void 0:a.message}}},async insertRow(e,r,t,n){var s,a;try{const o=await ae(e,r),c=Object.keys(n).filter(m=>n[m]!==void 0);if(c.length===0)return{ok:!1,affectedRows:0,error:"没有要插入的字段"};const i=o.request(),u=c.map(m=>`[${m}]`).join(","),l=[];c.forEach((m,S)=>{i.input(`v${S}`,n[m]===void 0?null:n[m]),l.push(`@v${S}`)});const E=await i.query(`INSERT INTO [${t}] (${u}) VALUES (${l.join(",")}); SELECT SCOPE_IDENTITY() AS id;`),f=Array.isArray(E.rowsAffected)?E.rowsAffected.reduce((m,S)=>m+S,0):0,p=(a=(s=E.recordset)==null?void 0:s[0])==null?void 0:a.id;return{ok:!0,affectedRows:f,insertedId:p}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async alterDatabase(e,r,t,n){try{return n&&await X(e).request().query(`ALTER DATABASE [${r}] COLLATE ${n}`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async duplicateTable(e,r,t,n,s){try{const a=await ae(e,r);return s?await a.request().query(`SELECT * INTO [${n}] FROM [${t}]`):await a.request().query(`SELECT TOP 0 * INTO [${n}] FROM [${t}]`),{ok:!0}}catch(a){return{ok:!1,error:a==null?void 0:a.message}}},async renameTable(e,r,t,n){try{return await(await ae(e,r)).request().query(`EXEC sp_rename '${t}', '${n}'`),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async maintainTable(e,r,t,n){try{const s=await ae(e,r);if(n==="analyze"||n==="optimize")return await s.request().query(`UPDATE STATISTICS [${t}]`),{ok:!0,output:"UPDATE STATISTICS 完成"};if(n==="check"){const a=await s.request().query(`DBCC CHECKTABLE('${t}')`);return{ok:!0,output:JSON.stringify(a.recordset??[])}}else return{ok:!1,output:"",error:"SQL Server 不支持 REPAIR"}}catch(s){return{ok:!1,output:"",error:s==null?void 0:s.message}}},searchInDatabase:async function(e,r,t,n={}){return tn(rn)(e,r,t,n)},async listSessions(e){return((await X(e).request().query(`
+    `);
+    return r.recordset.map((row) => ({
+      name: row.COLUMN_NAME,
+      type: row.CHARACTER_MAXIMUM_LENGTH ? `${row.DATA_TYPE}(${row.CHARACTER_MAXIMUM_LENGTH})` : row.DATA_TYPE,
+      nullable: row.IS_NULLABLE === "YES",
+      pk: row.is_pk === 1,
+      comment: "",
+      defaultValue: row.COLUMN_DEFAULT
+    }));
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    var _a;
+    const p = await getDbPool(name, db);
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const cnt = await p.request().query(`SELECT COUNT(*) AS c FROM [${table}]`);
+    const total = Number(((_a = cnt.recordset[0]) == null ? void 0 : _a.c) ?? 0);
+    const r = await p.request().query(
+      `SELECT * FROM [${table}] ORDER BY (SELECT NULL) OFFSET ${offset} ROWS FETCH NEXT ${pageSize} ROWS ONLY`
+    );
+    return { rows: r.recordset.map(serializeRow), total };
+  },
+  async getAllTableData(name, db, table) {
+    const p = await getDbPool(name, db);
+    const r = await p.request().query(`SELECT * FROM [${table}]`);
+    return r.recordset.map(serializeRow);
+  },
+  async execute(name, sqlText, db) {
+    try {
+      const p = db ? await getDbPool(name, db) : getPool$1(name);
+      const r = await p.request().query(sqlText);
+      if (r.recordset && r.recordset.length > 0) {
+        const cols = r.recordset.columns ? Object.keys(r.recordset.columns) : Object.keys(r.recordset[0] ?? {});
+        return { rows: r.recordset.map(serializeRow), columns: cols };
+      }
+      return { affectedRows: Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + b, 0) : 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeCancellable(name, sqlText, db, queryId) {
+    try {
+      const p = db ? await getDbPool(name, db) : getPool$1(name);
+      const req = p.request();
+      runningRequests.set(queryId, req);
+      try {
+        const r = await req.query(sqlText);
+        if (r.recordset && r.recordset.length > 0) {
+          const cols = r.recordset.columns ? Object.keys(r.recordset.columns) : Object.keys(r.recordset[0] ?? {});
+          return { rows: r.recordset.map(serializeRow), columns: cols };
+        }
+        return { affectedRows: Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + b, 0) : 0 };
+      } finally {
+        runningRequests.delete(queryId);
+      }
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async cancelQuery(_name, queryId) {
+    const req = runningRequests.get(queryId);
+    if (!req) return { ok: false, error: "没有匹配的运行中查询" };
+    try {
+      req.cancel();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sqlText, db) {
+    const p = db ? await getDbPool(name, db) : getPool$1(name);
+    const stmts = splitSQLStatements(sqlText);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    for (const stmt of stmts) {
+      try {
+        const r = await p.request().query(stmt);
+        if (r.recordset && r.recordset.length > 0) {
+          results.push({ sql: stmt, ok: true, rowCount: r.recordset.length });
+        } else {
+          results.push({ sql: stmt, ok: true, affectedRows: Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + b, 0) : 0 });
+        }
+        totalOk++;
+      } catch (e) {
+        results.push({ sql: stmt, ok: false, error: e == null ? void 0 : e.message });
+        totalFail++;
+      }
+    }
+    return { results, totalOk, totalFail };
+  },
+  async getCreateTableDDL(name, db, table) {
+    const cols = await this.getTableColumns(name, db, table);
+    const colDefs = cols.map((c) => {
+      let line = `  [${c.name}] ${c.type}`;
+      if (!c.nullable) line += " NOT NULL";
+      if (c.defaultValue) line += ` DEFAULT ${c.defaultValue}`;
+      return line;
+    });
+    const pks = cols.filter((c) => c.pk).map((c) => `[${c.name}]`);
+    if (pks.length > 0) colDefs.push(`  PRIMARY KEY (${pks.join(", ")})`);
+    return `CREATE TABLE [${table}] (
+${colDefs.join(",\n")}
+)`;
+  },
+  async createDatabase(name, db) {
+    try {
+      await getPool$1(name).request().query(`CREATE DATABASE [${db}]`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      await getPool$1(name).request().query(`DROP DATABASE [${db}]`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      const p = await getDbPool(name, db);
+      await p.request().query(`DROP TABLE [${table}]`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      const p = await getDbPool(name, db);
+      await p.request().query(`TRUNCATE TABLE [${table}]`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dumpDatabase(name, db, options = {}) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options };
+    const lines = [];
+    lines.push(`-- Navicat SQL Server 导出`);
+    lines.push(`-- Source: ${db}`);
+    lines.push(`-- Generated: ${(/* @__PURE__ */ new Date()).toISOString()}`);
+    lines.push(``);
+    const tables = await this.listTables(name, db);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) lines.push(`IF OBJECT_ID('[${t.name}]') IS NOT NULL DROP TABLE [${t.name}];`);
+      if (opts.includeStructure) {
+        const ddl = await this.getCreateTableDDL(name, db, t.name);
+        lines.push(ddl + ";");
+        lines.push(``);
+      }
+      if (opts.includeData) {
+        const rows = await this.getAllTableData(name, db, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          const colList = cols.map((c) => `[${c}]`).join(",");
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500);
+            const values = chunk.map((r) => "(" + cols.map((c) => escapeSqlValue(r[c])).join(",") + ")").join(",\n");
+            lines.push(`INSERT INTO [${t.name}] (${colList}) VALUES
+${values};`);
+          }
+          lines.push(``);
+        }
+      }
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    const p = await getDbPool(name, db);
+    try {
+      if (mode === "replace") await p.request().query(`TRUNCATE TABLE [${table}]`);
+      const colList = columns.map((c) => `[${c}]`).join(",");
+      let total = 0;
+      for (let i = 0; i < rows.length; i += 200) {
+        const chunk = rows.slice(i, i + 200);
+        const tx = p.transaction();
+        await tx.begin();
+        try {
+          for (const row of chunk) {
+            const req = tx.request();
+            const placeholders = [];
+            columns.forEach((c, idx) => {
+              req.input(`p${idx}`, row[c] === void 0 ? null : row[c]);
+              placeholders.push(`@p${idx}`);
+            });
+            const r = await req.query(`INSERT INTO [${table}] (${colList}) VALUES (${placeholders.join(",")})`);
+            total += Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + b, 0) : 0;
+          }
+          await tx.commit();
+        } catch (e) {
+          await tx.rollback();
+          throw e;
+        }
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async updateRow(name, db, table, pkColumns, pkValues, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const p = await getDbPool(name, db);
+      const setCols = Object.keys(changes);
+      const req = p.request();
+      const setPart = setCols.map((c, i) => {
+        req.input(`s${i}`, changes[c] === void 0 ? null : changes[c]);
+        return `[${c}] = @s${i}`;
+      }).join(", ");
+      const wherePart = pkColumns.map((c, i) => {
+        req.input(`w${i}`, pkValues[c] === void 0 ? null : pkValues[c]);
+        return `[${c}] = @w${i}`;
+      }).join(" AND ");
+      const r = await req.query(`UPDATE [${table}] SET ${setPart} WHERE ${wherePart}`);
+      const total = Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + b, 0) : 0;
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async deleteRows(name, db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const p = await getDbPool(name, db);
+      let total = 0;
+      for (const pkv of pkValuesList) {
+        const req = p.request();
+        const wherePart = pkColumns.map((c, i) => {
+          req.input(`w${i}`, pkv[c] === void 0 ? null : pkv[c]);
+          return `[${c}] = @w${i}`;
+        }).join(" AND ");
+        const r = await req.query(`DELETE FROM [${table}] WHERE ${wherePart}`);
+        total += Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + b, 0) : 0;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async insertRow(name, db, table, row) {
+    var _a, _b;
+    try {
+      const p = await getDbPool(name, db);
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      if (cols.length === 0) return { ok: false, affectedRows: 0, error: "没有要插入的字段" };
+      const req = p.request();
+      const colList = cols.map((c) => `[${c}]`).join(",");
+      const placeholders = [];
+      cols.forEach((c, i) => {
+        req.input(`v${i}`, row[c] === void 0 ? null : row[c]);
+        placeholders.push(`@v${i}`);
+      });
+      const r = await req.query(`INSERT INTO [${table}] (${colList}) VALUES (${placeholders.join(",")}); SELECT SCOPE_IDENTITY() AS id;`);
+      const total = Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + b, 0) : 0;
+      const insertedId = (_b = (_a = r.recordset) == null ? void 0 : _a[0]) == null ? void 0 : _b.id;
+      return { ok: true, affectedRows: total, insertedId };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async alterDatabase(name, db, _charset, collation) {
+    try {
+      if (collation) await getPool$1(name).request().query(`ALTER DATABASE [${db}] COLLATE ${collation}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    try {
+      const p = await getDbPool(name, db);
+      if (includeData) {
+        await p.request().query(`SELECT * INTO [${newTable}] FROM [${srcTable}]`);
+      } else {
+        await p.request().query(`SELECT TOP 0 * INTO [${newTable}] FROM [${srcTable}]`);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      const p = await getDbPool(name, db);
+      await p.request().query(`EXEC sp_rename '${oldName}', '${newName}'`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    try {
+      const p = await getDbPool(name, db);
+      if (op === "analyze" || op === "optimize") {
+        await p.request().query(`UPDATE STATISTICS [${table}]`);
+        return { ok: true, output: "UPDATE STATISTICS 完成" };
+      } else if (op === "check") {
+        const r = await p.request().query(`DBCC CHECKTABLE('${table}')`);
+        return { ok: true, output: JSON.stringify(r.recordset ?? []) };
+      } else {
+        return { ok: false, output: "", error: "SQL Server 不支持 REPAIR" };
+      }
+    } catch (e) {
+      return { ok: false, output: "", error: e == null ? void 0 : e.message };
+    }
+  },
+  searchInDatabase: async function(name, db, keyword, options = {}) {
+    return buildSearchInDatabase(MssqlDriver)(name, db, keyword, options);
+  },
+  // ===== 通用会话/进程接口 =====
+  async listSessions(name) {
+    const p = getPool$1(name);
+    const r = await p.request().query(`
       SELECT s.session_id AS id, s.login_name AS [user], s.host_name AS host,
              DB_NAME(s.database_id) AS db, r.command AS command, s.status AS state,
              DATEDIFF(SECOND, s.login_time, GETDATE()) AS duration,
@@ -328,47 +5529,3043 @@ ${f};`)}s.push("")}}}return s.join(`
       LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id
       OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t
       WHERE s.is_user_process = 1
-      ORDER BY s.session_id`)).recordset??[]).map(n=>({id:n.id,user:n.user??"",host:n.host??"",db:n.db??"",command:n.command??"",state:n.state??"",durationSec:Number(n.duration??0),sql:n.sql_text??""}))},async killSession(e,r){try{const t=Number(r);return Number.isFinite(t)?(await X(e).request().query(`KILL ${t}`),{ok:!0}):{ok:!1,error:"无效的会话 SPID"}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async serverStats(e){const r=X(e),t=[],n=[];try{const s=await r.request().query("SELECT name, value_in_use AS value, description FROM sys.configurations ORDER BY name");for(const a of s.recordset??[])t.push({name:String(a.name),value:String(a.value??""),group:"Configuration"})}catch{}try{const s=await r.request().query(`SELECT object_name, counter_name, instance_name, cntr_value
+      ORDER BY s.session_id`);
+    return (r.recordset ?? []).map((row) => ({
+      id: row.id,
+      user: row.user ?? "",
+      host: row.host ?? "",
+      db: row.db ?? "",
+      command: row.command ?? "",
+      state: row.state ?? "",
+      durationSec: Number(row.duration ?? 0),
+      sql: row.sql_text ?? ""
+    }));
+  },
+  async killSession(name, sessionId) {
+    try {
+      const id = Number(sessionId);
+      if (!Number.isFinite(id)) return { ok: false, error: "无效的会话 SPID" };
+      await getPool$1(name).request().query(`KILL ${id}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 监控：变量 + 状态 =====
+  async serverStats(name) {
+    const p = getPool$1(name);
+    const variables = [];
+    const status = [];
+    try {
+      const cfg = await p.request().query(
+        `SELECT name, value_in_use AS value, description FROM sys.configurations ORDER BY name`
+      );
+      for (const r of cfg.recordset ?? []) {
+        variables.push({ name: String(r.name), value: String(r.value ?? ""), group: "Configuration" });
+      }
+    } catch {
+    }
+    try {
+      const perf = await p.request().query(
+        `SELECT object_name, counter_name, instance_name, cntr_value
          FROM sys.dm_os_performance_counters
          WHERE object_name LIKE '%:Buffer Manager%'
             OR object_name LIKE '%:SQL Statistics%'
             OR object_name LIKE '%:General Statistics%'
-            OR object_name LIKE '%:Locks%'`);for(const a of s.recordset??[]){const o=a,c=String(o.object_name??"").replace(/^.*?:\s*/,"").trim(),i=String(o.counter_name??"").trim(),u=o.instance_name?String(o.instance_name).trim():"";n.push({name:u?`${i} [${u}]`:i,value:String(o.cntr_value??""),group:c})}}catch{}return{variables:t,status:n}},async listUsers(e){return((await X(e).request().query(`SELECT name AS user, type_desc AS plugin, is_disabled AS locked
+            OR object_name LIKE '%:Locks%'`
+      );
+      for (const r of perf.recordset ?? []) {
+        const row = r;
+        const obj = String(row.object_name ?? "").replace(/^.*?:\s*/, "").trim();
+        const cn = String(row.counter_name ?? "").trim();
+        const inst = row.instance_name ? String(row.instance_name).trim() : "";
+        status.push({
+          name: inst ? `${cn} [${inst}]` : cn,
+          value: String(row.cntr_value ?? ""),
+          group: obj
+        });
+      }
+    } catch {
+    }
+    return { variables, status };
+  },
+  // ===== 用户管理 =====
+  async listUsers(name) {
+    const p = getPool$1(name);
+    const r = await p.request().query(
+      `SELECT name AS user, type_desc AS plugin, is_disabled AS locked
        FROM sys.server_principals
        WHERE type IN ('S', 'U', 'G')
-       ORDER BY name`)).recordset??[]).map(n=>({user:String(n.user??""),plugin:String(n.plugin??""),locked:!!n.locked,superuser:!1}))},async createUser(e,r){try{const t=X(e),n=Se(r.user);if(r.password?await t.request().query(`CREATE LOGIN ${n} WITH PASSWORD = ${St(r.password)}, CHECK_POLICY = OFF`):await t.request().query(`CREATE LOGIN ${n} FROM WINDOWS`),r.superuser&&await t.request().query(`ALTER SERVER ROLE sysadmin ADD MEMBER ${n}`),r.defaultDb){const s=Se(r.defaultDb);await t.request().query(`USE ${s}; CREATE USER ${n} FOR LOGIN ${n}; ALTER ROLE db_owner ADD MEMBER ${n};`)}return{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropUser(e,r){try{const t=X(e);try{await t.request().query(`DROP LOGIN ${Se(r)}`)}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}return{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async setUserPassword(e,r,t){try{return await X(e).request().query(`ALTER LOGIN ${Se(r)} WITH PASSWORD = ${St(t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserLocked(e,r,t){try{return await X(e).request().query(`ALTER LOGIN ${Se(r)} ${t?"DISABLE":"ENABLE"}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listUserGrants(e,r){try{if(((await X(e).request().query(`SELECT name FROM sys.server_principals WHERE name = ${St(r)}`)).recordset??[]).length===0)return[];const n=[],s=await X(e).request().query(`SELECT permission_name, state_desc
+       ORDER BY name`
+    );
+    return (r.recordset ?? []).map((row) => ({
+      user: String(row.user ?? ""),
+      plugin: String(row.plugin ?? ""),
+      locked: !!row.locked,
+      // is_srvrolemember 拿不到时退化为 false；UI 不强依赖
+      superuser: false
+    }));
+  },
+  async createUser(name, opts) {
+    try {
+      const p = getPool$1(name);
+      const u = msIdent(opts.user);
+      if (opts.password) {
+        await p.request().query(
+          `CREATE LOGIN ${u} WITH PASSWORD = ${msQuote(opts.password)}, CHECK_POLICY = OFF`
+        );
+      } else {
+        await p.request().query(`CREATE LOGIN ${u} FROM WINDOWS`);
+      }
+      if (opts.superuser) {
+        await p.request().query(`ALTER SERVER ROLE sysadmin ADD MEMBER ${u}`);
+      }
+      if (opts.defaultDb) {
+        const dbU = msIdent(opts.defaultDb);
+        await p.request().query(`USE ${dbU}; CREATE USER ${u} FOR LOGIN ${u}; ALTER ROLE db_owner ADD MEMBER ${u};`);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user) {
+    try {
+      const p = getPool$1(name);
+      try {
+        await p.request().query(`DROP LOGIN ${msIdent(user)}`);
+      } catch (e) {
+        return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password) {
+    try {
+      await getPool$1(name).request().query(
+        `ALTER LOGIN ${msIdent(user)} WITH PASSWORD = ${msQuote(password)}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked(name, user, locked) {
+    try {
+      await getPool$1(name).request().query(
+        `ALTER LOGIN ${msIdent(user)} ${locked ? "DISABLE" : "ENABLE"}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user) {
+    try {
+      const r = await getPool$1(name).request().query(
+        `SELECT name FROM sys.server_principals WHERE name = ${msQuote(user)}`
+      );
+      if ((r.recordset ?? []).length === 0) return [];
+      const grants = [];
+      const r2 = await getPool$1(name).request().query(
+        `SELECT permission_name, state_desc
          FROM sys.server_permissions
-         WHERE grantee_principal_id = SUSER_ID(${St(r)})`);for(const o of s.recordset??[]){const c=o;n.push(`${c.state_desc} ${c.permission_name}`)}const a=await X(e).request().query(`SELECT r.name AS role
+         WHERE grantee_principal_id = SUSER_ID(${msQuote(user)})`
+      );
+      for (const row of r2.recordset ?? []) {
+        const x = row;
+        grants.push(`${x.state_desc} ${x.permission_name}`);
+      }
+      const r3 = await getPool$1(name).request().query(
+        `SELECT r.name AS role
          FROM sys.server_role_members m
          JOIN sys.server_principals r ON r.principal_id = m.role_principal_id
          JOIN sys.server_principals u ON u.principal_id = m.member_principal_id
-         WHERE u.name = ${St(r)}`);for(const o of a.recordset??[])n.push(`MEMBER OF ${o.role}`);return n}catch(t){return[`-- 无法读取授权: ${(t==null?void 0:t.message)??t}`]}},async grantPrivileges(e,r){try{const t=r.privileges==="ALL"?"CONTROL":r.privileges.map(a=>a.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=Se(r.user),s=r.table?`OBJECT::${r.db?Se(r.db)+".dbo.":""}${Se(r.table)}`:r.db?`DATABASE::${Se(r.db)}`:"SERVER";return await X(e).request().query(`GRANT ${t} ON ${s} TO ${n}${r.withGrantOption?" WITH GRANT OPTION":""}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=r.privileges==="ALL"?"CONTROL":r.privileges.map(a=>a.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=Se(r.user),s=r.table?`OBJECT::${r.db?Se(r.db)+".dbo.":""}${Se(r.table)}`:r.db?`DATABASE::${Se(r.db)}`:"SERVER";return await X(e).request().query(`REVOKE ${t} ON ${s} FROM ${n}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}}};function Se(e){return"["+String(e).replace(/]/g,"]]")+"]"}function St(e){return`'${String(e).replace(/'/g,"''")}'`}async function Jn(){for(const[e,r]of Qe.entries()){try{await r.close()}catch{}Qe.delete(e)}for(const[e,r]of pt.entries()){try{await r.close()}catch{}pt.delete(e)}Bt.clear()}const se=K.BSON.EJSON,Je=new Map,lr=new Map,Pe=new Map;function _r(e){const r=e.user?`${encodeURIComponent(e.user)}:${encodeURIComponent(e.password)}@`:"",t=e.user?"?authSource=admin":"";return`mongodb://${r}${e.host}:${e.port}/${t}`}function Cr(e){var n,s;const r=$e(e.ssl,e.host);if(!r)return{};const t={tls:!0,tlsAllowInvalidCertificates:!r.rejectUnauthorized};return typeof((n=e.ssl)==null?void 0:n.ca)=="string"&&e.ssl.ca.trim()&&!/-----BEGIN/.test(e.ssl.ca)&&(t.tlsCAFile=e.ssl.ca.trim()),typeof((s=e.ssl)==null?void 0:s.cert)=="string"&&e.ssl.cert.trim()&&!/-----BEGIN/.test(e.ssl.cert)&&(t.tlsCertificateKeyFile=e.ssl.cert.trim()),t}function x(e){const r=Je.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function It(e){var r;if(e==null)return null;if(e instanceof K.ObjectId)return`ObjectId("${e.toHexString()}")`;if(e instanceof Date)return`ISODate("${e.toISOString()}")`;if(e instanceof K.Decimal128)return`NumberDecimal("${e.toString()}")`;if(e instanceof K.Long)return`NumberLong("${e.toString()}")`;if(e instanceof K.Int32||e instanceof K.Double)return Number(e.valueOf());if(e instanceof K.Timestamp)return`Timestamp(${e.t}, ${e.i})`;if(e instanceof K.Binary){const t=e.buffer??((r=e.value)==null?void 0:r.call(e))??Buffer.alloc(0),n=Buffer.isBuffer(t)?t.toString("hex"):Buffer.from(t).toString("hex");return`BinData(${e.sub_type??0}, "${n}")`}if(Buffer.isBuffer(e))return`BinData(0, "${e.toString("hex")}")`;if(typeof e=="bigint")return e.toString();if(Array.isArray(e)||typeof e=="object"&&e!==null)try{return se.stringify(e,{relaxed:!0})}catch{return JSON.stringify(e)}return e}function de(e){const r={};for(const[t,n]of Object.entries(e))r[t]=It(n);return r}function Rt(e){if(typeof e!="string")return e;const r=e.trim();if(!r)return e;let t;if(t=/^ObjectId\(\s*['"]([0-9a-fA-F]{24})['"]\s*\)$/.exec(r))return new K.ObjectId(t[1]);if(t=/^ISODate\(\s*['"]([^'"]+)['"]\s*\)$/.exec(r)){const n=new Date(t[1]);return Number.isNaN(n.getTime())?r:n}if(t=/^NumberDecimal\(\s*['"]([^'"]+)['"]\s*\)$/.exec(r))try{return K.Decimal128.fromString(t[1])}catch{return r}if(t=/^NumberLong\(\s*['"]?(-?\d+)['"]?\s*\)$/.exec(r))try{return K.Long.fromString(t[1])}catch{return r}if(t=/^BinData\(\s*(\d+)\s*,\s*['"]([0-9a-fA-F]*)['"]\s*\)$/.exec(r))return new K.Binary(Buffer.from(t[2],"hex"),Number(t[1]));if(/^[0-9a-fA-F]{24}$/.test(r))return new K.ObjectId(r);if(/^[[{]/.test(r))try{return se.parse(r,{relaxed:!0})}catch{}return e}function zn(e){const r={};for(const[t,n]of Object.entries(e)){if(n==null){r[t]=n;continue}if(typeof n=="object"){r[t]=n;continue}r[t]=Rt(n)}return r}function Xn(e){return e==null?"null":e instanceof K.ObjectId?"objectId":e instanceof Date?"date":e instanceof K.Decimal128?"decimal":e instanceof K.Long?"long":e instanceof K.Int32?"int":e instanceof K.Double?"double":e instanceof K.Timestamp?"timestamp":e instanceof K.Binary||Buffer.isBuffer(e)?"binary":Array.isArray(e)?"array":typeof e=="string"?"string":typeof e=="boolean"?"bool":typeof e=="number"?Number.isInteger(e)?"int":"double":typeof e=="bigint"?"long":typeof e=="object"?"object":typeof e}function Zn(e){const r=e.trim().replace(/;\s*$/,"");if(!r.startsWith("db")||r==="db"||r==="db.")return null;if(/^db\.(adminCommand|runCommand|getCollectionNames|stats|version)\b/.test(r)){const o=/^db\.(\w+)\((.*)\)\s*$/s.exec(r);if(o)return{collection:"__db__",chain:[{method:o[1],argsText:o[2]}],isDbCommand:!0}}let t=3;if(r[2]!==".")return null;let n=t;for(;n<r.length&&r[n]!==".";)n++;if(n>=r.length)return null;const s=r.slice(t,n);if(!s)return null;t=n;const a=[];for(;t<r.length;){if(r[t]!==".")return null;t++;let o=t;for(;o<r.length&&/[A-Za-z0-9_$]/.test(r[o]);)o++;if(o===t)return null;const c=r.slice(t,o);if(t=o,r[t]!=="(")return null;const i=t;let u=0,l=!1,E=!1,f=!1,p=!1;for(;t<r.length;){const S=r[t];if(p){p=!1,t++;continue}if(S==="\\"){p=!0,t++;continue}if(l){S==="'"&&(l=!1),t++;continue}if(E){S==='"'&&(E=!1),t++;continue}if(f){S==="`"&&(f=!1),t++;continue}if(S==="'"){l=!0,t++;continue}if(S==='"'){E=!0,t++;continue}if(S==="`"){f=!0,t++;continue}if(S==="("){u++,t++;continue}if(S===")"){if(u--,t++,u===0)break;continue}t++}if(u!==0)return null;const m=r.slice(i+1,t-1);a.push({method:c,argsText:m})}return a.length===0?null:{collection:s,chain:a}}function Gt(e){const r=e.trim();if(!r)return[];const t=nn(r);try{const n=se.parse(`[${t}]`,{relaxed:!0});return Array.isArray(n)?n:[n]}catch(n){throw new Error(`参数解析失败: ${(n==null?void 0:n.message)??n}（应为 JSON / EJSON）`)}}function nn(e){let r="",t=!1,n=!1,s=!1,a=!1;for(let o=0;o<e.length;o++){const c=e[o];if(a){r+=c,a=!1;continue}if(c==="\\"){r+=c,a=!0;continue}if(t){r+=c,c==="'"&&(t=!1);continue}if(n){r+=c,c==='"'&&(n=!1);continue}if(s){r+=c,c==="`"&&(s=!1);continue}if(c==="'"){t=!0,r+='"';continue}if(c==='"'){n=!0,r+=c;continue}if(c==="`"){s=!0,r+=c;continue}if(c==="{"||c===","){r+=c;let i=o+1;for(;i<e.length&&/\s/.test(e[i]);)r+=e[i],i++;if(i<e.length&&/[A-Za-z_$]/.test(e[i])){let u=i;for(;u<e.length&&/[A-Za-z0-9_$]/.test(e[u]);)u++;let l=u;for(;l<e.length&&/\s/.test(e[l]);)l++;if(l<e.length&&e[l]===":"){const E=e.slice(i,u);r+=`"${E}"`,o=u-1;continue}}continue}r+=c}return r}const sn={type:"MongoDB",async test(e){const r=new K.MongoClient(_r(e),{serverSelectionTimeoutMS:5e3,...Cr(e)});try{return await r.connect(),await r.db().command({ping:1}),await r.close(),{ok:!0}}catch(t){try{await r.close()}catch{}return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){if(Je.has(e.name))return{ok:!0};try{const r=new K.MongoClient(_r(e),{serverSelectionTimeoutMS:5e3,...Cr(e)});return await r.connect(),await r.db().command({ping:1}),Je.set(e.name,r),lr.set(e.name,e),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=Je.get(e);if(r){try{await r.close()}catch{}Je.delete(e)}lr.delete(e);for(const[t,n]of Array.from(Pe.entries()))n.connName===e&&Pe.delete(t)},async listDatabases(e){return(await x(e).db().admin().listDatabases()).databases.map(n=>n.name).sort()},async listTables(e,r){var a;const t=x(e),n=await t.db(r).listCollections({},{nameOnly:!1}).toArray(),s=[];for(const o of n){if(o.type==="view")continue;let c=0,i="collection";const u=o.options??{};u.capped&&(i="capped"),u.timeseries&&(i="timeseries"),u.viewOn&&(i="view");try{c=await t.db(r).collection(o.name).estimatedDocumentCount()}catch{}const l=[];u.capped&&l.push(`capped: max=${u.max??"-"} size=${u.size??"-"}B`),(a=u.timeseries)!=null&&a.timeField&&l.push(`timeseries(timeField=${u.timeseries.timeField})`),u.validator&&l.push("schema validator"),s.push({name:o.name,rows:c,engine:`MongoDB · ${i}`,comment:l.join(" · ")})}return s.sort((o,c)=>o.name.localeCompare(c.name))},async listViews(e,r){return(await x(e).db(r).listCollections({type:"view"}).toArray()).map(s=>s.name).sort()},async listFunctions(){return{functions:[],procedures:[]}},async listSequences(){return[]},async listMaterializedViews(){return[]},async listSynonyms(){return[]},async listPartitions(){return[]},async listTriggers(e,r){return[]},async getTableColumns(e,r,t){const s=x(e).db(r).collection(t);let a=[];try{a=await s.indexes()}catch{}const o=new Set;for(const l of a)if(l.unique)for(const E of Object.keys(l.key??{}))o.add(E);let c=[];try{c=await s.find({},{limit:200}).toArray()}catch{}const i=new Map;for(let l=0;l<c.length;l++)for(const[E,f]of Object.entries(c[l])){const p=i.get(E)??{types:new Set,nullCount:0,total:0,firstSeen:l};p.total++,f==null&&p.nullCount++,p.types.add(Xn(f)),i.set(E,p)}return Array.from(i.entries()).sort((l,E)=>l[0]==="_id"?-1:E[0]==="_id"?1:l[1].firstSeen-E[1].firstSeen).map(([l,E])=>{const f=Array.from(E.types).sort(),p=f.length===0?"mixed":f.join("|"),m=E.total===0?!0:E.nullCount>0||E.total<c.length;return{name:l,type:p,nullable:l==="_id"?!1:m,pk:l==="_id",comment:c.length===0?"(空集合，无样本)":o.has(l)?`存在唯一索引 · 抽样 ${E.total}/${c.length}`:`抽样 ${E.total}/${c.length}`}})},async getTableIndexes(e,r,t){const n=x(e);try{return(await n.db(r).collection(t).indexes()).map(a=>{const o=Object.entries(a.key??{}),c=o.map(([l,E])=>`${l}${typeof E=="number"?`:${E}`:`:${E}`}`),i=o.map(l=>l[1]);let u="BTREE";return i.includes("text")?u="TEXT":i.includes("hashed")?u="HASH":(i.includes("2d")||i.includes("2dsphere"))&&(u="GEO"),{name:String(a.name??"?"),type:u,method:u,columns:c,unique:!!a.unique,comment:[a.sparse?"sparse":"",a.partialFilterExpression?"partial":"",a.expireAfterSeconds!==void 0?`TTL=${a.expireAfterSeconds}s`:"",a.background?"background":""].filter(Boolean).join(" · ")}})}catch{return[]}},async getTableForeignKeys(){return[]},async getTableData(e,r,t,n,s){const o=x(e).db(r).collection(t);let c=0;try{c=await o.estimatedDocumentCount()}catch{}const i=Math.max(0,(n-1)*s);return{rows:(await o.find({},{skip:i,limit:s,sort:{_id:1}}).toArray()).map(l=>de(l)),total:c}},async getAllTableData(e,r,t){return(await x(e).db(r).collection(t).find({},{sort:{_id:1}}).toArray()).map(a=>de(a))},async execute(e,r,t){return Yt(e,r,t)},async executeScript(e,r,t){var c;const n=ts(r),s=[];let a=0,o=0;for(const i of n)try{const u=await Yt(e,i,t);u.error?(s.push({sql:i,ok:!1,error:u.error}),o++):(s.push({sql:i,ok:!0,rowCount:((c=u.rows)==null?void 0:c.length)??0,affectedRows:u.affectedRows}),a++)}catch(u){s.push({sql:i,ok:!1,error:(u==null?void 0:u.message)??String(u)}),o++}return{results:s,totalOk:a,totalFail:o}},async executeCancellable(e,r,t,n){const a=x(e).startSession();Pe.set(n,{connName:e,session:a});try{return await Yt(e,r,t,a)}finally{Pe.delete(n);try{await a.endSession()}catch{}}},async cancelQuery(e,r){const t=Pe.get(r);if(!t)return{ok:!1,error:"查询已结束或不存在"};try{try{await t.session.abortTransaction()}catch{}try{await t.session.endSession()}catch{}return Pe.delete(r),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async getCreateTableDDL(e,r,t){return Vt(e,r,t)},async getObjectDDL(e,r,t,n){return t==="TABLE"||t==="VIEW"||t==="MATERIALIZED_VIEW"?Vt(e,r,n):`// MongoDB 不支持对象类型: ${t}`},async createDatabase(e,r){try{const t=x(e);return await t.db(r).createCollection("__navicat_init__"),await t.db(r).collection("__navicat_init__").drop(),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropDatabase(e,r){try{return await x(e).db(r).dropDatabase(),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropTable(e,r,t){try{return await x(e).db(r).collection(t).drop(),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async truncateTable(e,r,t){try{return await x(e).db(r).collection(t).deleteMany({}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dumpDatabase(e,r,t){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t??{}},s=x(e),a=await this.listTables(e,r),o=[];o.push("// Navicat MongoDB 导出 (mongosh 脚本)"),o.push(`// Database: ${r}`),o.push(`// Generated: ${new Date().toISOString()}`),o.push(`// 用法: mongosh "<connection>/${r}" --file dump.mongo.js`),o.push(""),o.push(`use("${qe(r)}");`),o.push("");for(const c of a){if(o.push(`// ===== Collection: ${c.name} =====`),n.addDropTable&&o.push(`db.${c.name}.drop();`),n.includeStructure){const i=await Vt(e,r,c.name);o.push(i.replace(/^\/\/ Navicat .*$/m,"").trim()),o.push("")}if(n.includeData){const i=await s.db(r).collection(c.name).find().toArray();if(i.length>0)for(let u=0;u<i.length;u+=500){const l=i.slice(u,u+500);o.push(`db.${c.name}.insertMany(${se.stringify(l,{relaxed:!0})});`)}else o.push(`// (空集合 ${c.name})`);o.push("")}}return o.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};try{const c=x(e).db(r).collection(t);a==="replace"&&await c.deleteMany({});const i=s.map(l=>{const E={};for(const f of n){if(l[f]===void 0)continue;const p=Rt(l[f]);p===null&&f==="_id"||(E[f]=p)}return E});if(a==="update"){let l=0;for(const E of i){const f=E._id;if(f===void 0)await c.insertOne(E),l++;else{const p=await c.replaceOne({_id:f},E,{upsert:!0});l+=(p.modifiedCount??0)+(p.upsertedCount??0)}}return{ok:!0,affectedRows:l}}return{ok:!0,affectedRows:(await c.insertMany(i,{ordered:a!=="copy"})).insertedCount}}catch(o){return{ok:!1,affectedRows:0,error:(o==null?void 0:o.message)??String(o)}}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};try{const c=x(e).db(r).collection(t),i=Lr(n,s),u={...a};delete u._id;const l=zn(u),E=await c.updateOne(i,{$set:l});return E.matchedCount===0?{ok:!1,affectedRows:0,error:"没有文档与主键匹配（可能已被删除）"}:{ok:!0,affectedRows:E.modifiedCount}}catch(o){return{ok:!1,affectedRows:0,error:(o==null?void 0:o.message)??String(o)}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};try{const o=x(e).db(r).collection(t),c=s.map(u=>Lr(n,u));return{ok:!0,affectedRows:(await o.deleteMany({$or:c})).deletedCount}}catch(a){return{ok:!1,affectedRows:0,error:(a==null?void 0:a.message)??String(a)}}},async insertRow(e,r,t,n){try{const a=x(e).db(r).collection(t),o={};for(const[i,u]of Object.entries(n))u!==void 0&&(i==="_id"&&(u===null||u==="")||(o[i]=Rt(u)));const c=await a.insertOne(o);return{ok:!0,affectedRows:c.acknowledged?1:0,insertedId:c.insertedId instanceof K.ObjectId?c.insertedId.toHexString():String(c.insertedId)}}catch(s){return{ok:!1,affectedRows:0,error:(s==null?void 0:s.message)??String(s)}}},async alterDatabase(){return{ok:!1,error:"MongoDB 不支持库级字符集修改"}},async duplicateTable(e,r,t,n,s){var a;try{const o=x(e),i=((a=(await o.db(r).listCollections({name:t},{nameOnly:!1}).toArray())[0])==null?void 0:a.options)??{},u={};for(const l of["capped","size","max","storageEngine","validator","validationLevel","validationAction","collation","expireAfterSeconds","timeseries"])i[l]!==void 0&&(u[l]=i[l]);await o.db(r).createCollection(n,u);try{const E=(await o.db(r).collection(t).indexes()).filter(f=>f.name!=="_id_").map(f=>({key:f.key,name:f.name,unique:f.unique,sparse:f.sparse,partialFilterExpression:f.partialFilterExpression,expireAfterSeconds:f.expireAfterSeconds,collation:f.collation}));E.length>0&&await o.db(r).collection(n).createIndexes(E)}catch{}return s&&await o.db(r).collection(t).aggregate([{$merge:{into:n,whenMatched:"replace"}}]).toArray(),{ok:!0}}catch(o){return{ok:!1,error:(o==null?void 0:o.message)??String(o)}}},async renameTable(e,r,t,n){try{return await x(e).db(r).collection(t).rename(n),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async maintainTable(e,r,t,n){try{const s=x(e);if(n==="analyze"){const a=await s.db(r).command({collStats:t});return{ok:!0,output:se.stringify(a,{relaxed:!0})}}else if(n==="optimize")try{const a=await s.db(r).command({compact:t,force:!0});return{ok:!0,output:`compact ok
-${se.stringify(a,{relaxed:!0})}`}}catch(a){return{ok:!1,output:"",error:`compact 失败: ${(a==null?void 0:a.message)??a}（副本集成员请在 secondary 上手动执行）`}}else if(n==="repair"){const a=await s.db(r).command({reIndex:t});return{ok:!0,output:`reIndex ok
-${se.stringify(a,{relaxed:!0})}`}}else if(n==="check"){const a=await s.db(r).command({validate:t,full:!1});return{ok:!0,output:se.stringify(a,{relaxed:!0})}}return{ok:!1,output:"",error:"未知操作"}}catch(s){return{ok:!1,output:"",error:(s==null?void 0:s.message)??String(s)}}},async searchInDatabase(e,r,t,n){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n??{}},a=[],o=[];if(!t)return{objects:a,rows:o};try{const c=x(e),i=await c.db(r).listCollections().toArray();if(s.searchObjectNames)for(const u of i){const l=s.caseSensitive?u.name:u.name.toLowerCase(),E=s.caseSensitive?t:t.toLowerCase();l.includes(E)&&a.push({type:"table",name:u.name,table:u.name})}if(s.searchData){const u=t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),l=s.caseSensitive?"":"i";for(const E of i)if(E.type!=="view")try{const f=await c.db(r).collection(E.name).find().limit(50).toArray(),p=rs(f);if(p.length===0)continue;const m=p.map(d=>({[d]:{$regex:u,$options:l}})),S=await c.db(r).collection(E.name).find({$or:m},{limit:200}).toArray();for(const d of S){for(const A of p){const T=d[A];typeof T=="string"&&(s.caseSensitive?T:T.toLowerCase()).includes(s.caseSensitive?t:t.toLowerCase())&&o.push({table:E.name,column:A,value:T.slice(0,200),pk:{_id:d._id instanceof K.ObjectId?d._id.toHexString():String(d._id)}})}if(o.length>=500)break}if(o.length>=500)break}catch{}}}catch{}return{objects:a,rows:o}},async listSessions(e){const r=x(e);try{const t=await r.db("admin").command({currentOp:1,$all:!0});return((t==null?void 0:t.inprog)??[]).map(s=>{var a,o;return{id:s.opid??s.client??s.connectionId??"unknown",user:((o=(a=s.effectiveUsers)==null?void 0:a[0])==null?void 0:o.user)??"",host:s.client??"",db:s.ns??"",command:typeof s.op=="string"?s.op:"op",state:s.waitingForLock?"waiting":"running",durationSec:typeof s.secs_running=="number"?s.secs_running:0,sql:s.command?se.stringify(s.command,{relaxed:!0}).slice(0,500):""}})}catch{return[]}},async killSession(e,r){const t=x(e);try{const n=Number(r);return Number.isFinite(n)?(await t.db("admin").command({killOp:1,op:n}),{ok:!0}):{ok:!1,error:"无效的 opid"}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async serverStats(e){const r=x(e),t=[],n=[];try{const s=await r.db("admin").command({buildInfo:1});for(const a of["version","gitVersion","sysInfo","maxBsonObjectSize","storageEngines","modules","allocator","javascriptEngine","bits","debug","openssl"])s[a]!==void 0&&t.push({name:a,value:Tt(s[a]),group:"BuildInfo"})}catch{}try{const s=await r.db("admin").command({getParameter:"*"}).catch(()=>({}));for(const[a,o]of Object.entries(s))a==="ok"||a==="$clusterTime"||a==="operationTime"||t.push({name:a,value:Tt(o),group:"Parameter"})}catch{}try{const s=await r.db("admin").command({hostInfo:1});Fe(s.system??{},"","HostInfo.system",t),Fe(s.os??{},"","HostInfo.os",t),Fe(s.extra??{},"","HostInfo.extra",t)}catch{}try{const s=await r.db("admin").command({serverStatus:1});for(const a of["connections","opcounters","opcountersRepl","network","mem","globalLock","locks","wiredTiger","metrics","transactions","tcmalloc","extra_info","asserts","flowControl"])s!=null&&s[a]&&typeof s[a]=="object"&&Fe(s[a],"",a,n);for(const a of["host","version","process","pid","uptime","uptimeMillis","localTime"])(s==null?void 0:s[a])!==void 0&&n.push({name:a,value:Tt(s[a]),group:"general"})}catch{}try{const s=await r.db("admin").command({replSetGetStatus:1});Fe(s,"","ReplicaSet",n)}catch{}try{const s=await r.db("admin").command({getShardMap:1});Fe(s,"","Sharding",n)}catch{}return{variables:t,status:n}},async listUsers(e,r){const t=x(e);try{const n=r??"admin";return((await t.db(n).command({usersInfo:1})).users??[]).map(a=>({user:String(a.user??""),host:String(a.db??n),plugin:Array.isArray(a.mechanisms)?a.mechanisms.join(","):"SCRAM",locked:!1,superuser:Array.isArray(a.roles)&&a.roles.some(o=>o.role==="root"||o.role==="userAdminAnyDatabase"||o.role==="dbOwner"),comment:Array.isArray(a.roles)?a.roles.map(o=>`${o.role}@${o.db}`).join(", "):""}))}catch{return[]}},async createUser(e,r){const t=x(e);try{const n=r.defaultDb??"admin",s=r.superuser?[{role:"root",db:"admin"}]:[{role:"readWrite",db:n}];return await t.db(n).command({createUser:r.user,pwd:r.password??r.user,roles:s}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dropUser(e,r,t){const n=x(e);try{return await n.db(t||"admin").command({dropUser:r}),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async setUserPassword(e,r,t,n){const s=x(e);try{return await s.db(n||"admin").command({updateUser:r,pwd:t}),{ok:!0}}catch(a){return{ok:!1,error:(a==null?void 0:a.message)??String(a)}}},async setUserLocked(){return{ok:!1,error:"MongoDB 没有原生 LOCK 概念，请改密 / DROP 用户后重建"}},async listUserGrants(e,r,t){const n=x(e);try{const a=((await n.db(t||"admin").command({usersInfo:{user:r,db:t||"admin"},showPrivileges:!0})).users??[])[0];if(!a)return[];const o=[];for(const c of a.roles??[])o.push(`ROLE ${c.role} ON ${c.db}`);for(const c of a.inheritedPrivileges??[]){const i=c.resource?Tt(c.resource):"?",u=(c.actions??[]).join(",");o.push(`PRIV ${u} ON ${i}`)}return o}catch{return[]}},async grantPrivileges(e,r){const t=x(e);try{const n=r.db||"admin",s=r.privileges==="ALL"?"dbOwner":r.privileges.every(a=>a.toUpperCase()==="SELECT")?"read":"readWrite";return await t.db(n).command({grantRolesToUser:r.user,roles:[{role:s,db:n}]}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async revokePrivileges(e,r){const t=x(e);try{const n=r.db||"admin",s=r.privileges==="ALL"?"dbOwner":r.privileges.every(a=>a.toUpperCase()==="SELECT")?"read":"readWrite";return await t.db(n).command({revokeRolesFromUser:r.user,roles:[{role:s,db:n}]}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}}};function Lr(e,r){const t={};if(e.length===0)return r._id!==void 0&&(t._id=Rt(r._id)),t;for(const n of e){const s=r[n];t[n]=n==="_id"?Rt(s):s}return t}async function Yt(e,r,t,n){const s=x(e),a=(r??"").trim().replace(/;\s*$/,"");if(!a)return{rows:[]};if(a.startsWith("{"))try{const c=se.parse(nn(a),{relaxed:!0}),i=await s.db(t??"admin").command(c,{session:n});return{rows:[de(i)]}}catch(c){return{error:`命令执行失败: ${(c==null?void 0:c.message)??c}`}}const o=Zn(a);if(!o)return{error:'MongoDB 命令解析失败：请输入 JSON（如 {"ping":1}）或 mongosh 风格调用（如 db.coll.find({}).limit(10)）'};try{return await es(s,t,o,n)}catch(c){return{error:(c==null?void 0:c.message)??String(c)}}}async function es(e,r,t,n){const s=r??"admin";if(t.isDbCommand){const S=t.chain[0],d=Gt(S.argsText);if(S.method==="adminCommand"){const A=await e.db("admin").command(d[0],{session:n});return{rows:[de(A)]}}if(S.method==="runCommand"){const A=await e.db(s).command(d[0],{session:n});return{rows:[de(A)]}}if(S.method==="getCollectionNames")return{rows:(await e.db(s).listCollections().toArray()).map(T=>({name:T.name,type:T.type}))};if(S.method==="stats"){const A=await e.db(s).command({dbStats:1},{session:n});return{rows:[de(A)]}}return S.method==="version"?{rows:[{version:(await e.db("admin").command({buildInfo:1},{session:n})).version}]}:{error:`不支持的 db.${S.method}(...) 调用`}}const a=e.db(s).collection(t.collection),o=t.chain[0],c=Gt(o.argsText),i=t.chain.slice(1);let u,l,E,f,p=!1,m;for(const S of i){const d=Gt(S.argsText);if(S.method==="limit")u=Number(d[0]);else if(S.method==="skip")l=Number(d[0]);else if(S.method==="sort")E=d[0];else if(S.method==="project"||S.method==="projection")f=d[0];else if(S.method==="count"||S.method==="size")p=!0;else if(S.method==="explain")m=d[0]==="executionStats"?"executionStats":"queryPlanner";else if(!(S.method==="toArray"||S.method==="forEach"||S.method==="pretty"||S.method==="next"))throw new Error(`不支持的 cursor 修饰符: ${S.method}`)}switch(o.method){case"find":{const S=c[0]??{},d=c[1]??f;let A=a.find(S,{projection:d,session:n});if(E&&(A=A.sort(E)),l&&(A=A.skip(l)),u&&(A=A.limit(u)),m){const y=await A.explain(m);return{rows:[de(y)]}}return p?{rows:[{count:await a.countDocuments(S,{session:n})}]}:{rows:(await A.toArray()).map(y=>de(y))}}case"findOne":{const S=c[0]??{},d=c[1]??f,A=await a.findOne(S,{projection:d,session:n});return{rows:A?[de(A)]:[]}}case"count":case"countDocuments":{const S=c[0]??{};return{rows:[{count:await a.countDocuments(S,{session:n})}]}}case"estimatedDocumentCount":return{rows:[{count:await a.estimatedDocumentCount()}]};case"distinct":{const S=String(c[0]),d=c[1]??{};return{rows:(await a.distinct(S,d,{session:n})).map((T,y)=>({"#":y+1,value:It(T)}))}}case"aggregate":{const S=c[0]??[];return{rows:(await a.aggregate(S,{session:n,allowDiskUse:!0}).toArray()).map(A=>de(A))}}case"insertOne":{const S=c[0],d=await a.insertOne(S,{session:n});return{rows:[{acknowledged:d.acknowledged,insertedId:It(d.insertedId)}],affectedRows:1}}case"insertMany":{const S=c[0],d=await a.insertMany(S,{session:n});return{rows:[{acknowledged:d.acknowledged,insertedCount:d.insertedCount}],affectedRows:d.insertedCount}}case"updateOne":{const S=c[0],d=c[1],A=c[2]??{},T=await a.updateOne(S,d,{...A,session:n});return{rows:[{matchedCount:T.matchedCount,modifiedCount:T.modifiedCount,upsertedCount:T.upsertedCount,upsertedId:T.upsertedId?It(T.upsertedId):null}],affectedRows:T.modifiedCount}}case"updateMany":{const S=c[0],d=c[1],A=c[2]??{},T=await a.updateMany(S,d,{...A,session:n});return{rows:[{matchedCount:T.matchedCount,modifiedCount:T.modifiedCount,upsertedCount:T.upsertedCount}],affectedRows:T.modifiedCount}}case"replaceOne":{const S=c[0],d=c[1],A=c[2]??{},T=await a.replaceOne(S,d,{...A,session:n});return{rows:[{matchedCount:T.matchedCount,modifiedCount:T.modifiedCount,upsertedCount:T.upsertedCount}],affectedRows:T.modifiedCount}}case"deleteOne":{const S=c[0],d=await a.deleteOne(S,{session:n});return{rows:[{deletedCount:d.deletedCount}],affectedRows:d.deletedCount}}case"deleteMany":case"remove":{const S=c[0]??{},d=await a.deleteMany(S,{session:n});return{rows:[{deletedCount:d.deletedCount}],affectedRows:d.deletedCount}}case"createIndex":{const S=c[0],d=c[1]??{};return{rows:[{createdIndex:await a.createIndex(S,d)}]}}case"createIndexes":{const S=c[0];return{rows:(await a.createIndexes(S)).map((A,T)=>({"#":T+1,name:A}))}}case"dropIndex":{const S=await a.dropIndex(String(c[0]));return{rows:[de(S)]}}case"dropIndexes":{const S=await a.dropIndexes();return{rows:[de(S)]}}case"getIndexes":case"indexes":return{rows:(await a.indexes()).map(d=>de(d))};case"stats":{const S=await e.db(s).command({collStats:t.collection});return{rows:[de(S)]}}case"drop":return{rows:[{dropped:await a.drop()}]};case"renameCollection":{const S=String(c[0]);return await a.rename(S),{rows:[{ok:1,renamedTo:S}]}}case"bulkWrite":{const S=c[0],d=await a.bulkWrite(S,{session:n});return{rows:[{insertedCount:d.insertedCount,matchedCount:d.matchedCount,modifiedCount:d.modifiedCount,deletedCount:d.deletedCount,upsertedCount:d.upsertedCount}],affectedRows:(d.modifiedCount??0)+(d.insertedCount??0)+(d.deletedCount??0)+(d.upsertedCount??0)}}default:throw new Error(`不支持的方法: ${o.method}`)}}function ts(e){const r=[];let t="",n=!1,s=!1,a=!1,o=!1,c=0;for(let u=0;u<e.length;u++){const l=e[u];if(o){t+=l,o=!1;continue}if(l==="\\"){t+=l,o=!0;continue}if(n){t+=l,l==="'"&&(n=!1);continue}if(s){t+=l,l==='"'&&(s=!1);continue}if(a){t+=l,l==="`"&&(a=!1);continue}if(l==="'"){n=!0,t+=l;continue}if(l==='"'){s=!0,t+=l;continue}if(l==="`"){a=!0,t+=l;continue}if(l==="{"||l==="["||l==="("){c++,t+=l;continue}if(l==="}"||l==="]"||l===")"){c--,t+=l;continue}if(l===";"&&c===0){const E=t.trim();E&&r.push(E),t="";continue}t+=l}const i=t.trim();if(i)for(const u of i.split(/\n(?=db\.|use\b|\{)/)){const l=u.trim();l&&r.push(l)}return r}async function Vt(e,r,t){try{const n=x(e),s=await n.db(r).listCollections({name:t},{nameOnly:!1}).toArray();if(s.length===0)return`// 集合不存在: ${r}.${t}`;const a=s[0],o=a.options??{},c=[];c.push("// Navicat MongoDB DDL"),c.push(`// Database:   ${r}`),c.push(`// Collection: ${t}`),c.push(`// Type:       ${a.type??"collection"}`),c.push(""),c.push(`use("${qe(r)}");`),c.push(""),a.type==="view"&&o.viewOn?c.push(`db.createView(${se.stringify({name:t},{relaxed:!0})}, ${qe(o.viewOn)}, ${se.stringify(o.pipeline??[],{relaxed:!0})});`):o.timeseries?c.push(`db.createCollection(${qe(t)}, ${se.stringify({timeseries:o.timeseries,expireAfterSeconds:o.expireAfterSeconds},{relaxed:!0})});`):o.capped?c.push(`db.createCollection(${qe(t)}, ${se.stringify({capped:!0,size:o.size,max:o.max},{relaxed:!0})});`):o.validator?c.push(`db.createCollection(${qe(t)}, ${se.stringify({validator:o.validator,validationLevel:o.validationLevel,validationAction:o.validationAction},{relaxed:!0})});`):c.push(`db.createCollection(${qe(t)});`),c.push("");try{const u=(await n.db(r).collection(t).indexes()).filter(l=>l.name!=="_id_");if(u.length>0){c.push(`// ----- Indexes (${u.length}) -----`);for(const l of u){const E={name:l.name,unique:l.unique,sparse:l.sparse,partialFilterExpression:l.partialFilterExpression,expireAfterSeconds:l.expireAfterSeconds,collation:l.collation};for(const f of Object.keys(E))E[f]===void 0&&delete E[f];c.push(`db.${t}.createIndex(${se.stringify(l.key,{relaxed:!0})}, ${se.stringify(E,{relaxed:!0})});`)}c.push("")}}catch{}try{const i=await sn.getTableColumns(e,r,t);if(i.length>0){c.push("// ----- Inferred fields (sampled) -----");for(const l of i)c.push(`//   ${l.pk?"*":" "} ${l.name.padEnd(24)} ${l.type.padEnd(12)} ${l.comment??""}`);c.push("")}const u=await n.db(r).collection(t).findOne();u&&(c.push("// ----- Sample document -----"),c.push(`// ${se.stringify(u,{relaxed:!0})}`))}catch{}return c.join(`
-`)}catch(n){return`// 获取 DDL 失败: ${(n==null?void 0:n.message)??n}`}}function rs(e){const r=new Set;for(const t of e)for(const[n,s]of Object.entries(t))typeof s=="string"&&r.add(n);return Array.from(r)}function qe(e){return JSON.stringify(String(e??""))}function Tt(e){if(e==null)return"";if(typeof e=="string")return e;if(typeof e=="number"||typeof e=="boolean")return String(e);try{return se.stringify(e,{relaxed:!0})}catch{return String(e)}}function Fe(e,r,t,n){if(!(!e||typeof e!="object"))for(const[s,a]of Object.entries(e)){const o=r?`${r}.${s}`:s;a&&typeof a=="object"&&!Array.isArray(a)&&!(a instanceof Date)?Fe(a,o,t,n):n.push({name:o,value:Tt(a),group:t})}}async function ns(){for(const[e,r]of Je.entries()){try{await r.close()}catch{}Je.delete(e)}lr.clear(),Pe.clear()}const be=new Map,Mt=new Map,xe=new Map;function Kt(e,r=0){const t=$e(e.ssl,e.host);return new wn({host:e.host,port:e.port,username:e.user||void 0,password:e.password||void 0,db:r,connectTimeout:5e3,maxRetriesPerRequest:1,lazyConnect:!0,tls:t?{ca:t.ca,cert:t.cert,key:t.key,rejectUnauthorized:t.rejectUnauthorized,servername:t.servername}:void 0})}function Y(e){const r=be.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}async function Ee(e,r){const t=Number(String(r).replace(/^db/i,""))||0;await e.select(t)}async function $r(e,r,t=2e5){const n=[];let s="0";do{const[a,o]=await e.scan(s,"MATCH",r,"COUNT",1e3);if(s=a,o.length>0&&n.push(...o),n.length>=t)break}while(s!=="0");return n}function Qt(e){const r=String(e.type??"string").toLowerCase();return["string","list","set","zset","hash","stream"].includes(r)?r:"string"}function Jt(e,r){if(e==null)return null;if(r==="string"||r==="stream")return String(e);if(typeof e=="string"){const t=e.trim();if(!t)return r==="hash"?{}:[];try{return JSON.parse(t)}catch{if(r==="list"||r==="set")return[t];throw new Error(`${r} 类型 value 必须是 JSON ${r==="hash"?"对象":"数组"}`)}}return e}async function zt(e,r,t,n){if(t==="string"){await e.set(r,String(n??""));return}if(t==="list"){if(!Array.isArray(n))throw new Error("list 类型 value 必须是数组");await e.del(r),n.length>0&&await e.rpush(r,...n.map(String));return}if(t==="set"){if(!Array.isArray(n))throw new Error("set 类型 value 必须是数组");await e.del(r),n.length>0&&await e.sadd(r,...n.map(String));return}if(t==="hash"){if(typeof n!="object"||Array.isArray(n)||n===null)throw new Error("hash 类型 value 必须是 JSON 对象");await e.del(r);const s=[];for(const[a,o]of Object.entries(n))s.push(a,typeof o=="object"?JSON.stringify(o):String(o));s.length>0&&await e.hset(r,...s);return}if(t==="zset"){let s=[];if(Array.isArray(n)?s=n.map(a=>a&&typeof a=="object"&&"member"in a?[Number(a.score??0),String(a.member)]:Array.isArray(a)&&a.length>=2?[Number(a[1]??0),String(a[0])]:[0,String(a)]):n&&typeof n=="object"&&(s=Object.entries(n).map(([a,o])=>[Number(o)||0,String(a)])),await e.del(r),s.length>0){const a=[];for(const[o,c]of s)a.push(o,c);await e.zadd(r,...a)}return}throw new Error(`不支持的 Redis 类型: ${t}`)}async function Ir(e,r,t){try{if(t==="string")return await e.get(r);if(t==="list")return await e.lrange(r,0,-1);if(t==="set")return await e.smembers(r);if(t==="hash")return await e.hgetall(r);if(t==="zset"){const n=await e.zrange(r,0,-1,"WITHSCORES"),s=[];for(let a=0;a<n.length;a+=2)s.push({member:String(n[a]),score:Number(n[a+1])});return s}if(t==="stream")try{return await e.xrange(r,"-","+","COUNT",100)}catch{return null}}catch{return null}return null}function ce(e){return'"'+String(e??"").replace(/\\/g,"\\\\").replace(/"/g,'\\"').replace(/\n/g,"\\n").replace(/\r/g,"\\r").replace(/\t/g,"\\t")+'"'}function ss(e){const r=[];let t="",n=!1,s=!1;for(let a=0;a<e.length;a++){const o=e[a];if(n){o==="'"?n=!1:t+=o;continue}if(s){if(o==="\\"&&a+1<e.length){t+=e[++a];continue}o==='"'?s=!1:t+=o;continue}if(o==="'"){n=!0;continue}if(o==='"'){s=!0;continue}if(/\s/.test(o)){t&&(r.push(t),t="");continue}t+=o}return t&&r.push(t),r}const as={type:"Redis",async test(e){const r=Kt(e);try{return await r.connect(),await r.ping(),r.disconnect(),{ok:!0}}catch(t){try{r.disconnect()}catch{}return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){if(be.has(e.name))return{ok:!0};try{const r=Kt(e);return await r.connect(),await r.ping(),be.set(e.name,r),Mt.set(e.name,e),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=be.get(e);if(r){try{r.disconnect()}catch{}be.delete(e)}Mt.delete(e);for(const[t,n]of Array.from(xe.entries()))n.connName===e&&xe.delete(t)},async listDatabases(e){const r=Y(e);let t=16;try{const n=await r.config("GET","databases");Array.isArray(n)&&n[1]&&(t=Number(n[1]))}catch{}return Array.from({length:t}).map((n,s)=>`db${s}`)},async listTables(e,r){const t=Y(e);await Ee(t,r);const n=new Map;let s="0";do{const[a,o]=await t.scan(s,"COUNT",1e3);s=a;for(const c of o){const i=c.indexOf(":"),u=i>=0?c.slice(0,i):"(无前缀)";n.set(u,(n.get(u)??0)+1)}}while(s!=="0");return Array.from(n).map(([a,o])=>({name:a,rows:o,engine:"Redis",comment:a==="(无前缀)"?"不带冒号前缀的 key":`按 ${a}:* 模式分组的 keys`}))},async listViews(){return[]},async listFunctions(){return{functions:[],procedures:[]}},async listTriggers(){return[]},async listSequences(){return[]},async listMaterializedViews(){return[]},async listSynonyms(){return[]},async listPartitions(){return[]},async getTableIndexes(){return[]},async getTableForeignKeys(){return[]},async getTableColumns(e,r,t){return[{name:"key",type:"string",nullable:!1,pk:!0},{name:"type",type:"enum(string,list,set,hash,zset,stream)",nullable:!1,pk:!1},{name:"ttl",type:"integer",nullable:!0,pk:!1,comment:"剩余秒数；-1 = 永不过期；-2 = 已过期"},{name:"value",type:"json",nullable:!0,pk:!1,comment:"内容；list/set/hash/zset 自动 JSON 序列化"}]},async getTableData(e,r,t,n,s){var _;const a=Y(e);await Ee(a,r);const o=t==="(无前缀)",c=o?"*":`${t}:*`,i=[];let u="0";do{const[w,k]=await a.scan(u,"MATCH",c,"COUNT",1e3);if(u=w,o)for(const v of k)v.includes(":")||i.push(v);else i.push(...k);if(i.length>=2e5)break}while(u!=="0");i.sort();const l=i.length,E=Math.max(0,(n-1)*s),f=i.slice(E,E+s);if(f.length===0)return{rows:[],total:l};const p=a.pipeline();for(const w of f)p.type(w),p.ttl(w);const m=await p.exec(),S=[],d=[];for(let w=0;w<f.length;w++){const k=m==null?void 0:m[w*2],v=m==null?void 0:m[w*2+1];S.push((k==null?void 0:k[1])??"none"),d.push(Number((v==null?void 0:v[1])??-2))}const A=a.pipeline();for(let w=0;w<f.length;w++){const k=S[w],v=f[w];k==="string"?A.get(v):k==="list"?A.lrange(v,0,99):k==="set"?A.smembers(v):k==="hash"?A.hgetall(v):k==="zset"?A.zrange(v,0,99,"WITHSCORES"):A.exists(v)}const T=await A.exec(),y=[];for(let w=0;w<f.length;w++){const k=S[w],v=(_=T==null?void 0:T[w])==null?void 0:_[1];let he;if(k==="zset"&&Array.isArray(v)){const Oe=[];for(let st=0;st<v.length;st+=2)Oe.push({member:String(v[st]),score:Number(v[st+1])});he=Oe}else he=v;y.push({key:f[w],type:k,ttl:d[w],value:typeof he=="object"&&he!==null?JSON.stringify(he):he})}return{rows:y,total:l}},async getAllTableData(e,r,t){return(await this.getTableData(e,r,t,1,Number.MAX_SAFE_INTEGER)).rows},async execute(e,r,t){try{const n=Y(e);t&&await Ee(n,t);const s=(r??"").trim();if(!s)return{rows:[]};const a=ss(s);if(a.length===0)return{rows:[]};const o=a[0].toUpperCase(),c=a.slice(1),i=await n.call(o,...c);return{rows:os(o,i)}}catch(n){return{error:(n==null?void 0:n.message)??String(n)}}},async executeScript(e,r,t){var c;const n=(r??"").split(/\r?\n/).map(i=>i.trim()).filter(i=>i&&!i.startsWith("#")),s=[];let a=0,o=0;for(const i of n){const u=await this.execute(e,i,t);u.error?(s.push({sql:i,ok:!1,error:u.error}),o++):(s.push({sql:i,ok:!0,rowCount:((c=u.rows)==null?void 0:c.length)??0}),a++)}return{results:s,totalOk:a,totalFail:o}},async executeCancellable(e,r,t,n){const s=Y(e);xe.set(n,{connName:e,client:s});try{return await this.execute(e,r,t)}finally{xe.delete(n)}},async cancelQuery(e,r){const t=xe.get(r);if(!t)return{ok:!1,error:"查询已结束或不存在"};try{t.client.disconnect(),xe.delete(r);const n=Mt.get(t.connName);if(n){const s=Kt(n);await s.connect(),be.set(t.connName,s)}return{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async getCreateTableDDL(e,r,t){var n,s;try{const a=Y(e);await Ee(a,r);const o=t==="(无前缀)",c=o?"*":`${t}:*`,i=await $r(a,c,5e4),u=o?i.filter(A=>!A.includes(":")):i,l=u.slice(0,1e3),E={};let f=0;const p=a.pipeline();for(const A of l)p.type(A),p.call("MEMORY","USAGE",A);const m=await p.exec();for(let A=0;A<l.length;A++){const T=String(((n=m==null?void 0:m[A*2])==null?void 0:n[1])??"none");E[T]=(E[T]??0)+1;const y=Number(((s=m==null?void 0:m[A*2+1])==null?void 0:s[1])??0);Number.isFinite(y)&&(f+=y)}const S=l.length>0?Math.round(f/l.length):0,d=[];d.push(`-- Redis 分组概览: ${t}`),d.push(`-- 数据库: ${r}`),d.push(`-- 键模式: ${o?"(不含冒号)":`${t}:*`}`),d.push(`-- 键总数: ${u.length}${u.length>=5e4?" (>= 上限，已截断)":""}`),d.push(`-- 抽样: ${l.length}`),d.push("-- 类型分布:");for(const[A,T]of Object.entries(E))d.push(`--   ${A.padEnd(8)} ${T} (${(T/l.length*100).toFixed(1)}%)`);return d.push(`-- 抽样平均内存: ${S} bytes/key`),d.push(`-- 估算分组内存: ${(S*u.length/1024).toFixed(1)} KB`),d.push(""),d.push("# 写入示例 (string):"),d.push(`SET ${t}:<id> <value>`),d.push("# 写入示例 (hash):"),d.push(`HSET ${t}:<id> field1 value1 field2 value2`),d.push("# 删除该分组所有 keys:"),d.push(o?"# 不可用 (无前缀分组无法批量删除)":'# 通过 SCAN + DEL，参考"清空表"操作'),d.join(`
-`)}catch(a){return`-- 获取分组信息失败: ${(a==null?void 0:a.message)??a}`}},async getObjectDDL(e,r,t,n){return t==="TABLE"?this.getCreateTableDDL(e,r,n):`# Redis 不支持对象类型: ${t}`},async createDatabase(e,r){return{ok:!1,error:"Redis 数据库个数由 server 配置 databases 决定，不能动态创建"}},async dropDatabase(e,r){try{const t=Y(e);return await Ee(t,r),await t.flushdb(),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropTable(e,r,t){try{const n=Y(e);await Ee(n,r);const s=t==="(无前缀)",a=s?"*":`${t}:*`;let o="0",c=0;do{const[i,u]=await n.scan(o,"MATCH",a,"COUNT",1e3);o=i;const l=s?u.filter(E=>!E.includes(":")):u;if(l.length>0)for(let E=0;E<l.length;E+=500){const f=l.slice(E,E+500);c+=await n.del(...f)}}while(o!=="0");return{ok:!0,affectedRows:c}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async truncateTable(e,r,t){return this.dropTable(e,r,t)},async dumpDatabase(e,r,t){var o,c;const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t??{}},s=Y(e);await Ee(s,r);const a=[];if(a.push(`# Redis 导出 - ${r}`),a.push(`# Generated: ${new Date().toISOString()}`),a.push("# 通过 redis-cli 直接执行：cat dump.txt | redis-cli"),a.push(""),n.includeStructure){const i=await this.listTables(e,r);a.push("# 分组概览:");for(const u of i)a.push(`#   ${u.name.padEnd(20)} ${u.rows} keys`);a.push("")}if(n.addDropTable&&(a.push("# 清空目标库（执行前请确认）:"),a.push("# FLUSHDB"),a.push("")),n.includeData){let i="0";const u=[];do{const[f,p]=await s.scan(i,"COUNT",1e3);i=f,u.push(...p)}while(i!=="0");const l=s.pipeline();for(const f of u)l.type(f),l.ttl(f);const E=await l.exec();for(let f=0;f<u.length;f++){const p=u[f],m=String(((o=E==null?void 0:E[f*2])==null?void 0:o[1])??"none"),S=Number(((c=E==null?void 0:E[f*2+1])==null?void 0:c[1])??-1);try{if(m==="string"){const d=await s.get(p);a.push(`SET ${ce(p)} ${ce(String(d??""))}`)}else if(m==="list"){const d=await s.lrange(p,0,-1);a.push(`DEL ${ce(p)}`);for(const A of d)a.push(`RPUSH ${ce(p)} ${ce(A)}`)}else if(m==="set"){const d=await s.smembers(p);a.push(`DEL ${ce(p)}`),d.length>0&&a.push(`SADD ${ce(p)} ${d.map(ce).join(" ")}`)}else if(m==="hash"){const d=await s.hgetall(p);a.push(`DEL ${ce(p)}`);for(const[A,T]of Object.entries(d))a.push(`HSET ${ce(p)} ${ce(A)} ${ce(T)}`)}else if(m==="zset"){const d=await s.zrange(p,0,-1,"WITHSCORES");a.push(`DEL ${ce(p)}`);const A=[];for(let T=0;T<d.length;T+=2)A.push(String(d[T+1]),ce(d[T]));A.length>0&&a.push(`ZADD ${ce(p)} ${A.join(" ")}`)}else{a.push(`# (skip ${m}) ${p}`);continue}S>0&&a.push(`EXPIRE ${ce(p)} ${S}`)}catch(d){a.push(`# ! 导出 ${p} 失败: ${(d==null?void 0:d.message)??d}`)}}}return a.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};if(!n.includes("key"))return{ok:!1,affectedRows:0,error:"Redis 批量插入需要 key 列"};const o=Y(e);if(await Ee(o,r),a==="replace"){const l=new Set;for(const E of s){const f=String(E.key??""),p=f.indexOf(":");p>=0&&l.add(f.slice(0,p))}for(const E of l)try{await this.dropTable(e,r,E)}catch{}}let c=0;const i=[],u=500;for(let l=0;l<s.length;l+=u){const E=s.slice(l,l+u),f=o.pipeline(),p=[];for(const m of E){const S=String(m.key??"");if(!S){i.push("空 key 行已跳过");continue}const d=Qt(m);try{const A=Jt(m.value,d);if(d==="string")f.set(S,String(A??""));else if(d==="list"){if(!Array.isArray(A))throw new Error("list value 必须是数组");f.del(S),A.length>0&&f.rpush(S,...A.map(String))}else if(d==="set"){if(!Array.isArray(A))throw new Error("set value 必须是数组");f.del(S),A.length>0&&f.sadd(S,...A.map(String))}else if(d==="hash"){if(!A||typeof A!="object"||Array.isArray(A))throw new Error("hash value 必须是对象");f.del(S);const y=[];for(const[_,w]of Object.entries(A))y.push(_,typeof w=="object"?JSON.stringify(w):String(w));y.length>0&&f.hset(S,...y)}else if(d==="zset"){let y=[];if(Array.isArray(A)?y=A.map(_=>[Number(_.score??0),String(_.member??_[0]??_)]):A&&typeof A=="object"&&(y=Object.entries(A).map(([_,w])=>[Number(w)||0,String(_)])),f.del(S),y.length>0){const _=[];for(const[w,k]of y)_.push(w,k);f.zadd(S,..._)}}const T=Number(m.ttl);Number.isFinite(T)&&T>0&&f.expire(S,T),p.push({key:S,ttl:T>0?T:void 0})}catch(A){i.push(`[${S}] ${(A==null?void 0:A.message)??A}`)}}try{await f.exec(),c+=p.length}catch(m){i.push(`pipeline exec 失败: ${(m==null?void 0:m.message)??m}`)}}return i.length>0&&c===0?{ok:!1,affectedRows:0,error:i.slice(0,5).join("；")}:{ok:!0,affectedRows:c,error:i.length>0?i.slice(0,5).join("；"):void 0}},async updateRow(e,r,t,n,s,a){try{const o=Y(e);await Ee(o,r);const c=String(s.key??"");if(!c)return{ok:!1,affectedRows:0,error:"没有指定 key"};let i=0;if("key"in a&&a.key!==void 0&&a.key!==null&&String(a.key)!==c){const f=String(a.key);try{await o.rename(c,f),i++}catch(p){return{ok:!1,affectedRows:0,error:`重命名 key 失败: ${(p==null?void 0:p.message)??p}`}}s.key=f}const u=String(s.key),l=a.type?Qt(a):null,E="value"in a;if(l||E){const f=l??await o.type(u),p=Jt(E?a.value:await Ir(o,u,f),f);await zt(o,u,f,p),i++}if("ttl"in a){const f=Number(a.ttl);Number.isFinite(f)&&(f>0?await o.expire(u,f):f===-1&&await o.persist(u),i++)}return{ok:!0,affectedRows:i}}catch(o){return{ok:!1,affectedRows:0,error:(o==null?void 0:o.message)??String(o)}}},async deleteRows(e,r,t,n,s){try{const a=Y(e);await Ee(a,r);const o=s.map(i=>String(i.key??"")).filter(Boolean);if(o.length===0)return{ok:!0,affectedRows:0};let c=0;for(let i=0;i<o.length;i+=500){const u=o.slice(i,i+500);c+=await a.del(...u)}return{ok:!0,affectedRows:c}}catch(a){return{ok:!1,affectedRows:0,error:(a==null?void 0:a.message)??String(a)}}},async insertRow(e,r,t,n){try{const s=Y(e);await Ee(s,r);const a=String(n.key??"");if(!a)return{ok:!1,affectedRows:0,error:"Redis 插入需要 key 字段"};const o=Qt(n),c=Jt(n.value??"",o);await zt(s,a,o,c);const i=Number(n.ttl);return Number.isFinite(i)&&i>0&&await s.expire(a,i),{ok:!0,affectedRows:1,insertedId:a}}catch(s){return{ok:!1,affectedRows:0,error:(s==null?void 0:s.message)??String(s)}}},async alterDatabase(){return{ok:!1,error:"Redis 不支持修改数据库字符集"}},async duplicateTable(e,r,t,n,s){try{const a=Y(e);if(await Ee(a,r),t===n)return{ok:!1,error:"新分组名不能与源相同"};if(!s)return{ok:!0};const o=`${t}:`,c=`${n}:`;let i="0",u=0;const l=[];do{const[E,f]=await a.scan(i,"MATCH",`${t}:*`,"COUNT",1e3);i=E;for(const p of f){const m=c+p.slice(o.length);try{if(await a.call("COPY",p,m,"REPLACE")){u++;continue}}catch{}try{const S=await a.type(p),d=await Ir(a,p,S),A=await a.ttl(p);await zt(a,m,S,d),A>0&&await a.expire(m,A),u++}catch(S){l.push(`${p}: ${(S==null?void 0:S.message)??S}`)}}}while(i!=="0");return l.length>0&&u===0?{ok:!1,error:l.slice(0,3).join("; ")}:{ok:!0}}catch(a){return{ok:!1,error:(a==null?void 0:a.message)??String(a)}}},async renameTable(e,r,t,n){try{const s=Y(e);await Ee(s,r);const a=`${t}:`,o=`${n}:`;let c="0";const i=[];do{const[u,l]=await s.scan(c,"MATCH",`${t}:*`,"COUNT",1e3);c=u;for(const E of l){const f=o+E.slice(a.length);try{await s.rename(E,f)}catch(p){i.push(`${E}: ${(p==null?void 0:p.message)??p}`)}}}while(c!=="0");return i.length>0?{ok:!1,error:i.slice(0,3).join("; ")}:{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async maintainTable(e,r,t,n){var s,a,o;try{const c=Y(e);await Ee(c,r);const i=t==="(无前缀)",u=i?"*":`${t}:*`,l=await $r(c,u,5e4),E=i?l.filter(f=>!f.includes(":")):l;if(n==="analyze"){const f=E.slice(0,1e3),p={};let m=0,S=0;const d=c.pipeline();for(const y of f)d.type(y),d.call("MEMORY","USAGE",y),d.ttl(y);const A=await d.exec();for(let y=0;y<f.length;y++){const _=String(((s=A==null?void 0:A[y*3])==null?void 0:s[1])??"none");p[_]=(p[_]??0)+1,m+=Number(((a=A==null?void 0:A[y*3+1])==null?void 0:a[1])??0)||0,Number(((o=A==null?void 0:A[y*3+2])==null?void 0:o[1])??-1)>0&&S++}return{ok:!0,output:[`分组: ${t}`,`键总数: ${E.length}`,`抽样: ${f.length}`,"类型分布:",...Object.entries(p).map(([y,_])=>`  ${y}: ${_} (${(_/f.length*100).toFixed(1)}%)`),`平均内存: ${f.length>0?Math.round(m/f.length):0} bytes/key`,`估算分组内存: ${(E.length*(f.length>0?m/f.length:0)/1024/1024).toFixed(2)} MB`,`带 TTL 比例: ${f.length>0?(S/f.length*100).toFixed(1):"0.0"}%`].join(`
-`)}}if(n==="check"){const f=E.slice(0,200),p=[];for(const m of f)try{await c.type(m)==="none"&&p.push(`${m}: 已过期但仍在索引`)}catch(S){p.push(`${m}: ${(S==null?void 0:S.message)??S}`)}return{ok:!0,output:p.length===0?`检查 ${f.length} 个 key 未发现异常`:p.join(`
-`)}}if(n==="optimize"||n==="repair")try{const f=await c.call("BGREWRITEAOF");return{ok:!0,output:`已发送 BGREWRITEAOF 命令
-服务端响应: ${String(f)}`}}catch(f){return{ok:!1,output:"",error:(f==null?void 0:f.message)??String(f)}}return{ok:!1,output:"",error:`未知操作: ${n}`}}catch(c){return{ok:!1,output:"",error:(c==null?void 0:c.message)??String(c)}}},async searchInDatabase(e,r,t,n){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n??{}},a=[],o=[];if(!t)return{objects:a,rows:o};try{const c=Y(e);await Ee(c,r);const i=s.caseSensitive?t:t.toLowerCase();if(s.searchObjectNames){const u=await this.listTables(e,r);for(const l of u)(s.caseSensitive?l.name:l.name.toLowerCase()).includes(i)&&a.push({type:"table",name:l.name,table:l.name})}if(s.searchData){let u="0",l=0;do{const[E,f]=await c.scan(u,"MATCH","*","COUNT",1e3);u=E;for(const p of f){l++;const m=s.caseSensitive?p:p.toLowerCase(),S=(()=>{const d=p.indexOf(":");return d>=0?p.slice(0,d):"(无前缀)"})();m.includes(i)&&o.push({table:S,column:"key",value:p});try{const d=await c.type(p);if(d==="string"){const A=await c.get(p);A!=null&&(s.caseSensitive?A:A.toLowerCase()).includes(i)&&o.push({table:S,column:"value",value:A.slice(0,200),pk:{key:p}})}else if(d==="hash"){const A=await c.hgetall(p);for(const[T,y]of Object.entries(A))(s.caseSensitive?y:(y??"").toLowerCase()).includes(i)&&o.push({table:S,column:`hash[${T}]`,value:String(y).slice(0,200),pk:{key:p}})}}catch{}if(o.length>=500||l>=5e4)break}if(o.length>=500||l>=5e4)break}while(u!=="0")}}catch{}return{objects:a,rows:o}},async listSessions(e){try{const t=await Y(e).client("LIST");return String(t??"").split(`
-`).filter(Boolean).map(s=>{const a={};return s.split(" ").forEach(o=>{const[c,i]=o.split("=");c&&(a[c]=i??"")}),{id:a.id??"?",user:a.user??"",host:a.addr??"",db:a.db??"",command:a.cmd??"",state:a.flags??"",durationSec:Number(a.age??0),sql:a.cmd??""}})}catch{return[]}},async killSession(e,r){try{return await Y(e).client("KILL","ID",String(r)),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async serverStats(e){const r=Y(e),t=[],n=[];try{const s=await r.config("GET","*");for(let a=0;a<s.length;a+=2)t.push({name:s[a],value:s[a+1]??"",group:"Config"})}catch{}try{const s=String(await r.info());let a="General";for(const o of s.split(`
-`)){const c=o.trim();if(!c)continue;if(c.startsWith("#")){a=c.replace("#","").trim()||"General";continue}const i=c.indexOf(":");i<0||n.push({name:c.slice(0,i).trim(),value:c.slice(i+1).trim(),group:a})}}catch{}return{variables:t,status:n}},async listUsers(e){try{return(await Y(e).acl("LIST")).map(n=>{const s=n.split(" "),a=s[1]??"",o=s.includes("on"),c=s.includes("+@all")||s.includes("allcommands");return{user:a,plugin:"ACL",locked:!o,superuser:c,comment:n}})}catch{return[]}},async createUser(e,r){try{const t=Y(e),n=[r.user,"on"];return r.password?n.push(`>${r.password}`):n.push("nopass"),r.superuser?n.push("+@all","~*"):n.push("+@read",`~${r.defaultDb??"*"}:*`),await t.acl("SETUSER",...n),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropUser(e,r){try{return await Y(e).acl("DELUSER",r),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async setUserPassword(e,r,t){try{return await Y(e).acl("SETUSER",r,"resetpass",`>${t}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserLocked(e,r,t){try{return await Y(e).acl("SETUSER",r,t?"off":"on"),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listUserGrants(e,r){try{const t=await Y(e).acl("GETUSER",r),n=[];for(let s=0;s<t.length;s+=2){const a=t[s],o=t[s+1];a==="commands"?n.push(`COMMANDS ${o}`):a==="keys"&&Array.isArray(o)?n.push(`KEYS ${o.join(" ")}`):a==="channels"&&Array.isArray(o)?n.push(`CHANNELS ${o.join(" ")}`):a==="flags"&&Array.isArray(o)&&n.push(`FLAGS ${o.join(" ")}`)}return n}catch{return[]}},async grantPrivileges(e,r){try{const t=Y(e),n=r.privileges==="ALL"?"+@all":r.privileges.map(a=>`+${a.toLowerCase()}`).join(" "),s=r.table?`~${r.table}:*`:r.db?`~${r.db}:*`:"~*";return await t.acl("SETUSER",r.user,...n.split(" "),s),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=Y(e),n=r.privileges==="ALL"?"-@all":r.privileges.map(s=>`-${s.toLowerCase()}`).join(" ");return await t.acl("SETUSER",r.user,...n.split(" ")),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}}};function os(e,r){if(r==null)return[{result:null}];if(typeof r=="string"||typeof r=="number"||typeof r=="boolean")return[{result:r}];if(Array.isArray(r)){const t=e.toUpperCase();if((t==="ZRANGE"||t==="ZREVRANGE"||t==="ZRANGEBYSCORE")&&r.length%2===0&&r.every(n=>typeof n=="string"||typeof n=="number")&&r.some((s,a)=>a%2===1&&/^-?\d+(\.\d+)?$/.test(String(s)))){const s=[];for(let a=0;a<r.length;a+=2)s.push({"#":a/2+1,member:r[a],score:Number(r[a+1])});return s}return r.map((n,s)=>({"#":s+1,value:typeof n=="object"?JSON.stringify(n):n}))}return typeof r=="object"?Object.entries(r).map(([t,n])=>({key:t,value:typeof n=="object"?JSON.stringify(n):n})):[{result:String(r)}]}async function cs(){for(const[e,r]of be.entries()){try{r.disconnect()}catch{}be.delete(e)}Mt.clear(),xe.clear()}let _e=null;function Mr(){return _e||(_e=require("oracledb"),_e.outFormat=_e.OUT_FORMAT_OBJECT,_e.fetchAsString=[_e.CLOB],_e.fetchAsBuffer=[_e.BLOB]),_e}const ze=new Map,Xt=new Map;function Er(e){const r=ze.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function Dr(e){const r=(e.database||"").trim();let t;return r?/[=()]/.test(r)?t=r:r.startsWith(":")?t=`${e.host}:${e.port}${r}`:t=`${e.host}:${e.port}/${r}`:t=`${e.host}:${e.port}/XEPDB1`,{user:e.user,password:e.password,connectString:t}}function F(e){const r=(e==null?void 0:e.message)??String(e);return String(r).split(`
-`)[0].trim()||"Oracle error"}function g(e){return`"${e.replace(/"/g,'""')}"`}async function $(e,r){const{pool:t}=Er(e),n=await t.getConnection();try{return await r(n)}finally{try{await n.close()}catch{}}}function _t(e){const r={};for(const t of Object.keys(e)){const n=e[t];if(n==null){r[t]=null;continue}if(typeof n=="object"&&typeof n.getData=="function"){r[t]="[LOB]";continue}r[t]=V({[t]:n})[t]}return r}const is={type:"Oracle",async test(e){try{const t=await Mr().getConnection(Dr(e));return await t.execute("SELECT 1 FROM DUAL"),await t.close(),{ok:!0}}catch(r){return{ok:!1,error:F(r)}}},async open(e){if(ze.has(e.name))return{ok:!0};try{const t=await Mr().createPool({...Dr(e),poolMin:1,poolMax:4,poolIncrement:1,poolTimeout:60}),n=await t.getConnection();return await n.execute("SELECT 1 FROM DUAL"),await n.close(),ze.set(e.name,{pool:t,defaultSchema:(e.user??"").toUpperCase()}),{ok:!0}}catch(r){return{ok:!1,error:F(r)}}},async close(e){const r=ze.get(e);if(r){try{await r.pool.close(0)}catch{}ze.delete(e)}},async listDatabases(e){return $(e,async r=>(await r.execute(`SELECT USERNAME FROM ALL_USERS
+         WHERE u.name = ${msQuote(user)}`
+      );
+      for (const row of r3.recordset ?? []) {
+        grants.push(`MEMBER OF ${row.role}`);
+      }
+      return grants;
+    } catch (e) {
+      return [`-- 无法读取授权: ${(e == null ? void 0 : e.message) ?? e}`];
+    }
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const privs = change.privileges === "ALL" ? "CONTROL" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+      if (!privs) throw new Error("权限列表为空");
+      const u = msIdent(change.user);
+      const target = change.table ? `OBJECT::${change.db ? msIdent(change.db) + ".dbo." : ""}${msIdent(change.table)}` : change.db ? `DATABASE::${msIdent(change.db)}` : "SERVER";
+      await getPool$1(name).request().query(
+        `GRANT ${privs} ON ${target} TO ${u}${change.withGrantOption ? " WITH GRANT OPTION" : ""}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const privs = change.privileges === "ALL" ? "CONTROL" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+      if (!privs) throw new Error("权限列表为空");
+      const u = msIdent(change.user);
+      const target = change.table ? `OBJECT::${change.db ? msIdent(change.db) + ".dbo." : ""}${msIdent(change.table)}` : change.db ? `DATABASE::${msIdent(change.db)}` : "SERVER";
+      await getPool$1(name).request().query(`REVOKE ${privs} ON ${target} FROM ${u}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+function msIdent(s) {
+  return "[" + String(s).replace(/]/g, "]]") + "]";
+}
+function msQuote(s) {
+  return `'${String(s).replace(/'/g, "''")}'`;
+}
+async function closeAllMssql() {
+  for (const [n, p] of pools$1.entries()) {
+    try {
+      await p.close();
+    } catch {
+    }
+    pools$1.delete(n);
+  }
+  for (const [k, p] of dbPools.entries()) {
+    try {
+      await p.close();
+    } catch {
+    }
+    dbPools.delete(k);
+  }
+  configs$2.clear();
+}
+const EJSON = mongodb.BSON.EJSON;
+const clients$4 = /* @__PURE__ */ new Map();
+const configs$1 = /* @__PURE__ */ new Map();
+const runningQueries$4 = /* @__PURE__ */ new Map();
+function buildUri(cfg) {
+  const auth = cfg.user ? `${encodeURIComponent(cfg.user)}:${encodeURIComponent(cfg.password)}@` : "";
+  const authSrc = cfg.user ? "?authSource=admin" : "";
+  return `mongodb://${auth}${cfg.host}:${cfg.port}/${authSrc}`;
+}
+function mongoTlsOptions(cfg) {
+  var _a, _b;
+  const tls = buildTlsOptions(cfg.ssl, cfg.host);
+  if (!tls) return {};
+  const out = {
+    tls: true,
+    tlsAllowInvalidCertificates: !tls.rejectUnauthorized
+  };
+  if (typeof ((_a = cfg.ssl) == null ? void 0 : _a.ca) === "string" && cfg.ssl.ca.trim() && !/-----BEGIN/.test(cfg.ssl.ca)) {
+    out.tlsCAFile = cfg.ssl.ca.trim();
+  }
+  if (typeof ((_b = cfg.ssl) == null ? void 0 : _b.cert) === "string" && cfg.ssl.cert.trim() && !/-----BEGIN/.test(cfg.ssl.cert)) {
+    out.tlsCertificateKeyFile = cfg.ssl.cert.trim();
+  }
+  return out;
+}
+function getClient$5(name) {
+  const c = clients$4.get(name);
+  if (!c) throw new Error(`连接 "${name}" 未打开`);
+  return c;
+}
+function bsonToDisplay(v) {
+  var _a;
+  if (v === null || v === void 0) return null;
+  if (v instanceof mongodb.ObjectId) return `ObjectId("${v.toHexString()}")`;
+  if (v instanceof Date) return `ISODate("${v.toISOString()}")`;
+  if (v instanceof mongodb.Decimal128) return `NumberDecimal("${v.toString()}")`;
+  if (v instanceof mongodb.Long) return `NumberLong("${v.toString()}")`;
+  if (v instanceof mongodb.Int32) return Number(v.valueOf());
+  if (v instanceof mongodb.Double) return Number(v.valueOf());
+  if (v instanceof mongodb.Timestamp) return `Timestamp(${v.t}, ${v.i})`;
+  if (v instanceof mongodb.Binary) {
+    const b = v.buffer ?? ((_a = v.value) == null ? void 0 : _a.call(v)) ?? Buffer.alloc(0);
+    const hex = Buffer.isBuffer(b) ? b.toString("hex") : Buffer.from(b).toString("hex");
+    return `BinData(${v.sub_type ?? 0}, "${hex}")`;
+  }
+  if (Buffer.isBuffer(v)) return `BinData(0, "${v.toString("hex")}")`;
+  if (typeof v === "bigint") return v.toString();
+  if (Array.isArray(v) || typeof v === "object" && v !== null) {
+    try {
+      return EJSON.stringify(v, { relaxed: true });
+    } catch {
+      return JSON.stringify(v);
+    }
+  }
+  return v;
+}
+function mongoDocToRow(doc) {
+  const out = {};
+  for (const [k, v] of Object.entries(doc)) out[k] = bsonToDisplay(v);
+  return out;
+}
+function parseEjsonValue(v) {
+  if (typeof v !== "string") return v;
+  const s = v.trim();
+  if (!s) return v;
+  let m;
+  if (m = /^ObjectId\(\s*['"]([0-9a-fA-F]{24})['"]\s*\)$/.exec(s)) {
+    return new mongodb.ObjectId(m[1]);
+  }
+  if (m = /^ISODate\(\s*['"]([^'"]+)['"]\s*\)$/.exec(s)) {
+    const d = new Date(m[1]);
+    return Number.isNaN(d.getTime()) ? s : d;
+  }
+  if (m = /^NumberDecimal\(\s*['"]([^'"]+)['"]\s*\)$/.exec(s)) {
+    try {
+      return mongodb.Decimal128.fromString(m[1]);
+    } catch {
+      return s;
+    }
+  }
+  if (m = /^NumberLong\(\s*['"]?(-?\d+)['"]?\s*\)$/.exec(s)) {
+    try {
+      return mongodb.Long.fromString(m[1]);
+    } catch {
+      return s;
+    }
+  }
+  if (m = /^BinData\(\s*(\d+)\s*,\s*['"]([0-9a-fA-F]*)['"]\s*\)$/.exec(s)) {
+    return new mongodb.Binary(Buffer.from(m[2], "hex"), Number(m[1]));
+  }
+  if (/^[0-9a-fA-F]{24}$/.test(s)) return new mongodb.ObjectId(s);
+  if (/^[[{]/.test(s)) {
+    try {
+      return EJSON.parse(s, { relaxed: true });
+    } catch {
+    }
+  }
+  return v;
+}
+function reviveDocument(doc) {
+  const out = {};
+  for (const [k, v] of Object.entries(doc)) {
+    if (v === null || v === void 0) {
+      out[k] = v;
+      continue;
+    }
+    if (typeof v === "object") {
+      out[k] = v;
+      continue;
+    }
+    out[k] = parseEjsonValue(v);
+  }
+  return out;
+}
+function bsonTypeName(v) {
+  if (v === null || v === void 0) return "null";
+  if (v instanceof mongodb.ObjectId) return "objectId";
+  if (v instanceof Date) return "date";
+  if (v instanceof mongodb.Decimal128) return "decimal";
+  if (v instanceof mongodb.Long) return "long";
+  if (v instanceof mongodb.Int32) return "int";
+  if (v instanceof mongodb.Double) return "double";
+  if (v instanceof mongodb.Timestamp) return "timestamp";
+  if (v instanceof mongodb.Binary || Buffer.isBuffer(v)) return "binary";
+  if (Array.isArray(v)) return "array";
+  if (typeof v === "string") return "string";
+  if (typeof v === "boolean") return "bool";
+  if (typeof v === "number") return Number.isInteger(v) ? "int" : "double";
+  if (typeof v === "bigint") return "long";
+  if (typeof v === "object") return "object";
+  return typeof v;
+}
+function parseShellCommand(input) {
+  const s = input.trim().replace(/;\s*$/, "");
+  if (!s.startsWith("db")) return null;
+  if (s === "db" || s === "db.") return null;
+  if (/^db\.(adminCommand|runCommand|getCollectionNames|stats|version)\b/.test(s)) {
+    const m = /^db\.(\w+)\((.*)\)\s*$/s.exec(s);
+    if (m) {
+      return {
+        collection: "__db__",
+        chain: [{ method: m[1], argsText: m[2] }],
+        isDbCommand: true
+      };
+    }
+  }
+  let i = 3;
+  if (s[2] !== ".") return null;
+  let collEnd = i;
+  while (collEnd < s.length && s[collEnd] !== ".") collEnd++;
+  if (collEnd >= s.length) return null;
+  const collection = s.slice(i, collEnd);
+  if (!collection) return null;
+  i = collEnd;
+  const chain = [];
+  while (i < s.length) {
+    if (s[i] !== ".") return null;
+    i++;
+    let me = i;
+    while (me < s.length && /[A-Za-z0-9_$]/.test(s[me])) me++;
+    if (me === i) return null;
+    const method = s.slice(i, me);
+    i = me;
+    if (s[i] !== "(") return null;
+    const start = i;
+    let depth = 0;
+    let inSingle = false, inDouble = false, inBack = false, escape = false;
+    while (i < s.length) {
+      const ch = s[i];
+      if (escape) {
+        escape = false;
+        i++;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        i++;
+        continue;
+      }
+      if (inSingle) {
+        if (ch === "'") inSingle = false;
+        i++;
+        continue;
+      }
+      if (inDouble) {
+        if (ch === '"') inDouble = false;
+        i++;
+        continue;
+      }
+      if (inBack) {
+        if (ch === "`") inBack = false;
+        i++;
+        continue;
+      }
+      if (ch === "'") {
+        inSingle = true;
+        i++;
+        continue;
+      }
+      if (ch === '"') {
+        inDouble = true;
+        i++;
+        continue;
+      }
+      if (ch === "`") {
+        inBack = true;
+        i++;
+        continue;
+      }
+      if (ch === "(") {
+        depth++;
+        i++;
+        continue;
+      }
+      if (ch === ")") {
+        depth--;
+        i++;
+        if (depth === 0) break;
+        continue;
+      }
+      i++;
+    }
+    if (depth !== 0) return null;
+    const argsText = s.slice(start + 1, i - 1);
+    chain.push({ method, argsText });
+  }
+  if (chain.length === 0) return null;
+  return { collection, chain };
+}
+function parseShellArgs(argsText) {
+  const t = argsText.trim();
+  if (!t) return [];
+  const normalized = relaxJsonKeys(t);
+  try {
+    const arr = EJSON.parse(`[${normalized}]`, { relaxed: true });
+    return Array.isArray(arr) ? arr : [arr];
+  } catch (e) {
+    throw new Error(`参数解析失败: ${(e == null ? void 0 : e.message) ?? e}（应为 JSON / EJSON）`);
+  }
+}
+function relaxJsonKeys(text) {
+  let out = "";
+  let inSingle = false, inDouble = false, inBack = false, escape = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (escape) {
+      out += ch;
+      escape = false;
+      continue;
+    }
+    if (ch === "\\") {
+      out += ch;
+      escape = true;
+      continue;
+    }
+    if (inSingle) {
+      out += ch;
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      out += ch;
+      if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inBack) {
+      out += ch;
+      if (ch === "`") inBack = false;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      out += '"';
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      out += ch;
+      continue;
+    }
+    if (ch === "`") {
+      inBack = true;
+      out += ch;
+      continue;
+    }
+    if (ch === "{" || ch === ",") {
+      out += ch;
+      let j = i + 1;
+      while (j < text.length && /\s/.test(text[j])) {
+        out += text[j];
+        j++;
+      }
+      if (j < text.length && /[A-Za-z_$]/.test(text[j])) {
+        let k = j;
+        while (k < text.length && /[A-Za-z0-9_$]/.test(text[k])) k++;
+        let p = k;
+        while (p < text.length && /\s/.test(text[p])) p++;
+        if (p < text.length && text[p] === ":") {
+          const ident2 = text.slice(j, k);
+          out += `"${ident2}"`;
+          i = k - 1;
+          continue;
+        }
+      }
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+const MongoDriver = {
+  type: "MongoDB",
+  async test(cfg) {
+    const c = new mongodb.MongoClient(buildUri(cfg), { serverSelectionTimeoutMS: 5e3, ...mongoTlsOptions(cfg) });
+    try {
+      await c.connect();
+      await c.db().command({ ping: 1 });
+      await c.close();
+      return { ok: true };
+    } catch (e) {
+      try {
+        await c.close();
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (clients$4.has(cfg.name)) return { ok: true };
+    try {
+      const c = new mongodb.MongoClient(buildUri(cfg), { serverSelectionTimeoutMS: 5e3, ...mongoTlsOptions(cfg) });
+      await c.connect();
+      await c.db().command({ ping: 1 });
+      clients$4.set(cfg.name, c);
+      configs$1.set(cfg.name, cfg);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const c = clients$4.get(name);
+    if (c) {
+      try {
+        await c.close();
+      } catch {
+      }
+      clients$4.delete(name);
+    }
+    configs$1.delete(name);
+    for (const [qid, info] of Array.from(runningQueries$4.entries())) {
+      if (info.connName === name) runningQueries$4.delete(qid);
+    }
+  },
+  async listDatabases(name) {
+    const c = getClient$5(name);
+    const r = await c.db().admin().listDatabases();
+    return r.databases.map((d) => d.name).sort();
+  },
+  async listTables(name, db) {
+    var _a;
+    const c = getClient$5(name);
+    const colls = await c.db(db).listCollections({}, { nameOnly: false }).toArray();
+    const out = [];
+    for (const col of colls) {
+      if (col.type === "view") continue;
+      let count = 0;
+      let engineLabel = "collection";
+      const opts = col.options ?? {};
+      if (opts.capped) engineLabel = "capped";
+      if (opts.timeseries) engineLabel = "timeseries";
+      if (opts.viewOn) engineLabel = "view";
+      try {
+        count = await c.db(db).collection(col.name).estimatedDocumentCount();
+      } catch {
+      }
+      const commentBits = [];
+      if (opts.capped) commentBits.push(`capped: max=${opts.max ?? "-"} size=${opts.size ?? "-"}B`);
+      if ((_a = opts.timeseries) == null ? void 0 : _a.timeField) commentBits.push(`timeseries(timeField=${opts.timeseries.timeField})`);
+      if (opts.validator) commentBits.push("schema validator");
+      out.push({
+        name: col.name,
+        rows: count,
+        engine: `MongoDB · ${engineLabel}`,
+        comment: commentBits.join(" · ")
+      });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  },
+  async listViews(name, db) {
+    const c = getClient$5(name);
+    const colls = await c.db(db).listCollections({ type: "view" }).toArray();
+    return colls.map((col) => col.name).sort();
+  },
+  async listFunctions() {
+    return { functions: [], procedures: [] };
+  },
+  async listSequences() {
+    return [];
+  },
+  async listMaterializedViews() {
+    return [];
+  },
+  async listSynonyms() {
+    return [];
+  },
+  async listPartitions() {
+    return [];
+  },
+  async listTriggers(name, db) {
+    return [];
+  },
+  async getTableColumns(name, db, table) {
+    const c = getClient$5(name);
+    const coll = c.db(db).collection(table);
+    let indexes = [];
+    try {
+      indexes = await coll.indexes();
+    } catch {
+    }
+    const uniqueFields = /* @__PURE__ */ new Set();
+    for (const idx of indexes) {
+      if (idx.unique) for (const k of Object.keys(idx.key ?? {})) uniqueFields.add(k);
+    }
+    let docs = [];
+    try {
+      docs = await coll.find({}, { limit: 200 }).toArray();
+    } catch {
+    }
+    const fields = /* @__PURE__ */ new Map();
+    for (let i = 0; i < docs.length; i++) {
+      for (const [k, v] of Object.entries(docs[i])) {
+        const meta = fields.get(k) ?? { types: /* @__PURE__ */ new Set(), nullCount: 0, total: 0, firstSeen: i };
+        meta.total++;
+        if (v === null || v === void 0) meta.nullCount++;
+        meta.types.add(bsonTypeName(v));
+        fields.set(k, meta);
+      }
+    }
+    const ordered = Array.from(fields.entries()).sort((a, b) => {
+      if (a[0] === "_id") return -1;
+      if (b[0] === "_id") return 1;
+      return a[1].firstSeen - b[1].firstSeen;
+    });
+    return ordered.map(([n, meta]) => {
+      const types = Array.from(meta.types).sort();
+      const typeStr = types.length === 0 ? "mixed" : types.join("|");
+      const inferredNullable = meta.total === 0 ? true : meta.nullCount > 0 || meta.total < docs.length;
+      return {
+        name: n,
+        type: typeStr,
+        nullable: n === "_id" ? false : inferredNullable,
+        pk: n === "_id",
+        comment: docs.length === 0 ? "(空集合，无样本)" : uniqueFields.has(n) ? `存在唯一索引 · 抽样 ${meta.total}/${docs.length}` : `抽样 ${meta.total}/${docs.length}`
+      };
+    });
+  },
+  async getTableIndexes(name, db, table) {
+    const c = getClient$5(name);
+    try {
+      const indexes = await c.db(db).collection(table).indexes();
+      return indexes.map((idx) => {
+        const keyEntries = Object.entries(idx.key ?? {});
+        const cols = keyEntries.map(([k, dir]) => `${k}${typeof dir === "number" ? `:${dir}` : `:${dir}`}`);
+        const dirVals = keyEntries.map((e) => e[1]);
+        let type = "BTREE";
+        if (dirVals.includes("text")) type = "TEXT";
+        else if (dirVals.includes("hashed")) type = "HASH";
+        else if (dirVals.includes("2d") || dirVals.includes("2dsphere")) type = "GEO";
+        return {
+          name: String(idx.name ?? "?"),
+          type,
+          method: type,
+          columns: cols,
+          unique: !!idx.unique,
+          comment: [
+            idx.sparse ? "sparse" : "",
+            idx.partialFilterExpression ? "partial" : "",
+            idx.expireAfterSeconds !== void 0 ? `TTL=${idx.expireAfterSeconds}s` : "",
+            idx.background ? "background" : ""
+          ].filter(Boolean).join(" · ")
+        };
+      });
+    } catch {
+      return [];
+    }
+  },
+  async getTableForeignKeys() {
+    return [];
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    const c = getClient$5(name);
+    const coll = c.db(db).collection(table);
+    let total = 0;
+    try {
+      total = await coll.estimatedDocumentCount();
+    } catch {
+    }
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const docs = await coll.find({}, { skip: offset, limit: pageSize, sort: { _id: 1 } }).toArray();
+    return {
+      rows: docs.map((d) => mongoDocToRow(d)),
+      total
+    };
+  },
+  async getAllTableData(name, db, table) {
+    const c = getClient$5(name);
+    const docs = await c.db(db).collection(table).find({}, { sort: { _id: 1 } }).toArray();
+    return docs.map((d) => mongoDocToRow(d));
+  },
+  // ===== 命令 / 脚本 =====
+  async execute(name, command, db) {
+    return runMongoCommand(name, command, db);
+  },
+  async executeScript(name, sql2, db) {
+    var _a;
+    const stmts = splitMongoScript(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    for (const stmt of stmts) {
+      try {
+        const r = await runMongoCommand(name, stmt, db);
+        if (r.error) {
+          results.push({ sql: stmt, ok: false, error: r.error });
+          totalFail++;
+        } else {
+          results.push({ sql: stmt, ok: true, rowCount: ((_a = r.rows) == null ? void 0 : _a.length) ?? 0, affectedRows: r.affectedRows });
+          totalOk++;
+        }
+      } catch (e) {
+        results.push({ sql: stmt, ok: false, error: (e == null ? void 0 : e.message) ?? String(e) });
+        totalFail++;
+      }
+    }
+    return { results, totalOk, totalFail };
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    const c = getClient$5(name);
+    const session = c.startSession();
+    runningQueries$4.set(queryId, { connName: name, session });
+    try {
+      return await runMongoCommand(name, sql2, db, session);
+    } finally {
+      runningQueries$4.delete(queryId);
+      try {
+        await session.endSession();
+      } catch {
+      }
+    }
+  },
+  async cancelQuery(_name, queryId) {
+    const info = runningQueries$4.get(queryId);
+    if (!info) return { ok: false, error: "查询已结束或不存在" };
+    try {
+      try {
+        await info.session.abortTransaction();
+      } catch {
+      }
+      try {
+        await info.session.endSession();
+      } catch {
+      }
+      runningQueries$4.delete(queryId);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async getCreateTableDDL(name, db, table) {
+    return buildCollectionDDL(name, db, table);
+  },
+  async getObjectDDL(name, db, kind, objName) {
+    if (kind === "TABLE" || kind === "VIEW" || kind === "MATERIALIZED_VIEW") {
+      return buildCollectionDDL(name, db, objName);
+    }
+    return `// MongoDB 不支持对象类型: ${kind}`;
+  },
+  async createDatabase(name, db) {
+    try {
+      const c = getClient$5(name);
+      await c.db(db).createCollection("__navicat_init__");
+      await c.db(db).collection("__navicat_init__").drop();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      await getClient$5(name).db(db).dropDatabase();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      await getClient$5(name).db(db).collection(table).drop();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      await getClient$5(name).db(db).collection(table).deleteMany({});
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dumpDatabase(name, db, options) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options ?? {} };
+    const c = getClient$5(name);
+    const tables = await this.listTables(name, db);
+    const lines = [];
+    lines.push(`// Navicat MongoDB 导出 (mongosh 脚本)`);
+    lines.push(`// Database: ${db}`);
+    lines.push(`// Generated: ${(/* @__PURE__ */ new Date()).toISOString()}`);
+    lines.push(`// 用法: mongosh "<connection>/${db}" --file dump.mongo.js`);
+    lines.push(``);
+    lines.push(`use("${jsString(db)}");`);
+    lines.push(``);
+    for (const t of tables) {
+      lines.push(`// ===== Collection: ${t.name} =====`);
+      if (opts.addDropTable) {
+        lines.push(`db.${t.name}.drop();`);
+      }
+      if (opts.includeStructure) {
+        const ddl = await buildCollectionDDL(name, db, t.name);
+        lines.push(ddl.replace(/^\/\/ Navicat .*$/m, "").trim());
+        lines.push("");
+      }
+      if (opts.includeData) {
+        const docs = await c.db(db).collection(t.name).find().toArray();
+        if (docs.length > 0) {
+          for (let i = 0; i < docs.length; i += 500) {
+            const slice = docs.slice(i, i + 500);
+            lines.push(`db.${t.name}.insertMany(${EJSON.stringify(slice, { relaxed: true })});`);
+          }
+        } else {
+          lines.push(`// (空集合 ${t.name})`);
+        }
+        lines.push("");
+      }
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      const c = getClient$5(name);
+      const coll = c.db(db).collection(table);
+      if (mode === "replace") await coll.deleteMany({});
+      const docs = rows.map((r2) => {
+        const d = {};
+        for (const col of columns) {
+          if (r2[col] === void 0) continue;
+          const v = parseEjsonValue(r2[col]);
+          if (v === null && col === "_id") continue;
+          d[col] = v;
+        }
+        return d;
+      });
+      if (mode === "update") {
+        let modified = 0;
+        for (const doc of docs) {
+          const id = doc._id;
+          if (id === void 0) {
+            await coll.insertOne(doc);
+            modified++;
+          } else {
+            const r2 = await coll.replaceOne({ _id: id }, doc, { upsert: true });
+            modified += (r2.modifiedCount ?? 0) + (r2.upsertedCount ?? 0);
+          }
+        }
+        return { ok: true, affectedRows: modified };
+      }
+      const r = await coll.insertMany(docs, { ordered: mode !== "copy" });
+      return { ok: true, affectedRows: r.insertedCount };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async updateRow(name, db, table, pkColumns, pkValues, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      const c = getClient$5(name);
+      const coll = c.db(db).collection(table);
+      const filter = buildPkFilter(pkColumns, pkValues);
+      const safeChanges = { ...changes };
+      delete safeChanges._id;
+      const revived = reviveDocument(safeChanges);
+      const r = await coll.updateOne(filter, { $set: revived });
+      if (r.matchedCount === 0) {
+        return { ok: false, affectedRows: 0, error: "没有文档与主键匹配（可能已被删除）" };
+      }
+      return { ok: true, affectedRows: r.modifiedCount };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async deleteRows(name, db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      const c = getClient$5(name);
+      const coll = c.db(db).collection(table);
+      const filters = pkValuesList.map((pkv) => buildPkFilter(pkColumns, pkv));
+      const r = await coll.deleteMany({ $or: filters });
+      return { ok: true, affectedRows: r.deletedCount };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async insertRow(name, db, table, row) {
+    try {
+      const c = getClient$5(name);
+      const coll = c.db(db).collection(table);
+      const doc = {};
+      for (const [k, v] of Object.entries(row)) {
+        if (v === void 0) continue;
+        if (k === "_id" && (v === null || v === "")) continue;
+        doc[k] = parseEjsonValue(v);
+      }
+      const r = await coll.insertOne(doc);
+      return {
+        ok: true,
+        affectedRows: r.acknowledged ? 1 : 0,
+        insertedId: r.insertedId instanceof mongodb.ObjectId ? r.insertedId.toHexString() : String(r.insertedId)
+      };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async alterDatabase() {
+    return { ok: false, error: "MongoDB 不支持库级字符集修改" };
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    var _a;
+    try {
+      const c = getClient$5(name);
+      const colls = await c.db(db).listCollections({ name: srcTable }, { nameOnly: false }).toArray();
+      const opts = ((_a = colls[0]) == null ? void 0 : _a.options) ?? {};
+      const safeOpts = {};
+      for (const k of ["capped", "size", "max", "storageEngine", "validator", "validationLevel", "validationAction", "collation", "expireAfterSeconds", "timeseries"]) {
+        if (opts[k] !== void 0) safeOpts[k] = opts[k];
+      }
+      await c.db(db).createCollection(newTable, safeOpts);
+      try {
+        const idx = await c.db(db).collection(srcTable).indexes();
+        const toCreate = idx.filter((i) => i.name !== "_id_").map((i) => ({
+          key: i.key,
+          name: i.name,
+          unique: i.unique,
+          sparse: i.sparse,
+          partialFilterExpression: i.partialFilterExpression,
+          expireAfterSeconds: i.expireAfterSeconds,
+          collation: i.collation
+        }));
+        if (toCreate.length > 0) {
+          await c.db(db).collection(newTable).createIndexes(toCreate);
+        }
+      } catch {
+      }
+      if (includeData) {
+        await c.db(db).collection(srcTable).aggregate([{ $merge: { into: newTable, whenMatched: "replace" } }]).toArray();
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      await getClient$5(name).db(db).collection(oldName).rename(newName);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    try {
+      const c = getClient$5(name);
+      if (op === "analyze") {
+        const r = await c.db(db).command({ collStats: table });
+        return { ok: true, output: EJSON.stringify(r, { relaxed: true }) };
+      } else if (op === "optimize") {
+        try {
+          const r = await c.db(db).command({ compact: table, force: true });
+          return { ok: true, output: `compact ok
+${EJSON.stringify(r, { relaxed: true })}` };
+        } catch (e) {
+          return { ok: false, output: "", error: `compact 失败: ${(e == null ? void 0 : e.message) ?? e}（副本集成员请在 secondary 上手动执行）` };
+        }
+      } else if (op === "repair") {
+        const r = await c.db(db).command({ reIndex: table });
+        return { ok: true, output: `reIndex ok
+${EJSON.stringify(r, { relaxed: true })}` };
+      } else if (op === "check") {
+        const r = await c.db(db).command({ validate: table, full: false });
+        return { ok: true, output: EJSON.stringify(r, { relaxed: true }) };
+      }
+      return { ok: false, output: "", error: "未知操作" };
+    } catch (e) {
+      return { ok: false, output: "", error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options ?? {} };
+    const objects = [];
+    const rows = [];
+    if (!keyword) return { objects, rows };
+    try {
+      const c = getClient$5(name);
+      const colls = await c.db(db).listCollections().toArray();
+      if (opts.searchObjectNames) {
+        for (const col of colls) {
+          const hay = opts.caseSensitive ? col.name : col.name.toLowerCase();
+          const needle = opts.caseSensitive ? keyword : keyword.toLowerCase();
+          if (hay.includes(needle)) {
+            objects.push({ type: "table", name: col.name, table: col.name });
+          }
+        }
+      }
+      if (opts.searchData) {
+        const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const flag = opts.caseSensitive ? "" : "i";
+        for (const col of colls) {
+          if (col.type === "view") continue;
+          try {
+            const sample = await c.db(db).collection(col.name).find().limit(50).toArray();
+            const stringFields = inferStringFields(sample);
+            if (stringFields.length === 0) continue;
+            const orClauses = stringFields.map((f) => ({ [f]: { $regex: escaped, $options: flag } }));
+            const matches = await c.db(db).collection(col.name).find({ $or: orClauses }, { limit: 200 }).toArray();
+            for (const m of matches) {
+              for (const f of stringFields) {
+                const v = m[f];
+                if (typeof v === "string") {
+                  const hay = opts.caseSensitive ? v : v.toLowerCase();
+                  if (hay.includes(opts.caseSensitive ? keyword : keyword.toLowerCase())) {
+                    rows.push({
+                      table: col.name,
+                      column: f,
+                      value: v.slice(0, 200),
+                      pk: { _id: m._id instanceof mongodb.ObjectId ? m._id.toHexString() : String(m._id) }
+                    });
+                  }
+                }
+              }
+              if (rows.length >= 500) break;
+            }
+            if (rows.length >= 500) break;
+          } catch {
+          }
+        }
+      }
+    } catch {
+    }
+    return { objects, rows };
+  },
+  // ===== 监控：会话 / 进程 =====
+  async listSessions(name) {
+    const c = getClient$5(name);
+    try {
+      const ops = await c.db("admin").command({ currentOp: 1, $all: true });
+      const inprog = (ops == null ? void 0 : ops.inprog) ?? [];
+      return inprog.map((o) => {
+        var _a, _b;
+        return {
+          id: o.opid ?? o.client ?? o.connectionId ?? "unknown",
+          user: ((_b = (_a = o.effectiveUsers) == null ? void 0 : _a[0]) == null ? void 0 : _b.user) ?? "",
+          host: o.client ?? "",
+          db: o.ns ?? "",
+          command: typeof o.op === "string" ? o.op : "op",
+          state: o.waitingForLock ? "waiting" : "running",
+          durationSec: typeof o.secs_running === "number" ? o.secs_running : 0,
+          sql: o.command ? EJSON.stringify(o.command, { relaxed: true }).slice(0, 500) : ""
+        };
+      });
+    } catch {
+      return [];
+    }
+  },
+  async killSession(name, sessionId) {
+    const c = getClient$5(name);
+    try {
+      const opid = Number(sessionId);
+      if (!Number.isFinite(opid)) return { ok: false, error: "无效的 opid" };
+      await c.db("admin").command({ killOp: 1, op: opid });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 服务器统计 =====
+  async serverStats(name) {
+    const c = getClient$5(name);
+    const variables = [];
+    const status = [];
+    try {
+      const buildInfo = await c.db("admin").command({ buildInfo: 1 });
+      for (const k of ["version", "gitVersion", "sysInfo", "maxBsonObjectSize", "storageEngines", "modules", "allocator", "javascriptEngine", "bits", "debug", "openssl"]) {
+        if (buildInfo[k] !== void 0) {
+          variables.push({ name: k, value: jsonString(buildInfo[k]), group: "BuildInfo" });
+        }
+      }
+    } catch {
+    }
+    try {
+      const params = await c.db("admin").command({ getParameter: "*" }).catch(() => ({}));
+      for (const [k, v] of Object.entries(params)) {
+        if (k === "ok" || k === "$clusterTime" || k === "operationTime") continue;
+        variables.push({ name: k, value: jsonString(v), group: "Parameter" });
+      }
+    } catch {
+    }
+    try {
+      const hostInfo = await c.db("admin").command({ hostInfo: 1 });
+      flattenInto$1(hostInfo.system ?? {}, "", "HostInfo.system", variables);
+      flattenInto$1(hostInfo.os ?? {}, "", "HostInfo.os", variables);
+      flattenInto$1(hostInfo.extra ?? {}, "", "HostInfo.extra", variables);
+    } catch {
+    }
+    try {
+      const ss = await c.db("admin").command({ serverStatus: 1 });
+      for (const k of ["connections", "opcounters", "opcountersRepl", "network", "mem", "globalLock", "locks", "wiredTiger", "metrics", "transactions", "tcmalloc", "extra_info", "asserts", "flowControl"]) {
+        if ((ss == null ? void 0 : ss[k]) && typeof ss[k] === "object") {
+          flattenInto$1(ss[k], "", k, status);
+        }
+      }
+      for (const k of ["host", "version", "process", "pid", "uptime", "uptimeMillis", "localTime"]) {
+        if ((ss == null ? void 0 : ss[k]) !== void 0) status.push({ name: k, value: jsonString(ss[k]), group: "general" });
+      }
+    } catch {
+    }
+    try {
+      const repl = await c.db("admin").command({ replSetGetStatus: 1 });
+      flattenInto$1(repl, "", "ReplicaSet", status);
+    } catch {
+    }
+    try {
+      const sh = await c.db("admin").command({ getShardMap: 1 });
+      flattenInto$1(sh, "", "Sharding", status);
+    } catch {
+    }
+    return { variables, status };
+  },
+  // ===== 用户管理 =====
+  async listUsers(name, db) {
+    const c = getClient$5(name);
+    try {
+      const targetDb = db ?? "admin";
+      const r = await c.db(targetDb).command({ usersInfo: 1 });
+      return (r.users ?? []).map((u) => ({
+        user: String(u.user ?? ""),
+        host: String(u.db ?? targetDb),
+        plugin: Array.isArray(u.mechanisms) ? u.mechanisms.join(",") : "SCRAM",
+        locked: false,
+        superuser: Array.isArray(u.roles) && u.roles.some((rr) => rr.role === "root" || rr.role === "userAdminAnyDatabase" || rr.role === "dbOwner"),
+        comment: Array.isArray(u.roles) ? u.roles.map((rr) => `${rr.role}@${rr.db}`).join(", ") : ""
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async createUser(name, opts) {
+    const c = getClient$5(name);
+    try {
+      const targetDb = opts.defaultDb ?? "admin";
+      const roles = opts.superuser ? [{ role: "root", db: "admin" }] : [{ role: "readWrite", db: targetDb }];
+      await c.db(targetDb).command({
+        createUser: opts.user,
+        pwd: opts.password ?? opts.user,
+        roles
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user, host) {
+    const c = getClient$5(name);
+    try {
+      await c.db(host || "admin").command({ dropUser: user });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password, host) {
+    const c = getClient$5(name);
+    try {
+      await c.db(host || "admin").command({ updateUser: user, pwd: password });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked() {
+    return { ok: false, error: "MongoDB 没有原生 LOCK 概念，请改密 / DROP 用户后重建" };
+  },
+  async listUserGrants(name, user, host) {
+    const c = getClient$5(name);
+    try {
+      const r = await c.db(host || "admin").command({
+        usersInfo: { user, db: host || "admin" },
+        showPrivileges: true
+      });
+      const u = (r.users ?? [])[0];
+      if (!u) return [];
+      const grants = [];
+      for (const role of u.roles ?? []) grants.push(`ROLE ${role.role} ON ${role.db}`);
+      for (const p of u.inheritedPrivileges ?? []) {
+        const res = p.resource ? jsonString(p.resource) : "?";
+        const acts = (p.actions ?? []).join(",");
+        grants.push(`PRIV ${acts} ON ${res}`);
+      }
+      return grants;
+    } catch {
+      return [];
+    }
+  },
+  async grantPrivileges(name, change) {
+    const c = getClient$5(name);
+    try {
+      const targetDb = change.db || "admin";
+      const role = change.privileges === "ALL" ? "dbOwner" : change.privileges.every((p) => p.toUpperCase() === "SELECT") ? "read" : "readWrite";
+      await c.db(targetDb).command({
+        grantRolesToUser: change.user,
+        roles: [{ role, db: targetDb }]
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    const c = getClient$5(name);
+    try {
+      const targetDb = change.db || "admin";
+      const role = change.privileges === "ALL" ? "dbOwner" : change.privileges.every((p) => p.toUpperCase() === "SELECT") ? "read" : "readWrite";
+      await c.db(targetDb).command({
+        revokeRolesFromUser: change.user,
+        roles: [{ role, db: targetDb }]
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+function buildPkFilter(pkColumns, pkValues) {
+  const filter = {};
+  if (pkColumns.length === 0) {
+    if (pkValues._id !== void 0) filter._id = parseEjsonValue(pkValues._id);
+    return filter;
+  }
+  for (const col of pkColumns) {
+    const v = pkValues[col];
+    filter[col] = col === "_id" ? parseEjsonValue(v) : v;
+  }
+  return filter;
+}
+async function runMongoCommand(name, command, db, session) {
+  const c = getClient$5(name);
+  const text = (command ?? "").trim().replace(/;\s*$/, "");
+  if (!text) return { rows: [] };
+  if (text.startsWith("{")) {
+    try {
+      const parsed2 = EJSON.parse(relaxJsonKeys(text), { relaxed: true });
+      const r = await c.db(db ?? "admin").command(parsed2, { session });
+      return { rows: [mongoDocToRow(r)] };
+    } catch (e) {
+      return { error: `命令执行失败: ${(e == null ? void 0 : e.message) ?? e}` };
+    }
+  }
+  const parsed = parseShellCommand(text);
+  if (!parsed) {
+    return { error: 'MongoDB 命令解析失败：请输入 JSON（如 {"ping":1}）或 mongosh 风格调用（如 db.coll.find({}).limit(10)）' };
+  }
+  try {
+    return await execShellChain(c, db, parsed, session);
+  } catch (e) {
+    return { error: (e == null ? void 0 : e.message) ?? String(e) };
+  }
+}
+async function execShellChain(c, db, parsed, session) {
+  const dbName = db ?? "admin";
+  if (parsed.isDbCommand) {
+    const m = parsed.chain[0];
+    const args = parseShellArgs(m.argsText);
+    if (m.method === "adminCommand") {
+      const r = await c.db("admin").command(args[0], { session });
+      return { rows: [mongoDocToRow(r)] };
+    }
+    if (m.method === "runCommand") {
+      const r = await c.db(dbName).command(args[0], { session });
+      return { rows: [mongoDocToRow(r)] };
+    }
+    if (m.method === "getCollectionNames") {
+      const list = await c.db(dbName).listCollections().toArray();
+      return { rows: list.map((x) => ({ name: x.name, type: x.type })) };
+    }
+    if (m.method === "stats") {
+      const r = await c.db(dbName).command({ dbStats: 1 }, { session });
+      return { rows: [mongoDocToRow(r)] };
+    }
+    if (m.method === "version") {
+      const r = await c.db("admin").command({ buildInfo: 1 }, { session });
+      return { rows: [{ version: r.version }] };
+    }
+    return { error: `不支持的 db.${m.method}(...) 调用` };
+  }
+  const coll = c.db(dbName).collection(parsed.collection);
+  const head = parsed.chain[0];
+  const headArgs = parseShellArgs(head.argsText);
+  const tail = parsed.chain.slice(1);
+  let limit;
+  let skip;
+  let sort;
+  let project;
+  let returnAsCount = false;
+  let returnAsExplain;
+  for (const t of tail) {
+    const a = parseShellArgs(t.argsText);
+    if (t.method === "limit") limit = Number(a[0]);
+    else if (t.method === "skip") skip = Number(a[0]);
+    else if (t.method === "sort") sort = a[0];
+    else if (t.method === "project" || t.method === "projection") project = a[0];
+    else if (t.method === "count" || t.method === "size") returnAsCount = true;
+    else if (t.method === "explain") returnAsExplain = a[0] === "executionStats" ? "executionStats" : "queryPlanner";
+    else if (t.method === "toArray" || t.method === "forEach" || t.method === "pretty" || t.method === "next") ;
+    else throw new Error(`不支持的 cursor 修饰符: ${t.method}`);
+  }
+  switch (head.method) {
+    case "find": {
+      const filter = headArgs[0] ?? {};
+      const proj = headArgs[1] ?? project;
+      let cursor = coll.find(filter, { projection: proj, session });
+      if (sort) cursor = cursor.sort(sort);
+      if (skip) cursor = cursor.skip(skip);
+      if (limit) cursor = cursor.limit(limit);
+      if (returnAsExplain) {
+        const ex = await cursor.explain(returnAsExplain);
+        return { rows: [mongoDocToRow(ex)] };
+      }
+      if (returnAsCount) {
+        const n = await coll.countDocuments(filter, { session });
+        return { rows: [{ count: n }] };
+      }
+      const docs = await cursor.toArray();
+      return { rows: docs.map((d) => mongoDocToRow(d)) };
+    }
+    case "findOne": {
+      const filter = headArgs[0] ?? {};
+      const proj = headArgs[1] ?? project;
+      const doc = await coll.findOne(filter, { projection: proj, session });
+      return { rows: doc ? [mongoDocToRow(doc)] : [] };
+    }
+    case "count":
+    case "countDocuments": {
+      const filter = headArgs[0] ?? {};
+      const n = await coll.countDocuments(filter, { session });
+      return { rows: [{ count: n }] };
+    }
+    case "estimatedDocumentCount": {
+      const n = await coll.estimatedDocumentCount();
+      return { rows: [{ count: n }] };
+    }
+    case "distinct": {
+      const field = String(headArgs[0]);
+      const filter = headArgs[1] ?? {};
+      const arr = await coll.distinct(field, filter, { session });
+      return { rows: arr.map((v, i) => ({ "#": i + 1, value: bsonToDisplay(v) })) };
+    }
+    case "aggregate": {
+      const pipeline = headArgs[0] ?? [];
+      const docs = await coll.aggregate(pipeline, { session, allowDiskUse: true }).toArray();
+      return { rows: docs.map((d) => mongoDocToRow(d)) };
+    }
+    case "insertOne": {
+      const doc = headArgs[0];
+      const r = await coll.insertOne(doc, { session });
+      return { rows: [{ acknowledged: r.acknowledged, insertedId: bsonToDisplay(r.insertedId) }], affectedRows: 1 };
+    }
+    case "insertMany": {
+      const docs = headArgs[0];
+      const r = await coll.insertMany(docs, { session });
+      return {
+        rows: [{ acknowledged: r.acknowledged, insertedCount: r.insertedCount }],
+        affectedRows: r.insertedCount
+      };
+    }
+    case "updateOne": {
+      const filter = headArgs[0];
+      const update = headArgs[1];
+      const opts = headArgs[2] ?? {};
+      const r = await coll.updateOne(filter, update, { ...opts, session });
+      return {
+        rows: [{ matchedCount: r.matchedCount, modifiedCount: r.modifiedCount, upsertedCount: r.upsertedCount, upsertedId: r.upsertedId ? bsonToDisplay(r.upsertedId) : null }],
+        affectedRows: r.modifiedCount
+      };
+    }
+    case "updateMany": {
+      const filter = headArgs[0];
+      const update = headArgs[1];
+      const opts = headArgs[2] ?? {};
+      const r = await coll.updateMany(filter, update, { ...opts, session });
+      return {
+        rows: [{ matchedCount: r.matchedCount, modifiedCount: r.modifiedCount, upsertedCount: r.upsertedCount }],
+        affectedRows: r.modifiedCount
+      };
+    }
+    case "replaceOne": {
+      const filter = headArgs[0];
+      const replacement = headArgs[1];
+      const opts = headArgs[2] ?? {};
+      const r = await coll.replaceOne(filter, replacement, { ...opts, session });
+      return {
+        rows: [{ matchedCount: r.matchedCount, modifiedCount: r.modifiedCount, upsertedCount: r.upsertedCount }],
+        affectedRows: r.modifiedCount
+      };
+    }
+    case "deleteOne": {
+      const filter = headArgs[0];
+      const r = await coll.deleteOne(filter, { session });
+      return { rows: [{ deletedCount: r.deletedCount }], affectedRows: r.deletedCount };
+    }
+    case "deleteMany":
+    case "remove": {
+      const filter = headArgs[0] ?? {};
+      const r = await coll.deleteMany(filter, { session });
+      return { rows: [{ deletedCount: r.deletedCount }], affectedRows: r.deletedCount };
+    }
+    case "createIndex": {
+      const keys = headArgs[0];
+      const opts = headArgs[1] ?? {};
+      const idxName = await coll.createIndex(keys, opts);
+      return { rows: [{ createdIndex: idxName }] };
+    }
+    case "createIndexes": {
+      const idx = headArgs[0];
+      const r = await coll.createIndexes(idx);
+      return { rows: r.map((n, i) => ({ "#": i + 1, name: n })) };
+    }
+    case "dropIndex": {
+      const r = await coll.dropIndex(String(headArgs[0]));
+      return { rows: [mongoDocToRow(r)] };
+    }
+    case "dropIndexes": {
+      const r = await coll.dropIndexes();
+      return { rows: [mongoDocToRow(r)] };
+    }
+    case "getIndexes":
+    case "indexes": {
+      const idx = await coll.indexes();
+      return { rows: idx.map((i) => mongoDocToRow(i)) };
+    }
+    case "stats": {
+      const r = await c.db(dbName).command({ collStats: parsed.collection });
+      return { rows: [mongoDocToRow(r)] };
+    }
+    case "drop": {
+      const r = await coll.drop();
+      return { rows: [{ dropped: r }] };
+    }
+    case "renameCollection": {
+      const newName = String(headArgs[0]);
+      await coll.rename(newName);
+      return { rows: [{ ok: 1, renamedTo: newName }] };
+    }
+    case "bulkWrite": {
+      const ops = headArgs[0];
+      const r = await coll.bulkWrite(ops, { session });
+      return { rows: [{
+        insertedCount: r.insertedCount,
+        matchedCount: r.matchedCount,
+        modifiedCount: r.modifiedCount,
+        deletedCount: r.deletedCount,
+        upsertedCount: r.upsertedCount
+      }], affectedRows: (r.modifiedCount ?? 0) + (r.insertedCount ?? 0) + (r.deletedCount ?? 0) + (r.upsertedCount ?? 0) };
+    }
+    default:
+      throw new Error(`不支持的方法: ${head.method}`);
+  }
+}
+function splitMongoScript(text) {
+  const out = [];
+  let buf = "";
+  let inSingle = false, inDouble = false, inBack = false, escape = false;
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (escape) {
+      buf += ch;
+      escape = false;
+      continue;
+    }
+    if (ch === "\\") {
+      buf += ch;
+      escape = true;
+      continue;
+    }
+    if (inSingle) {
+      buf += ch;
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      buf += ch;
+      if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inBack) {
+      buf += ch;
+      if (ch === "`") inBack = false;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === "`") {
+      inBack = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === "{" || ch === "[" || ch === "(") {
+      depth++;
+      buf += ch;
+      continue;
+    }
+    if (ch === "}" || ch === "]" || ch === ")") {
+      depth--;
+      buf += ch;
+      continue;
+    }
+    if (ch === ";" && depth === 0) {
+      const s = buf.trim();
+      if (s) out.push(s);
+      buf = "";
+      continue;
+    }
+    buf += ch;
+  }
+  const last = buf.trim();
+  if (last) {
+    for (const piece of last.split(/\n(?=db\.|use\b|\{)/)) {
+      const p = piece.trim();
+      if (p) out.push(p);
+    }
+  }
+  return out;
+}
+async function buildCollectionDDL(name, db, table) {
+  try {
+    const c = getClient$5(name);
+    const colls = await c.db(db).listCollections({ name: table }, { nameOnly: false }).toArray();
+    if (colls.length === 0) return `// 集合不存在: ${db}.${table}`;
+    const meta = colls[0];
+    const opts = meta.options ?? {};
+    const lines = [];
+    lines.push(`// Navicat MongoDB DDL`);
+    lines.push(`// Database:   ${db}`);
+    lines.push(`// Collection: ${table}`);
+    lines.push(`// Type:       ${meta.type ?? "collection"}`);
+    lines.push("");
+    lines.push(`use("${jsString(db)}");`);
+    lines.push("");
+    if (meta.type === "view" && opts.viewOn) {
+      lines.push(`db.createView(${EJSON.stringify({ name: table }, { relaxed: true })}, ${jsString(opts.viewOn)}, ${EJSON.stringify(opts.pipeline ?? [], { relaxed: true })});`);
+    } else if (opts.timeseries) {
+      lines.push(`db.createCollection(${jsString(table)}, ${EJSON.stringify({ timeseries: opts.timeseries, expireAfterSeconds: opts.expireAfterSeconds }, { relaxed: true })});`);
+    } else if (opts.capped) {
+      lines.push(`db.createCollection(${jsString(table)}, ${EJSON.stringify({ capped: true, size: opts.size, max: opts.max }, { relaxed: true })});`);
+    } else if (opts.validator) {
+      lines.push(`db.createCollection(${jsString(table)}, ${EJSON.stringify({ validator: opts.validator, validationLevel: opts.validationLevel, validationAction: opts.validationAction }, { relaxed: true })});`);
+    } else {
+      lines.push(`db.createCollection(${jsString(table)});`);
+    }
+    lines.push("");
+    try {
+      const idx = await c.db(db).collection(table).indexes();
+      const non_id = idx.filter((i) => i.name !== "_id_");
+      if (non_id.length > 0) {
+        lines.push(`// ----- Indexes (${non_id.length}) -----`);
+        for (const i of non_id) {
+          const optsObj = {
+            name: i.name,
+            unique: i.unique,
+            sparse: i.sparse,
+            partialFilterExpression: i.partialFilterExpression,
+            expireAfterSeconds: i.expireAfterSeconds,
+            collation: i.collation
+          };
+          for (const k of Object.keys(optsObj)) if (optsObj[k] === void 0) delete optsObj[k];
+          lines.push(`db.${table}.createIndex(${EJSON.stringify(i.key, { relaxed: true })}, ${EJSON.stringify(optsObj, { relaxed: true })});`);
+        }
+        lines.push("");
+      }
+    } catch {
+    }
+    try {
+      const cols = await MongoDriver.getTableColumns(name, db, table);
+      if (cols.length > 0) {
+        lines.push(`// ----- Inferred fields (sampled) -----`);
+        for (const c2 of cols) {
+          lines.push(`//   ${c2.pk ? "*" : " "} ${c2.name.padEnd(24)} ${c2.type.padEnd(12)} ${c2.comment ?? ""}`);
+        }
+        lines.push("");
+      }
+      const sample = await c.db(db).collection(table).findOne();
+      if (sample) {
+        lines.push(`// ----- Sample document -----`);
+        lines.push(`// ${EJSON.stringify(sample, { relaxed: true })}`);
+      }
+    } catch {
+    }
+    return lines.join("\n");
+  } catch (e) {
+    return `// 获取 DDL 失败: ${(e == null ? void 0 : e.message) ?? e}`;
+  }
+}
+function inferStringFields(docs) {
+  const fields = /* @__PURE__ */ new Set();
+  for (const d of docs) {
+    for (const [k, v] of Object.entries(d)) {
+      if (typeof v === "string") fields.add(k);
+    }
+  }
+  return Array.from(fields);
+}
+function jsString(s) {
+  return JSON.stringify(String(s ?? ""));
+}
+function jsonString(v) {
+  if (v === null || v === void 0) return "";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  try {
+    return EJSON.stringify(v, { relaxed: true });
+  } catch {
+    return String(v);
+  }
+}
+function flattenInto$1(obj, prefix, group, arr) {
+  if (!obj || typeof obj !== "object") return;
+  for (const [k, v] of Object.entries(obj)) {
+    const full = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+      flattenInto$1(v, full, group, arr);
+    } else {
+      arr.push({ name: full, value: jsonString(v), group });
+    }
+  }
+}
+async function closeAllMongo() {
+  for (const [n, c] of clients$4.entries()) {
+    try {
+      await c.close();
+    } catch {
+    }
+    clients$4.delete(n);
+  }
+  configs$1.clear();
+  runningQueries$4.clear();
+}
+const clients$3 = /* @__PURE__ */ new Map();
+const configs = /* @__PURE__ */ new Map();
+const runningQueries$3 = /* @__PURE__ */ new Map();
+function makeClient(cfg, dbIdx = 0) {
+  const tls = buildTlsOptions(cfg.ssl, cfg.host);
+  return new IORedis({
+    host: cfg.host,
+    port: cfg.port,
+    username: cfg.user || void 0,
+    password: cfg.password || void 0,
+    db: dbIdx,
+    connectTimeout: 5e3,
+    maxRetriesPerRequest: 1,
+    lazyConnect: true,
+    tls: tls ? {
+      ca: tls.ca,
+      cert: tls.cert,
+      key: tls.key,
+      rejectUnauthorized: tls.rejectUnauthorized,
+      servername: tls.servername
+    } : void 0
+  });
+}
+function getClient$4(name) {
+  const c = clients$3.get(name);
+  if (!c) throw new Error(`连接 "${name}" 未打开`);
+  return c;
+}
+async function selectDb(client, db) {
+  const idx = Number(String(db).replace(/^db/i, "")) || 0;
+  await client.select(idx);
+}
+async function scanAllKeys(client, pattern, hardLimit = 2e5) {
+  const keys = [];
+  let cursor = "0";
+  do {
+    const [next, batch] = await client.scan(cursor, "MATCH", pattern, "COUNT", 1e3);
+    cursor = next;
+    if (batch.length > 0) keys.push(...batch);
+    if (keys.length >= hardLimit) break;
+  } while (cursor !== "0");
+  return keys;
+}
+function rowType(row) {
+  const t = String(row.type ?? "string").toLowerCase();
+  if (["string", "list", "set", "zset", "hash", "stream"].includes(t)) return t;
+  return "string";
+}
+function parseValueForType(value, type) {
+  if (value === null || value === void 0) return null;
+  if (type === "string" || type === "stream") return String(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return type === "hash" ? {} : [];
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      if (type === "list" || type === "set") return [trimmed];
+      throw new Error(`${type} 类型 value 必须是 JSON ${type === "hash" ? "对象" : "数组"}`);
+    }
+  }
+  return value;
+}
+async function writeKey(c, key, type, parsed) {
+  if (type === "string") {
+    await c.set(key, String(parsed ?? ""));
+    return;
+  }
+  if (type === "list") {
+    if (!Array.isArray(parsed)) throw new Error("list 类型 value 必须是数组");
+    await c.del(key);
+    if (parsed.length > 0) await c.rpush(key, ...parsed.map(String));
+    return;
+  }
+  if (type === "set") {
+    if (!Array.isArray(parsed)) throw new Error("set 类型 value 必须是数组");
+    await c.del(key);
+    if (parsed.length > 0) await c.sadd(key, ...parsed.map(String));
+    return;
+  }
+  if (type === "hash") {
+    if (typeof parsed !== "object" || Array.isArray(parsed) || parsed === null) {
+      throw new Error("hash 类型 value 必须是 JSON 对象");
+    }
+    await c.del(key);
+    const flat = [];
+    for (const [f, v] of Object.entries(parsed)) {
+      flat.push(f, typeof v === "object" ? JSON.stringify(v) : String(v));
+    }
+    if (flat.length > 0) await c.hset(key, ...flat);
+    return;
+  }
+  if (type === "zset") {
+    let pairs = [];
+    if (Array.isArray(parsed)) {
+      pairs = parsed.map((it) => {
+        if (it && typeof it === "object" && "member" in it) return [Number(it.score ?? 0), String(it.member)];
+        if (Array.isArray(it) && it.length >= 2) return [Number(it[1] ?? 0), String(it[0])];
+        return [0, String(it)];
+      });
+    } else if (parsed && typeof parsed === "object") {
+      pairs = Object.entries(parsed).map(([m, s]) => [Number(s) || 0, String(m)]);
+    }
+    await c.del(key);
+    if (pairs.length > 0) {
+      const args = [];
+      for (const [score, member] of pairs) args.push(score, member);
+      await c.zadd(key, ...args);
+    }
+    return;
+  }
+  throw new Error(`不支持的 Redis 类型: ${type}`);
+}
+async function readValue(c, key, type) {
+  try {
+    if (type === "string") return await c.get(key);
+    if (type === "list") return await c.lrange(key, 0, -1);
+    if (type === "set") return await c.smembers(key);
+    if (type === "hash") return await c.hgetall(key);
+    if (type === "zset") {
+      const arr = await c.zrange(key, 0, -1, "WITHSCORES");
+      const out = [];
+      for (let i = 0; i < arr.length; i += 2) out.push({ member: String(arr[i]), score: Number(arr[i + 1]) });
+      return out;
+    }
+    if (type === "stream") {
+      try {
+        const r = await c.xrange(key, "-", "+", "COUNT", 100);
+        return r;
+      } catch {
+        return null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+function quoteRedisLiteral(s) {
+  return '"' + String(s ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t") + '"';
+}
+function splitCommandLine(cmd) {
+  const out = [];
+  let cur = "";
+  let inSingle = false, inDouble = false;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i];
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      else cur += ch;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === "\\" && i + 1 < cmd.length) {
+        cur += cmd[++i];
+        continue;
+      }
+      if (ch === '"') inDouble = false;
+      else cur += ch;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (cur) {
+        out.push(cur);
+        cur = "";
+      }
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+const RedisDriver = {
+  type: "Redis",
+  async test(cfg) {
+    const c = makeClient(cfg);
+    try {
+      await c.connect();
+      await c.ping();
+      c.disconnect();
+      return { ok: true };
+    } catch (e) {
+      try {
+        c.disconnect();
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (clients$3.has(cfg.name)) return { ok: true };
+    try {
+      const c = makeClient(cfg);
+      await c.connect();
+      await c.ping();
+      clients$3.set(cfg.name, c);
+      configs.set(cfg.name, cfg);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const c = clients$3.get(name);
+    if (c) {
+      try {
+        c.disconnect();
+      } catch {
+      }
+      clients$3.delete(name);
+    }
+    configs.delete(name);
+    for (const [qid, info] of Array.from(runningQueries$3.entries())) {
+      if (info.connName === name) runningQueries$3.delete(qid);
+    }
+  },
+  async listDatabases(name) {
+    const c = getClient$4(name);
+    let dbCount = 16;
+    try {
+      const r = await c.config("GET", "databases");
+      if (Array.isArray(r) && r[1]) dbCount = Number(r[1]);
+    } catch {
+    }
+    return Array.from({ length: dbCount }).map((_, i) => `db${i}`);
+  },
+  async listTables(name, db) {
+    const c = getClient$4(name);
+    await selectDb(c, db);
+    const groups = /* @__PURE__ */ new Map();
+    let cursor = "0";
+    do {
+      const [next, batch] = await c.scan(cursor, "COUNT", 1e3);
+      cursor = next;
+      for (const k of batch) {
+        const idx = k.indexOf(":");
+        const seg = idx >= 0 ? k.slice(0, idx) : "(无前缀)";
+        groups.set(seg, (groups.get(seg) ?? 0) + 1);
+      }
+    } while (cursor !== "0");
+    return Array.from(groups).map(([prefix, count]) => ({
+      name: prefix,
+      rows: count,
+      engine: "Redis",
+      comment: prefix === "(无前缀)" ? "不带冒号前缀的 key" : `按 ${prefix}:* 模式分组的 keys`
+    }));
+  },
+  async listViews() {
+    return [];
+  },
+  async listFunctions() {
+    return { functions: [], procedures: [] };
+  },
+  async listTriggers() {
+    return [];
+  },
+  async listSequences() {
+    return [];
+  },
+  async listMaterializedViews() {
+    return [];
+  },
+  async listSynonyms() {
+    return [];
+  },
+  async listPartitions() {
+    return [];
+  },
+  async getTableIndexes() {
+    return [];
+  },
+  async getTableForeignKeys() {
+    return [];
+  },
+  async getTableColumns(_name, _db, _table) {
+    return [
+      { name: "key", type: "string", nullable: false, pk: true },
+      { name: "type", type: "enum(string,list,set,hash,zset,stream)", nullable: false, pk: false },
+      { name: "ttl", type: "integer", nullable: true, pk: false, comment: "剩余秒数；-1 = 永不过期；-2 = 已过期" },
+      { name: "value", type: "json", nullable: true, pk: false, comment: "内容；list/set/hash/zset 自动 JSON 序列化" }
+    ];
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    var _a;
+    const c = getClient$4(name);
+    await selectDb(c, db);
+    const isUngrouped = table === "(无前缀)";
+    const pattern = isUngrouped ? "*" : `${table}:*`;
+    const allKeys = [];
+    let cursor = "0";
+    do {
+      const [next, batch] = await c.scan(cursor, "MATCH", pattern, "COUNT", 1e3);
+      cursor = next;
+      if (isUngrouped) {
+        for (const k of batch) if (!k.includes(":")) allKeys.push(k);
+      } else {
+        allKeys.push(...batch);
+      }
+      if (allKeys.length >= 2e5) break;
+    } while (cursor !== "0");
+    allKeys.sort();
+    const total = allKeys.length;
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const slice = allKeys.slice(offset, offset + pageSize);
+    if (slice.length === 0) return { rows: [], total };
+    const pipe = c.pipeline();
+    for (const k of slice) {
+      pipe.type(k);
+      pipe.ttl(k);
+    }
+    const ress = await pipe.exec();
+    const types = [];
+    const ttls = [];
+    for (let i = 0; i < slice.length; i++) {
+      const tRes = ress == null ? void 0 : ress[i * 2];
+      const ttlRes = ress == null ? void 0 : ress[i * 2 + 1];
+      types.push((tRes == null ? void 0 : tRes[1]) ?? "none");
+      ttls.push(Number((ttlRes == null ? void 0 : ttlRes[1]) ?? -2));
+    }
+    const valuePipe = c.pipeline();
+    for (let i = 0; i < slice.length; i++) {
+      const t = types[i];
+      const k = slice[i];
+      if (t === "string") valuePipe.get(k);
+      else if (t === "list") valuePipe.lrange(k, 0, 99);
+      else if (t === "set") valuePipe.smembers(k);
+      else if (t === "hash") valuePipe.hgetall(k);
+      else if (t === "zset") valuePipe.zrange(k, 0, 99, "WITHSCORES");
+      else valuePipe.exists(k);
+    }
+    const valRess = await valuePipe.exec();
+    const rows = [];
+    for (let i = 0; i < slice.length; i++) {
+      const t = types[i];
+      const raw = (_a = valRess == null ? void 0 : valRess[i]) == null ? void 0 : _a[1];
+      let value;
+      if (t === "zset" && Array.isArray(raw)) {
+        const out = [];
+        for (let j = 0; j < raw.length; j += 2) {
+          out.push({ member: String(raw[j]), score: Number(raw[j + 1]) });
+        }
+        value = out;
+      } else if (t === "string") {
+        value = raw;
+      } else {
+        value = raw;
+      }
+      rows.push({
+        key: slice[i],
+        type: t,
+        ttl: ttls[i],
+        value: typeof value === "object" && value !== null ? JSON.stringify(value) : value
+      });
+    }
+    return { rows, total };
+  },
+  async getAllTableData(name, db, table) {
+    const r = await this.getTableData(name, db, table, 1, Number.MAX_SAFE_INTEGER);
+    return r.rows;
+  },
+  async execute(name, cmd, db) {
+    try {
+      const c = getClient$4(name);
+      if (db) await selectDb(c, db);
+      const trimmed = (cmd ?? "").trim();
+      if (!trimmed) return { rows: [] };
+      const parts = splitCommandLine(trimmed);
+      if (parts.length === 0) return { rows: [] };
+      const op = parts[0].toUpperCase();
+      const args = parts.slice(1);
+      const r = await c.call(op, ...args);
+      return { rows: redisResultToRows(op, r) };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sql2, db) {
+    var _a;
+    const lines = (sql2 ?? "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    for (const line of lines) {
+      const r = await this.execute(name, line, db);
+      if (r.error) {
+        results.push({ sql: line, ok: false, error: r.error });
+        totalFail++;
+      } else {
+        results.push({ sql: line, ok: true, rowCount: ((_a = r.rows) == null ? void 0 : _a.length) ?? 0 });
+        totalOk++;
+      }
+    }
+    return { results, totalOk, totalFail };
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    const c = getClient$4(name);
+    runningQueries$3.set(queryId, { connName: name, client: c });
+    try {
+      return await this.execute(name, sql2, db);
+    } finally {
+      runningQueries$3.delete(queryId);
+    }
+  },
+  async cancelQuery(_name, queryId) {
+    const info = runningQueries$3.get(queryId);
+    if (!info) return { ok: false, error: "查询已结束或不存在" };
+    try {
+      info.client.disconnect();
+      runningQueries$3.delete(queryId);
+      const cfg = configs.get(info.connName);
+      if (cfg) {
+        const fresh = makeClient(cfg);
+        await fresh.connect();
+        clients$3.set(info.connName, fresh);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async getCreateTableDDL(name, db, table) {
+    var _a, _b;
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const isUngrouped = table === "(无前缀)";
+      const pattern = isUngrouped ? "*" : `${table}:*`;
+      const keys = await scanAllKeys(c, pattern, 5e4);
+      const filtered = isUngrouped ? keys.filter((k) => !k.includes(":")) : keys;
+      const sample = filtered.slice(0, 1e3);
+      const typeCount = {};
+      let totalMem = 0;
+      const pipe = c.pipeline();
+      for (const k of sample) {
+        pipe.type(k);
+        pipe.call("MEMORY", "USAGE", k);
+      }
+      const ress = await pipe.exec();
+      for (let i = 0; i < sample.length; i++) {
+        const t = String(((_a = ress == null ? void 0 : ress[i * 2]) == null ? void 0 : _a[1]) ?? "none");
+        typeCount[t] = (typeCount[t] ?? 0) + 1;
+        const m = Number(((_b = ress == null ? void 0 : ress[i * 2 + 1]) == null ? void 0 : _b[1]) ?? 0);
+        if (Number.isFinite(m)) totalMem += m;
+      }
+      const avgMem = sample.length > 0 ? Math.round(totalMem / sample.length) : 0;
+      const lines = [];
+      lines.push(`-- Redis 分组概览: ${table}`);
+      lines.push(`-- 数据库: ${db}`);
+      lines.push(`-- 键模式: ${isUngrouped ? "(不含冒号)" : `${table}:*`}`);
+      lines.push(`-- 键总数: ${filtered.length}${filtered.length >= 5e4 ? " (>= 上限，已截断)" : ""}`);
+      lines.push(`-- 抽样: ${sample.length}`);
+      lines.push(`-- 类型分布:`);
+      for (const [t, n] of Object.entries(typeCount)) {
+        lines.push(`--   ${t.padEnd(8)} ${n} (${(n / sample.length * 100).toFixed(1)}%)`);
+      }
+      lines.push(`-- 抽样平均内存: ${avgMem} bytes/key`);
+      lines.push(`-- 估算分组内存: ${(avgMem * filtered.length / 1024).toFixed(1)} KB`);
+      lines.push("");
+      lines.push(`# 写入示例 (string):`);
+      lines.push(`SET ${table}:<id> <value>`);
+      lines.push(`# 写入示例 (hash):`);
+      lines.push(`HSET ${table}:<id> field1 value1 field2 value2`);
+      lines.push(`# 删除该分组所有 keys:`);
+      lines.push(isUngrouped ? `# 不可用 (无前缀分组无法批量删除)` : `# 通过 SCAN + DEL，参考"清空表"操作`);
+      return lines.join("\n");
+    } catch (e) {
+      return `-- 获取分组信息失败: ${(e == null ? void 0 : e.message) ?? e}`;
+    }
+  },
+  async getObjectDDL(name, db, kind, objName) {
+    if (kind === "TABLE") return this.getCreateTableDDL(name, db, objName);
+    return `# Redis 不支持对象类型: ${kind}`;
+  },
+  async createDatabase(_name, _db) {
+    return { ok: false, error: "Redis 数据库个数由 server 配置 databases 决定，不能动态创建" };
+  },
+  async dropDatabase(name, db) {
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      await c.flushdb();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const isUngrouped = table === "(无前缀)";
+      const pattern = isUngrouped ? "*" : `${table}:*`;
+      let cursor = "0";
+      let total = 0;
+      do {
+        const [next, batch] = await c.scan(cursor, "MATCH", pattern, "COUNT", 1e3);
+        cursor = next;
+        const targets = isUngrouped ? batch.filter((k) => !k.includes(":")) : batch;
+        if (targets.length > 0) {
+          for (let i = 0; i < targets.length; i += 500) {
+            const chunk = targets.slice(i, i + 500);
+            total += await c.del(...chunk);
+          }
+        }
+      } while (cursor !== "0");
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async truncateTable(name, db, table) {
+    return this.dropTable(name, db, table);
+  },
+  async dumpDatabase(name, db, options) {
+    var _a, _b;
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options ?? {} };
+    const c = getClient$4(name);
+    await selectDb(c, db);
+    const lines = [];
+    lines.push(`# Redis 导出 - ${db}`);
+    lines.push(`# Generated: ${(/* @__PURE__ */ new Date()).toISOString()}`);
+    lines.push(`# 通过 redis-cli 直接执行：cat dump.txt | redis-cli`);
+    lines.push("");
+    if (opts.includeStructure) {
+      const tables = await this.listTables(name, db);
+      lines.push(`# 分组概览:`);
+      for (const t of tables) {
+        lines.push(`#   ${t.name.padEnd(20)} ${t.rows} keys`);
+      }
+      lines.push("");
+    }
+    if (opts.addDropTable) {
+      lines.push(`# 清空目标库（执行前请确认）:`);
+      lines.push(`# FLUSHDB`);
+      lines.push("");
+    }
+    if (opts.includeData) {
+      let cursor = "0";
+      const seenKeys = [];
+      do {
+        const [next, batch] = await c.scan(cursor, "COUNT", 1e3);
+        cursor = next;
+        seenKeys.push(...batch);
+      } while (cursor !== "0");
+      const typePipe = c.pipeline();
+      for (const k of seenKeys) {
+        typePipe.type(k);
+        typePipe.ttl(k);
+      }
+      const tres = await typePipe.exec();
+      for (let i = 0; i < seenKeys.length; i++) {
+        const k = seenKeys[i];
+        const type = String(((_a = tres == null ? void 0 : tres[i * 2]) == null ? void 0 : _a[1]) ?? "none");
+        const ttl = Number(((_b = tres == null ? void 0 : tres[i * 2 + 1]) == null ? void 0 : _b[1]) ?? -1);
+        try {
+          if (type === "string") {
+            const v = await c.get(k);
+            lines.push(`SET ${quoteRedisLiteral(k)} ${quoteRedisLiteral(String(v ?? ""))}`);
+          } else if (type === "list") {
+            const items = await c.lrange(k, 0, -1);
+            lines.push(`DEL ${quoteRedisLiteral(k)}`);
+            for (const it of items) lines.push(`RPUSH ${quoteRedisLiteral(k)} ${quoteRedisLiteral(it)}`);
+          } else if (type === "set") {
+            const items = await c.smembers(k);
+            lines.push(`DEL ${quoteRedisLiteral(k)}`);
+            if (items.length > 0) lines.push(`SADD ${quoteRedisLiteral(k)} ${items.map(quoteRedisLiteral).join(" ")}`);
+          } else if (type === "hash") {
+            const obj = await c.hgetall(k);
+            lines.push(`DEL ${quoteRedisLiteral(k)}`);
+            for (const [hk, hv] of Object.entries(obj)) {
+              lines.push(`HSET ${quoteRedisLiteral(k)} ${quoteRedisLiteral(hk)} ${quoteRedisLiteral(hv)}`);
+            }
+          } else if (type === "zset") {
+            const items = await c.zrange(k, 0, -1, "WITHSCORES");
+            lines.push(`DEL ${quoteRedisLiteral(k)}`);
+            const pairs = [];
+            for (let j = 0; j < items.length; j += 2) {
+              pairs.push(String(items[j + 1]), quoteRedisLiteral(items[j]));
+            }
+            if (pairs.length > 0) lines.push(`ZADD ${quoteRedisLiteral(k)} ${pairs.join(" ")}`);
+          } else {
+            lines.push(`# (skip ${type}) ${k}`);
+            continue;
+          }
+          if (ttl > 0) lines.push(`EXPIRE ${quoteRedisLiteral(k)} ${ttl}`);
+        } catch (e) {
+          lines.push(`# ! 导出 ${k} 失败: ${(e == null ? void 0 : e.message) ?? e}`);
+        }
+      }
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, _table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    if (!columns.includes("key")) {
+      return { ok: false, affectedRows: 0, error: "Redis 批量插入需要 key 列" };
+    }
+    const c = getClient$4(name);
+    await selectDb(c, db);
+    if (mode === "replace") {
+      const prefixes = /* @__PURE__ */ new Set();
+      for (const r of rows) {
+        const k = String(r.key ?? "");
+        const idx = k.indexOf(":");
+        if (idx >= 0) prefixes.add(k.slice(0, idx));
+      }
+      for (const p of prefixes) {
+        try {
+          await this.dropTable(name, db, p);
+        } catch {
+        }
+      }
+    }
+    let total = 0;
+    const errors = [];
+    const batchSize = 500;
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const slice = rows.slice(i, i + batchSize);
+      const pipe = c.pipeline();
+      const tasks = [];
+      for (const r of slice) {
+        const key = String(r.key ?? "");
+        if (!key) {
+          errors.push("空 key 行已跳过");
+          continue;
+        }
+        const t = rowType(r);
+        try {
+          const parsed = parseValueForType(r.value, t);
+          if (t === "string") {
+            pipe.set(key, String(parsed ?? ""));
+          } else if (t === "list") {
+            if (!Array.isArray(parsed)) throw new Error("list value 必须是数组");
+            pipe.del(key);
+            if (parsed.length > 0) pipe.rpush(key, ...parsed.map(String));
+          } else if (t === "set") {
+            if (!Array.isArray(parsed)) throw new Error("set value 必须是数组");
+            pipe.del(key);
+            if (parsed.length > 0) pipe.sadd(key, ...parsed.map(String));
+          } else if (t === "hash") {
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("hash value 必须是对象");
+            pipe.del(key);
+            const flat = [];
+            for (const [f, v] of Object.entries(parsed)) {
+              flat.push(f, typeof v === "object" ? JSON.stringify(v) : String(v));
+            }
+            if (flat.length > 0) pipe.hset(key, ...flat);
+          } else if (t === "zset") {
+            let pairs = [];
+            if (Array.isArray(parsed)) {
+              pairs = parsed.map((it) => [Number(it.score ?? 0), String(it.member ?? it[0] ?? it)]);
+            } else if (parsed && typeof parsed === "object") {
+              pairs = Object.entries(parsed).map(([m, s]) => [Number(s) || 0, String(m)]);
+            }
+            pipe.del(key);
+            if (pairs.length > 0) {
+              const args = [];
+              for (const [score, member] of pairs) args.push(score, member);
+              pipe.zadd(key, ...args);
+            }
+          }
+          const ttl = Number(r.ttl);
+          if (Number.isFinite(ttl) && ttl > 0) pipe.expire(key, ttl);
+          tasks.push({ key, ttl: ttl > 0 ? ttl : void 0 });
+        } catch (e) {
+          errors.push(`[${key}] ${(e == null ? void 0 : e.message) ?? e}`);
+        }
+      }
+      try {
+        await pipe.exec();
+        total += tasks.length;
+      } catch (e) {
+        errors.push(`pipeline exec 失败: ${(e == null ? void 0 : e.message) ?? e}`);
+      }
+    }
+    if (errors.length > 0 && total === 0) {
+      return { ok: false, affectedRows: 0, error: errors.slice(0, 5).join("；") };
+    }
+    return { ok: true, affectedRows: total, error: errors.length > 0 ? errors.slice(0, 5).join("；") : void 0 };
+  },
+  async updateRow(name, db, _table, _pkColumns, pkValues, changes) {
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const oldKey = String(pkValues.key ?? "");
+      if (!oldKey) return { ok: false, affectedRows: 0, error: "没有指定 key" };
+      let count = 0;
+      if ("key" in changes && changes.key !== void 0 && changes.key !== null && String(changes.key) !== oldKey) {
+        const newKey = String(changes.key);
+        try {
+          await c.rename(oldKey, newKey);
+          count++;
+        } catch (e) {
+          return { ok: false, affectedRows: 0, error: `重命名 key 失败: ${(e == null ? void 0 : e.message) ?? e}` };
+        }
+        pkValues.key = newKey;
+      }
+      const key = String(pkValues.key);
+      const newType = changes.type ? rowType(changes) : null;
+      const valueChanged = "value" in changes;
+      if (newType || valueChanged) {
+        const targetType = newType ?? await c.type(key);
+        const parsed = parseValueForType(valueChanged ? changes.value : await readValue(c, key, targetType), targetType);
+        await writeKey(c, key, targetType, parsed);
+        count++;
+      }
+      if ("ttl" in changes) {
+        const ttl = Number(changes.ttl);
+        if (Number.isFinite(ttl)) {
+          if (ttl > 0) await c.expire(key, ttl);
+          else if (ttl === -1) await c.persist(key);
+          count++;
+        }
+      }
+      return { ok: true, affectedRows: count };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async deleteRows(name, db, _table, _pkColumns, pkValuesList) {
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const keys = pkValuesList.map((v) => String(v.key ?? "")).filter(Boolean);
+      if (keys.length === 0) return { ok: true, affectedRows: 0 };
+      let total = 0;
+      for (let i = 0; i < keys.length; i += 500) {
+        const chunk = keys.slice(i, i + 500);
+        total += await c.del(...chunk);
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async insertRow(name, db, _table, row) {
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const key = String(row.key ?? "");
+      if (!key) return { ok: false, affectedRows: 0, error: "Redis 插入需要 key 字段" };
+      const type = rowType(row);
+      const parsed = parseValueForType(row.value ?? "", type);
+      await writeKey(c, key, type, parsed);
+      const ttl = Number(row.ttl);
+      if (Number.isFinite(ttl) && ttl > 0) await c.expire(key, ttl);
+      return { ok: true, affectedRows: 1, insertedId: key };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async alterDatabase() {
+    return { ok: false, error: "Redis 不支持修改数据库字符集" };
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      if (srcTable === newTable) return { ok: false, error: "新分组名不能与源相同" };
+      if (!includeData) {
+        return { ok: true };
+      }
+      const srcPrefix = `${srcTable}:`;
+      const dstPrefix = `${newTable}:`;
+      let cursor = "0";
+      let copied = 0;
+      const errors = [];
+      do {
+        const [next, batch] = await c.scan(cursor, "MATCH", `${srcTable}:*`, "COUNT", 1e3);
+        cursor = next;
+        for (const k of batch) {
+          const newKey = dstPrefix + k.slice(srcPrefix.length);
+          try {
+            const r = await c.call("COPY", k, newKey, "REPLACE");
+            if (r) {
+              copied++;
+              continue;
+            }
+          } catch {
+          }
+          try {
+            const t = await c.type(k);
+            const v = await readValue(c, k, t);
+            const ttl = await c.ttl(k);
+            await writeKey(c, newKey, t, v);
+            if (ttl > 0) await c.expire(newKey, ttl);
+            copied++;
+          } catch (e) {
+            errors.push(`${k}: ${(e == null ? void 0 : e.message) ?? e}`);
+          }
+        }
+      } while (cursor !== "0");
+      if (errors.length > 0 && copied === 0) {
+        return { ok: false, error: errors.slice(0, 3).join("; ") };
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const srcPrefix = `${oldName}:`;
+      const dstPrefix = `${newName}:`;
+      let cursor = "0";
+      const errors = [];
+      do {
+        const [next, batch] = await c.scan(cursor, "MATCH", `${oldName}:*`, "COUNT", 1e3);
+        cursor = next;
+        for (const k of batch) {
+          const nk = dstPrefix + k.slice(srcPrefix.length);
+          try {
+            await c.rename(k, nk);
+          } catch (e) {
+            errors.push(`${k}: ${(e == null ? void 0 : e.message) ?? e}`);
+          }
+        }
+      } while (cursor !== "0");
+      if (errors.length > 0) return { ok: false, error: errors.slice(0, 3).join("; ") };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    var _a, _b, _c;
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const isUngrouped = table === "(无前缀)";
+      const pattern = isUngrouped ? "*" : `${table}:*`;
+      const keys = await scanAllKeys(c, pattern, 5e4);
+      const filtered = isUngrouped ? keys.filter((k) => !k.includes(":")) : keys;
+      if (op === "analyze") {
+        const sample = filtered.slice(0, 1e3);
+        const typeCount = {};
+        let totalMem = 0, ttlCount = 0;
+        const pipe = c.pipeline();
+        for (const k of sample) {
+          pipe.type(k);
+          pipe.call("MEMORY", "USAGE", k);
+          pipe.ttl(k);
+        }
+        const ress = await pipe.exec();
+        for (let i = 0; i < sample.length; i++) {
+          const t = String(((_a = ress == null ? void 0 : ress[i * 3]) == null ? void 0 : _a[1]) ?? "none");
+          typeCount[t] = (typeCount[t] ?? 0) + 1;
+          totalMem += Number(((_b = ress == null ? void 0 : ress[i * 3 + 1]) == null ? void 0 : _b[1]) ?? 0) || 0;
+          if (Number(((_c = ress == null ? void 0 : ress[i * 3 + 2]) == null ? void 0 : _c[1]) ?? -1) > 0) ttlCount++;
+        }
+        const out = [
+          `分组: ${table}`,
+          `键总数: ${filtered.length}`,
+          `抽样: ${sample.length}`,
+          `类型分布:`,
+          ...Object.entries(typeCount).map(([t, n]) => `  ${t}: ${n} (${(n / sample.length * 100).toFixed(1)}%)`),
+          `平均内存: ${sample.length > 0 ? Math.round(totalMem / sample.length) : 0} bytes/key`,
+          `估算分组内存: ${(filtered.length * (sample.length > 0 ? totalMem / sample.length : 0) / 1024 / 1024).toFixed(2)} MB`,
+          `带 TTL 比例: ${sample.length > 0 ? (ttlCount / sample.length * 100).toFixed(1) : "0.0"}%`
+        ].join("\n");
+        return { ok: true, output: out };
+      }
+      if (op === "check") {
+        const sample = filtered.slice(0, 200);
+        const issues = [];
+        for (const k of sample) {
+          try {
+            const t = await c.type(k);
+            if (t === "none") issues.push(`${k}: 已过期但仍在索引`);
+          } catch (e) {
+            issues.push(`${k}: ${(e == null ? void 0 : e.message) ?? e}`);
+          }
+        }
+        return { ok: true, output: issues.length === 0 ? `检查 ${sample.length} 个 key 未发现异常` : issues.join("\n") };
+      }
+      if (op === "optimize" || op === "repair") {
+        try {
+          const r = await c.call("BGREWRITEAOF");
+          return { ok: true, output: `已发送 BGREWRITEAOF 命令
+服务端响应: ${String(r)}` };
+        } catch (e) {
+          return { ok: false, output: "", error: (e == null ? void 0 : e.message) ?? String(e) };
+        }
+      }
+      return { ok: false, output: "", error: `未知操作: ${op}` };
+    } catch (e) {
+      return { ok: false, output: "", error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options ?? {} };
+    const objects = [];
+    const rows = [];
+    if (!keyword) return { objects, rows };
+    try {
+      const c = getClient$4(name);
+      await selectDb(c, db);
+      const needle = opts.caseSensitive ? keyword : keyword.toLowerCase();
+      if (opts.searchObjectNames) {
+        const tables = await this.listTables(name, db);
+        for (const t of tables) {
+          const hay = opts.caseSensitive ? t.name : t.name.toLowerCase();
+          if (hay.includes(needle)) {
+            objects.push({ type: "table", name: t.name, table: t.name });
+          }
+        }
+      }
+      if (opts.searchData) {
+        let cursor = "0";
+        let scanned = 0;
+        do {
+          const [next, batch] = await c.scan(cursor, "MATCH", "*", "COUNT", 1e3);
+          cursor = next;
+          for (const k of batch) {
+            scanned++;
+            const hayK = opts.caseSensitive ? k : k.toLowerCase();
+            const groupName = (() => {
+              const idx = k.indexOf(":");
+              return idx >= 0 ? k.slice(0, idx) : "(无前缀)";
+            })();
+            if (hayK.includes(needle)) {
+              rows.push({ table: groupName, column: "key", value: k });
+            }
+            try {
+              const t = await c.type(k);
+              if (t === "string") {
+                const v = await c.get(k);
+                if (v != null) {
+                  const hayV = opts.caseSensitive ? v : v.toLowerCase();
+                  if (hayV.includes(needle)) {
+                    rows.push({ table: groupName, column: "value", value: v.slice(0, 200), pk: { key: k } });
+                  }
+                }
+              } else if (t === "hash") {
+                const obj = await c.hgetall(k);
+                for (const [f, v] of Object.entries(obj)) {
+                  const hayV = opts.caseSensitive ? v : (v ?? "").toLowerCase();
+                  if (hayV.includes(needle)) {
+                    rows.push({ table: groupName, column: `hash[${f}]`, value: String(v).slice(0, 200), pk: { key: k } });
+                  }
+                }
+              }
+            } catch {
+            }
+            if (rows.length >= 500 || scanned >= 5e4) break;
+          }
+          if (rows.length >= 500 || scanned >= 5e4) break;
+        } while (cursor !== "0");
+      }
+    } catch {
+    }
+    return { objects, rows };
+  },
+  // ===== 监控 =====
+  async listSessions(name) {
+    try {
+      const c = getClient$4(name);
+      const out = await c.client("LIST");
+      const lines = String(out ?? "").split("\n").filter(Boolean);
+      return lines.map((l) => {
+        const kv = {};
+        l.split(" ").forEach((p) => {
+          const [k, v] = p.split("=");
+          if (k) kv[k] = v ?? "";
+        });
+        return {
+          id: kv.id ?? "?",
+          user: kv.user ?? "",
+          host: kv.addr ?? "",
+          db: kv.db ?? "",
+          command: kv.cmd ?? "",
+          state: kv.flags ?? "",
+          durationSec: Number(kv.age ?? 0),
+          sql: kv.cmd ?? ""
+        };
+      });
+    } catch {
+      return [];
+    }
+  },
+  async killSession(name, sessionId) {
+    try {
+      const c = getClient$4(name);
+      await c.client("KILL", "ID", String(sessionId));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async serverStats(name) {
+    const c = getClient$4(name);
+    const variables = [];
+    const status = [];
+    try {
+      const cfg = await c.config("GET", "*");
+      for (let i = 0; i < cfg.length; i += 2) {
+        variables.push({ name: cfg[i], value: cfg[i + 1] ?? "", group: "Config" });
+      }
+    } catch {
+    }
+    try {
+      const info = String(await c.info());
+      let curGroup = "General";
+      for (const line of info.split("\n")) {
+        const t = line.trim();
+        if (!t) continue;
+        if (t.startsWith("#")) {
+          curGroup = t.replace("#", "").trim() || "General";
+          continue;
+        }
+        const idx = t.indexOf(":");
+        if (idx < 0) continue;
+        status.push({ name: t.slice(0, idx).trim(), value: t.slice(idx + 1).trim(), group: curGroup });
+      }
+    } catch {
+    }
+    return { variables, status };
+  },
+  // ===== 用户管理（Redis 6+ ACL） =====
+  async listUsers(name) {
+    try {
+      const c = getClient$4(name);
+      const list = await c.acl("LIST");
+      return list.map((line) => {
+        const parts = line.split(" ");
+        const user = parts[1] ?? "";
+        const isOn = parts.includes("on");
+        const isSuper = parts.includes("+@all") || parts.includes("allcommands");
+        return {
+          user,
+          plugin: "ACL",
+          locked: !isOn,
+          superuser: isSuper,
+          comment: line
+        };
+      });
+    } catch {
+      return [];
+    }
+  },
+  async createUser(name, opts) {
+    try {
+      const c = getClient$4(name);
+      const args = [opts.user, "on"];
+      if (opts.password) args.push(`>${opts.password}`);
+      else args.push("nopass");
+      if (opts.superuser) args.push("+@all", "~*");
+      else args.push("+@read", `~${opts.defaultDb ?? "*"}:*`);
+      await c.acl("SETUSER", ...args);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user) {
+    try {
+      await getClient$4(name).acl("DELUSER", user);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password) {
+    try {
+      const c = getClient$4(name);
+      await c.acl("SETUSER", user, "resetpass", `>${password}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked(name, user, locked) {
+    try {
+      const c = getClient$4(name);
+      await c.acl("SETUSER", user, locked ? "off" : "on");
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user) {
+    try {
+      const r = await getClient$4(name).acl("GETUSER", user);
+      const out = [];
+      for (let i = 0; i < r.length; i += 2) {
+        const k = r[i];
+        const v = r[i + 1];
+        if (k === "commands") out.push(`COMMANDS ${v}`);
+        else if (k === "keys" && Array.isArray(v)) out.push(`KEYS ${v.join(" ")}`);
+        else if (k === "channels" && Array.isArray(v)) out.push(`CHANNELS ${v.join(" ")}`);
+        else if (k === "flags" && Array.isArray(v)) out.push(`FLAGS ${v.join(" ")}`);
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const c = getClient$4(name);
+      const cmd = change.privileges === "ALL" ? "+@all" : change.privileges.map((p) => `+${p.toLowerCase()}`).join(" ");
+      const keys = change.table ? `~${change.table}:*` : change.db ? `~${change.db}:*` : "~*";
+      await c.acl("SETUSER", change.user, ...cmd.split(" "), keys);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const c = getClient$4(name);
+      const cmd = change.privileges === "ALL" ? "-@all" : change.privileges.map((p) => `-${p.toLowerCase()}`).join(" ");
+      await c.acl("SETUSER", change.user, ...cmd.split(" "));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+function redisResultToRows(op, r) {
+  if (r === null || r === void 0) return [{ result: null }];
+  if (typeof r === "string" || typeof r === "number" || typeof r === "boolean") {
+    return [{ result: r }];
+  }
+  if (Array.isArray(r)) {
+    const upper = op.toUpperCase();
+    if ((upper === "ZRANGE" || upper === "ZREVRANGE" || upper === "ZRANGEBYSCORE") && r.length % 2 === 0 && r.every((v) => typeof v === "string" || typeof v === "number")) {
+      const looksLikeScore = r.some((v, i) => i % 2 === 1 && /^-?\d+(\.\d+)?$/.test(String(v)));
+      if (looksLikeScore) {
+        const out = [];
+        for (let i = 0; i < r.length; i += 2) {
+          out.push({ "#": i / 2 + 1, member: r[i], score: Number(r[i + 1]) });
+        }
+        return out;
+      }
+    }
+    return r.map((v, i) => ({ "#": i + 1, value: typeof v === "object" ? JSON.stringify(v) : v }));
+  }
+  if (typeof r === "object") {
+    return Object.entries(r).map(([k, v]) => ({
+      key: k,
+      value: typeof v === "object" ? JSON.stringify(v) : v
+    }));
+  }
+  return [{ result: String(r) }];
+}
+async function closeAllRedis() {
+  for (const [n, c] of clients$3.entries()) {
+    try {
+      c.disconnect();
+    } catch {
+    }
+    clients$3.delete(n);
+  }
+  configs.clear();
+  runningQueries$3.clear();
+}
+let oracledb = null;
+function getOracledb() {
+  if (!oracledb) {
+    oracledb = require("oracledb");
+    oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
+    oracledb.fetchAsString = [oracledb.CLOB];
+    oracledb.fetchAsBuffer = [oracledb.BLOB];
+  }
+  return oracledb;
+}
+const pools = /* @__PURE__ */ new Map();
+const runningQueries$2 = /* @__PURE__ */ new Map();
+function getPool(name) {
+  const e = pools.get(name);
+  if (!e) throw new Error(`连接 "${name}" 未打开`);
+  return e;
+}
+function buildConfig(cfg) {
+  const dbField = (cfg.database || "").trim();
+  let connectString;
+  if (!dbField) {
+    connectString = `${cfg.host}:${cfg.port}/XEPDB1`;
+  } else if (/[=()]/.test(dbField)) {
+    connectString = dbField;
+  } else if (dbField.startsWith(":")) {
+    connectString = `${cfg.host}:${cfg.port}${dbField}`;
+  } else {
+    connectString = `${cfg.host}:${cfg.port}/${dbField}`;
+  }
+  return {
+    user: cfg.user,
+    password: cfg.password,
+    connectString
+  };
+}
+function fmtErr(e) {
+  const m = (e == null ? void 0 : e.message) ?? String(e);
+  const first = String(m).split("\n")[0].trim();
+  return first || "Oracle error";
+}
+function quote$1(name) {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+async function withConn(name, fn) {
+  const { pool } = getPool(name);
+  const conn = await pool.getConnection();
+  try {
+    return await fn(conn);
+  } finally {
+    try {
+      await conn.close();
+    } catch {
+    }
+  }
+}
+function serializeOracleRow(row) {
+  const out = {};
+  for (const k of Object.keys(row)) {
+    const v = row[k];
+    if (v == null) {
+      out[k] = null;
+      continue;
+    }
+    if (typeof v === "object" && typeof v.getData === "function") {
+      out[k] = "[LOB]";
+      continue;
+    }
+    out[k] = serializeRow({ [k]: v })[k];
+  }
+  return out;
+}
+const OracleDriver = {
+  type: "Oracle",
+  async test(cfg) {
+    try {
+      const o = getOracledb();
+      const conn = await o.getConnection(buildConfig(cfg));
+      await conn.execute("SELECT 1 FROM DUAL");
+      await conn.close();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: fmtErr(e) };
+    }
+  },
+  async open(cfg) {
+    if (pools.has(cfg.name)) return { ok: true };
+    try {
+      const o = getOracledb();
+      const pool = await o.createPool({
+        ...buildConfig(cfg),
+        poolMin: 1,
+        poolMax: 4,
+        poolIncrement: 1,
+        poolTimeout: 60
+      });
+      const c = await pool.getConnection();
+      await c.execute("SELECT 1 FROM DUAL");
+      await c.close();
+      pools.set(cfg.name, { pool, defaultSchema: (cfg.user ?? "").toUpperCase() });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: fmtErr(e) };
+    }
+  },
+  async close(name) {
+    const e = pools.get(name);
+    if (e) {
+      try {
+        await e.pool.close(0);
+      } catch {
+      }
+      pools.delete(name);
+    }
+  },
+  // ===================== 列出对象 =====================
+  async listDatabases(name) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT USERNAME FROM ALL_USERS
          WHERE USERNAME NOT IN ('ANONYMOUS','APPQOSSYS','AUDSYS','CTXSYS','DBSFWUSER','DBSNMP',
                                 'DIP','DVSYS','GGSYS','GSMADMIN_INTERNAL','GSMCATUSER','GSMUSER',
                                 'LBACSYS','MDSYS','OJVMSYS','OLAPSYS','ORACLE_OCM','ORDDATA',
                                 'ORDPLUGINS','ORDSYS','OUTLN','REMOTE_SCHEDULER_AGENT','SI_INFORMTN_SCHEMA',
                                 'SYS','SYS$UMF','SYSBACKUP','SYSDG','SYSKM','SYSRAC','SYSTEM',
                                 'WMSYS','XDB','XS$NULL')
-         ORDER BY DECODE(USERNAME, :me, 0, 1), USERNAME`,{me:Er(e).defaultSchema})).rows.map(n=>n.USERNAME))},async listTables(e,r){return $(e,async t=>(await t.execute(`SELECT t.TABLE_NAME, t.NUM_ROWS, t.LAST_ANALYZED, tc.COMMENTS
+         ORDER BY DECODE(USERNAME, :me, 0, 1), USERNAME`,
+        { me: getPool(name).defaultSchema }
+      );
+      return r.rows.map((row) => row.USERNAME);
+    });
+  },
+  async listTables(name, db) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT t.TABLE_NAME, t.NUM_ROWS, t.LAST_ANALYZED, tc.COMMENTS
          FROM ALL_TABLES t
          LEFT JOIN ALL_TAB_COMMENTS tc ON tc.OWNER = t.OWNER AND tc.TABLE_NAME = t.TABLE_NAME
          WHERE t.OWNER = :owner
-         ORDER BY t.TABLE_NAME`,{owner:r.toUpperCase()})).rows.map(s=>({name:s.TABLE_NAME,rows:Number(s.NUM_ROWS??0),engine:"Oracle",comment:s.COMMENTS??"",createdAt:s.LAST_ANALYZED?String(s.LAST_ANALYZED):""})))},async listViews(e,r){return $(e,async t=>(await t.execute("SELECT VIEW_NAME FROM ALL_VIEWS WHERE OWNER = :owner ORDER BY VIEW_NAME",{owner:r.toUpperCase()})).rows.map(s=>s.VIEW_NAME))},async listFunctions(e,r){return $(e,async t=>{const n=await t.execute(`SELECT OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS
+         ORDER BY t.TABLE_NAME`,
+        { owner: db.toUpperCase() }
+      );
+      return r.rows.map((row) => ({
+        name: row.TABLE_NAME,
+        rows: Number(row.NUM_ROWS ?? 0),
+        engine: "Oracle",
+        comment: row.COMMENTS ?? "",
+        createdAt: row.LAST_ANALYZED ? String(row.LAST_ANALYZED) : ""
+      }));
+    });
+  },
+  async listViews(name, db) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT VIEW_NAME FROM ALL_VIEWS WHERE OWNER = :owner ORDER BY VIEW_NAME`,
+        { owner: db.toUpperCase() }
+      );
+      return r.rows.map((row) => row.VIEW_NAME);
+    });
+  },
+  async listFunctions(name, db) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS
          WHERE OWNER = :owner AND OBJECT_TYPE IN ('FUNCTION', 'PROCEDURE')
            AND STATUS = 'VALID'
-         ORDER BY OBJECT_NAME`,{owner:r.toUpperCase()}),s=[],a=[];return n.rows.forEach(o=>{o.OBJECT_TYPE==="FUNCTION"?s.push(o.OBJECT_NAME):a.push(o.OBJECT_NAME)}),{functions:s,procedures:a}})},async getTableColumns(e,r,t){return $(e,async n=>(await n.execute(`SELECT c.COLUMN_NAME, c.DATA_TYPE, c.DATA_LENGTH, c.DATA_PRECISION, c.DATA_SCALE,
+         ORDER BY OBJECT_NAME`,
+        { owner: db.toUpperCase() }
+      );
+      const functions = [];
+      const procedures = [];
+      r.rows.forEach((row) => {
+        if (row.OBJECT_TYPE === "FUNCTION") functions.push(row.OBJECT_NAME);
+        else procedures.push(row.OBJECT_NAME);
+      });
+      return { functions, procedures };
+    });
+  },
+  // ===================== 字段 / 索引 / 外键 =====================
+  async getTableColumns(name, db, table) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT c.COLUMN_NAME, c.DATA_TYPE, c.DATA_LENGTH, c.DATA_PRECISION, c.DATA_SCALE,
                 c.NULLABLE, c.DATA_DEFAULT, com.COMMENTS,
                 CASE WHEN c.VIRTUAL_COLUMN = 'YES' THEN 1 ELSE 0 END AS IS_VIRTUAL,
                 CASE WHEN c.IDENTITY_COLUMN = 'YES' THEN 1 ELSE 0 END AS IS_IDENTITY,
@@ -381,7 +8578,33 @@ ${se.stringify(a,{relaxed:!0})}`}}else if(n==="check"){const a=await s.db(r).com
          LEFT JOIN ALL_COL_COMMENTS com
            ON com.OWNER = c.OWNER AND com.TABLE_NAME = c.TABLE_NAME AND com.COLUMN_NAME = c.COLUMN_NAME
          WHERE c.OWNER = :owner AND c.TABLE_NAME = :tname
-         ORDER BY c.COLUMN_ID`,{owner:r.toUpperCase(),tname:t.toUpperCase()})).rows.map(a=>{const o=String(a.DATA_TYPE);let c=o;return/CHAR|RAW/.test(o)&&a.DATA_LENGTH?c=`${o}(${a.DATA_LENGTH})`:o==="NUMBER"&&a.DATA_PRECISION&&(c=a.DATA_SCALE?`NUMBER(${a.DATA_PRECISION},${a.DATA_SCALE})`:`NUMBER(${a.DATA_PRECISION})`),{name:a.COLUMN_NAME,type:c,nullable:a.NULLABLE==="Y",pk:a.IS_PK===1,comment:a.COMMENTS??"",defaultValue:a.DATA_DEFAULT==null?null:String(a.DATA_DEFAULT).trim(),autoIncrement:a.IS_IDENTITY===1,virtual:a.IS_VIRTUAL===1}}))},async getTableIndexes(e,r,t){return $(e,async n=>{const s=await n.execute(`SELECT i.INDEX_NAME, i.INDEX_TYPE, i.UNIQUENESS, ic.COLUMN_NAME, ic.COLUMN_POSITION,
+         ORDER BY c.COLUMN_ID`,
+        { owner: db.toUpperCase(), tname: table.toUpperCase() }
+      );
+      return r.rows.map((row) => {
+        const t = String(row.DATA_TYPE);
+        let typeStr = t;
+        if (/CHAR|RAW/.test(t) && row.DATA_LENGTH) typeStr = `${t}(${row.DATA_LENGTH})`;
+        else if (t === "NUMBER" && row.DATA_PRECISION) {
+          typeStr = row.DATA_SCALE ? `NUMBER(${row.DATA_PRECISION},${row.DATA_SCALE})` : `NUMBER(${row.DATA_PRECISION})`;
+        }
+        return {
+          name: row.COLUMN_NAME,
+          type: typeStr,
+          nullable: row.NULLABLE === "Y",
+          pk: row.IS_PK === 1,
+          comment: row.COMMENTS ?? "",
+          defaultValue: row.DATA_DEFAULT == null ? null : String(row.DATA_DEFAULT).trim(),
+          autoIncrement: row.IS_IDENTITY === 1,
+          virtual: row.IS_VIRTUAL === 1
+        };
+      });
+    });
+  },
+  async getTableIndexes(name, db, table) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT i.INDEX_NAME, i.INDEX_TYPE, i.UNIQUENESS, ic.COLUMN_NAME, ic.COLUMN_POSITION,
                 cc.CONSTRAINT_TYPE
          FROM ALL_INDEXES i
          JOIN ALL_IND_COLUMNS ic
@@ -389,7 +8612,34 @@ ${se.stringify(a,{relaxed:!0})}`}}else if(n==="check"){const a=await s.db(r).com
          LEFT JOIN ALL_CONSTRAINTS cc
            ON cc.INDEX_NAME = i.INDEX_NAME AND cc.OWNER = i.OWNER AND cc.CONSTRAINT_TYPE = 'P'
          WHERE i.OWNER = :owner AND i.TABLE_NAME = :tname
-         ORDER BY DECODE(cc.CONSTRAINT_TYPE,'P',0,1), i.INDEX_NAME, ic.COLUMN_POSITION`,{owner:r.toUpperCase(),tname:t.toUpperCase()}),a=new Map;for(const o of s.rows){const c=o.INDEX_NAME,i=o.CONSTRAINT_TYPE==="P"?"PRIMARY":c;let u=a.get(i);u||(u={name:i,type:o.INDEX_TYPE??"NORMAL",method:o.INDEX_TYPE??"NORMAL",unique:o.UNIQUENESS==="UNIQUE",columns:[],comment:o.CONSTRAINT_TYPE==="P"?`主键（实际索引名: ${c}）`:""},a.set(i,u)),u.columns.push(o.COLUMN_NAME)}return Array.from(a.values())})},async getTableForeignKeys(e,r,t){return $(e,async n=>{const s=await n.execute(`SELECT c.CONSTRAINT_NAME, cc.COLUMN_NAME, cc.POSITION,
+         ORDER BY DECODE(cc.CONSTRAINT_TYPE,'P',0,1), i.INDEX_NAME, ic.COLUMN_POSITION`,
+        { owner: db.toUpperCase(), tname: table.toUpperCase() }
+      );
+      const grouped = /* @__PURE__ */ new Map();
+      for (const row of r.rows) {
+        const key = row.INDEX_NAME;
+        const display = row.CONSTRAINT_TYPE === "P" ? "PRIMARY" : key;
+        let g = grouped.get(display);
+        if (!g) {
+          g = {
+            name: display,
+            type: row.INDEX_TYPE ?? "NORMAL",
+            method: row.INDEX_TYPE ?? "NORMAL",
+            unique: row.UNIQUENESS === "UNIQUE",
+            columns: [],
+            comment: row.CONSTRAINT_TYPE === "P" ? `主键（实际索引名: ${key}）` : ""
+          };
+          grouped.set(display, g);
+        }
+        g.columns.push(row.COLUMN_NAME);
+      }
+      return Array.from(grouped.values());
+    });
+  },
+  async getTableForeignKeys(name, db, table) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT c.CONSTRAINT_NAME, cc.COLUMN_NAME, cc.POSITION,
                 rc.OWNER AS R_OWNER, rc.TABLE_NAME AS R_TABLE, rcc.COLUMN_NAME AS R_COLUMN,
                 c.DELETE_RULE
          FROM ALL_CONSTRAINTS c
@@ -398,158 +8648,5320 @@ ${se.stringify(a,{relaxed:!0})}`}}else if(n==="check"){const a=await s.db(r).com
          JOIN ALL_CONS_COLUMNS rcc ON rcc.CONSTRAINT_NAME = rc.CONSTRAINT_NAME
                                    AND rcc.OWNER = rc.OWNER AND rcc.POSITION = cc.POSITION
          WHERE c.OWNER = :owner AND c.TABLE_NAME = :tname AND c.CONSTRAINT_TYPE = 'R'
-         ORDER BY c.CONSTRAINT_NAME, cc.POSITION`,{owner:r.toUpperCase(),tname:t.toUpperCase()}),a=new Map;for(const o of s.rows){const c=o.CONSTRAINT_NAME;let i=a.get(c);i||(i={name:c,columns:[],referencedSchema:o.R_OWNER,referencedTable:o.R_TABLE,referencedColumns:[],onUpdate:void 0,onDelete:o.DELETE_RULE},a.set(c,i)),i.columns.push(o.COLUMN_NAME),i.referencedColumns.push(o.R_COLUMN)}return Array.from(a.values())})},async getTableData(e,r,t,n,s){return $(e,async a=>{var f;const o=Math.max(0,(n-1)*s),c=r.toUpperCase(),i=t.toUpperCase(),u=await a.execute(`SELECT COUNT(*) AS C FROM ${g(c)}.${g(i)}`),l=Number(((f=u.rows[0])==null?void 0:f.C)??0);let E=[];try{E=(await a.execute(`SELECT * FROM ${g(c)}.${g(i)} OFFSET :off ROWS FETCH NEXT :ps ROWS ONLY`,{off:o,ps:s})).rows}catch{E=(await a.execute(`SELECT * FROM (
-             SELECT t.*, ROWNUM AS RN__ FROM ${g(c)}.${g(i)} t WHERE ROWNUM <= :end
-           ) WHERE RN__ > :start`,{end:o+s,start:o})).rows.map(m=>{const{RN__:S,...d}=m;return d})}return{rows:E.map(_t),total:l}})},async getAllTableData(e,r,t){return $(e,async n=>(await n.execute(`SELECT * FROM ${g(r.toUpperCase())}.${g(t.toUpperCase())}`)).rows.map(_t))},async execute(e,r){return $(e,async t=>{try{const n=r.trim().replace(/;\s*$/,""),s=await t.execute(n,[],{autoCommit:!0});return s.rows&&Array.isArray(s.rows)?{rows:s.rows.map(_t),columns:(s.metaData??[]).map(a=>a.name)}:{affectedRows:s.rowsAffected??0}}catch(n){return{error:F(n)}}})},async executeCancellable(e,r,t,n){const{pool:s}=Er(e),a=await s.getConnection();try{Xt.set(n,a);const o=r.trim().replace(/;\s*$/,""),c=await a.execute(o,[],{autoCommit:!0});return c.rows&&Array.isArray(c.rows)?{rows:c.rows.map(_t),columns:(c.metaData??[]).map(i=>i.name)}:{affectedRows:c.rowsAffected??0}}catch(o){return{error:F(o)}}finally{Xt.delete(n);try{await a.close()}catch{}}},async cancelQuery(e,r){const t=Xt.get(r);if(!t)return{ok:!1,error:"没有匹配的运行中查询"};try{if(typeof t.break=="function")await t.break();else return{ok:!1,error:"当前 oracledb 版本不支持 break()"};return{ok:!0}}catch(n){return{ok:!1,error:F(n)}}},async executeScript(e,r){const t=ge(r);return $(e,async n=>{const s=[];let a=0,o=0;for(const c of t)try{const i=await n.execute(c,[],{autoCommit:!0});Array.isArray(i.rows)?s.push({sql:c,ok:!0,rowCount:i.rows.length}):s.push({sql:c,ok:!0,affectedRows:i.rowsAffected??0}),a++}catch(i){s.push({sql:c,ok:!1,error:F(i)}),o++}return{results:s,totalOk:a,totalFail:o}})},async getCreateTableDDL(e,r,t){return $(e,async n=>{var s;try{await n.execute(`BEGIN
+         ORDER BY c.CONSTRAINT_NAME, cc.POSITION`,
+        { owner: db.toUpperCase(), tname: table.toUpperCase() }
+      );
+      const grouped = /* @__PURE__ */ new Map();
+      for (const row of r.rows) {
+        const key = row.CONSTRAINT_NAME;
+        let g = grouped.get(key);
+        if (!g) {
+          g = {
+            name: key,
+            columns: [],
+            referencedSchema: row.R_OWNER,
+            referencedTable: row.R_TABLE,
+            referencedColumns: [],
+            onUpdate: void 0,
+            // Oracle 不支持 ON UPDATE
+            onDelete: row.DELETE_RULE
+          };
+          grouped.set(key, g);
+        }
+        g.columns.push(row.COLUMN_NAME);
+        g.referencedColumns.push(row.R_COLUMN);
+      }
+      return Array.from(grouped.values());
+    });
+  },
+  // ===================== 数据 CRUD =====================
+  async getTableData(name, db, table, page, pageSize) {
+    return withConn(name, async (c) => {
+      var _a;
+      const offset = Math.max(0, (page - 1) * pageSize);
+      const owner = db.toUpperCase();
+      const tname = table.toUpperCase();
+      const cnt = await c.execute(`SELECT COUNT(*) AS C FROM ${quote$1(owner)}.${quote$1(tname)}`);
+      const total = Number(((_a = cnt.rows[0]) == null ? void 0 : _a.C) ?? 0);
+      let rows = [];
+      try {
+        const r = await c.execute(
+          `SELECT * FROM ${quote$1(owner)}.${quote$1(tname)} OFFSET :off ROWS FETCH NEXT :ps ROWS ONLY`,
+          { off: offset, ps: pageSize }
+        );
+        rows = r.rows;
+      } catch {
+        const r = await c.execute(
+          `SELECT * FROM (
+             SELECT t.*, ROWNUM AS RN__ FROM ${quote$1(owner)}.${quote$1(tname)} t WHERE ROWNUM <= :end
+           ) WHERE RN__ > :start`,
+          { end: offset + pageSize, start: offset }
+        );
+        rows = r.rows.map((row) => {
+          const { RN__, ...rest } = row;
+          return rest;
+        });
+      }
+      return { rows: rows.map(serializeOracleRow), total };
+    });
+  },
+  async getAllTableData(name, db, table) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(`SELECT * FROM ${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())}`);
+      return r.rows.map(serializeOracleRow);
+    });
+  },
+  async execute(name, sql2) {
+    return withConn(name, async (c) => {
+      try {
+        const trimmed = sql2.trim().replace(/;\s*$/, "");
+        const r = await c.execute(trimmed, [], { autoCommit: true });
+        if (r.rows && Array.isArray(r.rows)) {
+          return {
+            rows: r.rows.map(serializeOracleRow),
+            columns: (r.metaData ?? []).map((m) => m.name)
+          };
+        }
+        return { affectedRows: r.rowsAffected ?? 0 };
+      } catch (e) {
+        return { error: fmtErr(e) };
+      }
+    });
+  },
+  async executeCancellable(name, sql2, _db, queryId) {
+    const { pool } = getPool(name);
+    const conn = await pool.getConnection();
+    try {
+      runningQueries$2.set(queryId, conn);
+      const trimmed = sql2.trim().replace(/;\s*$/, "");
+      const r = await conn.execute(trimmed, [], { autoCommit: true });
+      if (r.rows && Array.isArray(r.rows)) {
+        return {
+          rows: r.rows.map(serializeOracleRow),
+          columns: (r.metaData ?? []).map((m) => m.name)
+        };
+      }
+      return { affectedRows: r.rowsAffected ?? 0 };
+    } catch (e) {
+      return { error: fmtErr(e) };
+    } finally {
+      runningQueries$2.delete(queryId);
+      try {
+        await conn.close();
+      } catch {
+      }
+    }
+  },
+  async cancelQuery(_name, queryId) {
+    const conn = runningQueries$2.get(queryId);
+    if (!conn) return { ok: false, error: "没有匹配的运行中查询" };
+    try {
+      if (typeof conn.break === "function") {
+        await conn.break();
+      } else {
+        return { ok: false, error: "当前 oracledb 版本不支持 break()" };
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: fmtErr(e) };
+    }
+  },
+  async executeScript(name, sql2) {
+    const stmts = splitSQLStatements(sql2);
+    return withConn(name, async (c) => {
+      const results = [];
+      let totalOk = 0, totalFail = 0;
+      for (const stmt of stmts) {
+        try {
+          const r = await c.execute(stmt, [], { autoCommit: true });
+          if (Array.isArray(r.rows)) {
+            results.push({ sql: stmt, ok: true, rowCount: r.rows.length });
+          } else {
+            results.push({ sql: stmt, ok: true, affectedRows: r.rowsAffected ?? 0 });
+          }
+          totalOk++;
+        } catch (e) {
+          results.push({ sql: stmt, ok: false, error: fmtErr(e) });
+          totalFail++;
+        }
+      }
+      return { results, totalOk, totalFail };
+    });
+  },
+  async getCreateTableDDL(name, db, table) {
+    return withConn(name, async (c) => {
+      var _a;
+      try {
+        await c.execute(`BEGIN
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'STORAGE',FALSE);
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'TABLESPACE',FALSE);
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'SEGMENT_ATTRIBUTES',FALSE);
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'SQLTERMINATOR',TRUE);
-        END;`);const o=(s=(await n.execute("SELECT DBMS_METADATA.GET_DDL('TABLE', :tname, :owner) AS DDL FROM DUAL",{tname:t.toUpperCase(),owner:r.toUpperCase()})).rows[0])==null?void 0:s.DDL;return o&&typeof o=="object"&&typeof o.getData=="function"?String(await o.getData()):String(o??"").trim()}catch{const o=(await this.getTableColumns(e,r,t)).map(c=>`  ${g(c.name)} ${c.type}${c.nullable?"":" NOT NULL"}`);return`CREATE TABLE ${g(r.toUpperCase())}.${g(t.toUpperCase())} (
-${o.join(`,
-`)}
-)`}})},async createDatabase(e,r,t,n){return $(e,async s=>{try{const a=g(r.toUpperCase()),o=r.toUpperCase().replace(/[^A-Z0-9_]/g,"");return await s.execute(`CREATE USER ${a} IDENTIFIED BY ${o||'"changeme"'}`),await s.execute(`GRANT CONNECT, RESOURCE, UNLIMITED TABLESPACE TO ${a}`),{ok:!0}}catch(a){return{ok:!1,error:F(a)}}})},async dropDatabase(e,r){return $(e,async t=>{try{return await t.execute(`DROP USER ${g(r.toUpperCase())} CASCADE`,[],{autoCommit:!0}),{ok:!0}}catch(n){return{ok:!1,error:F(n)}}})},async dropTable(e,r,t){return $(e,async n=>{try{return await n.execute(`DROP TABLE ${g(r.toUpperCase())}.${g(t.toUpperCase())} CASCADE CONSTRAINTS`,[],{autoCommit:!0}),{ok:!0}}catch(s){return{ok:!1,error:F(s)}}})},async truncateTable(e,r,t){return $(e,async n=>{try{return await n.execute(`TRUNCATE TABLE ${g(r.toUpperCase())}.${g(t.toUpperCase())}`),{ok:!0}}catch(s){return{ok:!1,error:F(s)}}})},async dumpDatabase(e,r,t={}){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t},s=[];s.push("-- Navicat 数据库导出"),s.push(`-- Source: ${r} (Oracle)`),s.push(`-- Generated: ${new Date().toISOString().replace("T"," ").slice(0,19)}`),s.push(""),s.push("SET DEFINE OFF;"),s.push("");const a=await this.listTables(e,r);for(const o of a){if(s.push(`-- ----- Table: ${o.name} -----`),n.addDropTable&&s.push(`DROP TABLE ${g(r.toUpperCase())}.${g(o.name)} CASCADE CONSTRAINTS;`),n.includeStructure)try{s.push(await this.getCreateTableDDL(e,r,o.name))}catch{}if(n.includeData){const c=await this.getAllTableData(e,r,o.name);if(c.length>0){const i=Object.keys(c[0]);for(const u of c){const l=i.map(E=>Re(u[E])).join(",");s.push(`INSERT INTO ${g(r.toUpperCase())}.${g(o.name)} (${i.map(g).join(",")}) VALUES (${l});`)}}}s.push("")}return s.push("COMMIT;"),s.join(`
-`)},async bulkInsert(e,r,t,n,s){return s.length===0?{ok:!0,affectedRows:0}:$(e,async a=>{try{const o=`${g(r.toUpperCase())}.${g(t.toUpperCase())}`,c="("+n.map((E,f)=>`:${f+1}`).join(",")+")",i=`INSERT INTO ${o} (${n.map(g).join(",")}) VALUES ${c}`,u=s.map(E=>n.map(f=>E[f]===void 0?null:E[f]));return{ok:!0,affectedRows:(await a.executeMany(i,u,{autoCommit:!0})).rowsAffected??s.length}}catch(o){return{ok:!1,affectedRows:0,error:F(o)}}})},async updateRow(e,r,t,n,s,a){return Object.keys(a).length===0?{ok:!0,affectedRows:0}:n.length===0?{ok:!1,affectedRows:0,error:"表没有主键"}:$(e,async o=>{try{const c=Object.keys(a),i=c.map((f,p)=>`${g(f)} = :v${p}`).join(", "),u=n.map((f,p)=>`${g(f)} = :w${p}`).join(" AND "),l={};return c.forEach((f,p)=>{l[`v${p}`]=a[f]}),n.forEach((f,p)=>{l[`w${p}`]=s[f]}),{ok:!0,affectedRows:(await o.execute(`UPDATE ${g(r.toUpperCase())}.${g(t.toUpperCase())} SET ${i} WHERE ${u}`,l,{autoCommit:!0})).rowsAffected??0}}catch(c){return{ok:!1,affectedRows:0,error:F(c)}}})},async deleteRows(e,r,t,n,s){return s.length===0?{ok:!0,affectedRows:0}:n.length===0?{ok:!1,affectedRows:0,error:"表没有主键"}:$(e,async a=>{try{const o=n.map((l,E)=>`${g(l)} = :w${E}`).join(" AND "),c=`DELETE FROM ${g(r.toUpperCase())}.${g(t.toUpperCase())} WHERE ${o}`,i=s.map(l=>{const E={};return n.forEach((f,p)=>{E[`w${p}`]=l[f]}),E});return{ok:!0,affectedRows:(await a.executeMany(c,i,{autoCommit:!0})).rowsAffected??s.length}}catch(o){return{ok:!1,affectedRows:0,error:F(o)}}})},async insertRow(e,r,t,n){return $(e,async s=>{try{const a=Object.keys(n).filter(u=>n[u]!==void 0);if(a.length===0)return{ok:!1,affectedRows:0,error:"没有要插入的字段"};const o=a.map((u,l)=>`:${l+1}`).join(","),c=`INSERT INTO ${g(r.toUpperCase())}.${g(t.toUpperCase())} (${a.map(g).join(",")}) VALUES (${o})`;return{ok:!0,affectedRows:(await s.execute(c,a.map(u=>n[u]),{autoCommit:!0})).rowsAffected??0}}catch(a){return{ok:!1,affectedRows:0,error:F(a)}}})},async alterDatabase(){return{ok:!1,error:"Oracle 不支持以这种方式修改 schema 字符集"}},async duplicateTable(e,r,t,n,s){return $(e,async a=>{try{const o=g(r.toUpperCase());return await a.execute(`CREATE TABLE ${o}.${g(n)} AS SELECT * FROM ${o}.${g(t)} WHERE 1=0`),s&&await a.execute(`INSERT INTO ${o}.${g(n)} SELECT * FROM ${o}.${g(t)}`,[],{autoCommit:!0}),{ok:!0}}catch(o){return{ok:!1,error:F(o)}}})},async renameTable(e,r,t,n){return $(e,async s=>{try{return await s.execute(`ALTER TABLE ${g(r.toUpperCase())}.${g(t)} RENAME TO ${g(n)}`),{ok:!0}}catch(a){return{ok:!1,error:F(a)}}})},async maintainTable(e,r,t,n){return $(e,async s=>{try{const a=`${g(r.toUpperCase())}.${g(t.toUpperCase())}`,o=n==="analyze"?`ANALYZE TABLE ${a} COMPUTE STATISTICS`:n==="optimize"?`ALTER TABLE ${a} SHRINK SPACE`:n==="check"?`ANALYZE TABLE ${a} VALIDATE STRUCTURE`:`ANALYZE TABLE ${a} VALIDATE STRUCTURE CASCADE`;return await s.execute(o),{ok:!0,output:`${n} 完成`}}catch(a){return{ok:!1,output:"",error:F(a)}}})},async searchInDatabase(e,r,t,n={}){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n},a=[],o=[];return $(e,async c=>{const i=r.toUpperCase();if(s.searchObjectNames&&((await c.execute("SELECT TABLE_NAME FROM ALL_TABLES WHERE OWNER = :o AND TABLE_NAME LIKE :p",{o:i,p:`%${t.toUpperCase()}%`})).rows.forEach(p=>a.push({type:"table",name:p.TABLE_NAME,table:p.TABLE_NAME})),(await c.execute("SELECT TABLE_NAME, COLUMN_NAME FROM ALL_TAB_COLUMNS WHERE OWNER = :o AND COLUMN_NAME LIKE :p",{o:i,p:`%${t.toUpperCase()}%`})).rows.forEach(p=>a.push({type:"column",name:p.COLUMN_NAME,table:p.TABLE_NAME,column:p.COLUMN_NAME})),(await c.execute("SELECT VIEW_NAME FROM ALL_VIEWS WHERE OWNER = :o AND VIEW_NAME LIKE :p",{o:i,p:`%${t.toUpperCase()}%`})).rows.forEach(p=>a.push({type:"view",name:p.VIEW_NAME})),(await c.execute("SELECT OBJECT_NAME FROM ALL_OBJECTS WHERE OWNER = :o AND OBJECT_TYPE IN ('FUNCTION','PROCEDURE') AND OBJECT_NAME LIKE :p",{o:i,p:`%${t.toUpperCase()}%`})).rows.forEach(p=>a.push({type:"function",name:p.OBJECT_NAME}))),s.searchData){const u=await c.execute(`SELECT TABLE_NAME, COLUMN_NAME FROM ALL_TAB_COLUMNS
-           WHERE OWNER = :o AND DATA_TYPE IN ('VARCHAR2','CHAR','NVARCHAR2','NCHAR','CLOB')`,{o:i});for(const l of u.rows)try{(await c.execute(`SELECT ${g(l.COLUMN_NAME)} AS V FROM ${g(i)}.${g(l.TABLE_NAME)}
-               WHERE ${s.caseSensitive?`${g(l.COLUMN_NAME)} LIKE :p`:`UPPER(${g(l.COLUMN_NAME)}) LIKE :p`}
-               FETCH FIRST 50 ROWS ONLY`,{p:`%${s.caseSensitive?t:t.toUpperCase()}%`})).rows.forEach(f=>o.push({table:l.TABLE_NAME,column:l.COLUMN_NAME,value:String(f.V??"").slice(0,200)}))}catch{}}return{objects:a,rows:o}})},async listSequences(e,r){return $(e,async t=>(await t.execute(`SELECT SEQUENCE_NAME, MIN_VALUE, MAX_VALUE, INCREMENT_BY, CYCLE_FLAG,
+        END;`);
+        const r = await c.execute(
+          `SELECT DBMS_METADATA.GET_DDL('TABLE', :tname, :owner) AS DDL FROM DUAL`,
+          { tname: table.toUpperCase(), owner: db.toUpperCase() }
+        );
+        const lob = (_a = r.rows[0]) == null ? void 0 : _a.DDL;
+        if (lob && typeof lob === "object" && typeof lob.getData === "function") {
+          return String(await lob.getData());
+        }
+        return String(lob ?? "").trim();
+      } catch {
+        const cols = await this.getTableColumns(name, db, table);
+        const lines = cols.map((co) => `  ${quote$1(co.name)} ${co.type}${co.nullable ? "" : " NOT NULL"}`);
+        return `CREATE TABLE ${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())} (
+${lines.join(",\n")}
+)`;
+      }
+    });
+  },
+  async createDatabase(name, db, _charset, _collation) {
+    return withConn(name, async (c) => {
+      try {
+        const u = quote$1(db.toUpperCase());
+        const pwd = db.toUpperCase().replace(/[^A-Z0-9_]/g, "");
+        await c.execute(
+          `CREATE USER ${u} IDENTIFIED BY ${pwd || '"changeme"'}`
+        );
+        await c.execute(`GRANT CONNECT, RESOURCE, UNLIMITED TABLESPACE TO ${u}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async dropDatabase(name, db) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`DROP USER ${quote$1(db.toUpperCase())} CASCADE`, [], { autoCommit: true });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async dropTable(name, db, table) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`DROP TABLE ${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())} CASCADE CONSTRAINTS`, [], { autoCommit: true });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async truncateTable(name, db, table) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`TRUNCATE TABLE ${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async dumpDatabase(name, db, options = {}) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options };
+    const lines = [];
+    lines.push(`-- Navicat 数据库导出`);
+    lines.push(`-- Source: ${db} (Oracle)`);
+    lines.push(`-- Generated: ${(/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19)}`);
+    lines.push("");
+    lines.push(`SET DEFINE OFF;`);
+    lines.push("");
+    const tables = await this.listTables(name, db);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) lines.push(`DROP TABLE ${quote$1(db.toUpperCase())}.${quote$1(t.name)} CASCADE CONSTRAINTS;`);
+      if (opts.includeStructure) {
+        try {
+          lines.push(await this.getCreateTableDDL(name, db, t.name));
+        } catch {
+        }
+      }
+      if (opts.includeData) {
+        const rows = await this.getAllTableData(name, db, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          for (const r of rows) {
+            const values = cols.map((c) => escapeSqlValue(r[c])).join(",");
+            lines.push(`INSERT INTO ${quote$1(db.toUpperCase())}.${quote$1(t.name)} (${cols.map(quote$1).join(",")}) VALUES (${values});`);
+          }
+        }
+      }
+      lines.push("");
+    }
+    lines.push(`COMMIT;`);
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    return withConn(name, async (c) => {
+      try {
+        const tn = `${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())}`;
+        const placeholders = "(" + columns.map((_, i) => `:${i + 1}`).join(",") + ")";
+        const sql2 = `INSERT INTO ${tn} (${columns.map(quote$1).join(",")}) VALUES ${placeholders}`;
+        const binds = rows.map((r) => columns.map((col) => r[col] === void 0 ? null : r[col]));
+        const res = await c.executeMany(sql2, binds, { autoCommit: true });
+        return { ok: true, affectedRows: res.rowsAffected ?? rows.length };
+      } catch (e) {
+        return { ok: false, affectedRows: 0, error: fmtErr(e) };
+      }
+    });
+  },
+  async updateRow(name, db, table, pkCols, pkVals, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkCols.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键" };
+    return withConn(name, async (c) => {
+      try {
+        const setCols = Object.keys(changes);
+        const set = setCols.map((co, i) => `${quote$1(co)} = :v${i}`).join(", ");
+        const where = pkCols.map((co, i) => `${quote$1(co)} = :w${i}`).join(" AND ");
+        const params = {};
+        setCols.forEach((co, i) => {
+          params[`v${i}`] = changes[co];
+        });
+        pkCols.forEach((co, i) => {
+          params[`w${i}`] = pkVals[co];
+        });
+        const r = await c.execute(
+          `UPDATE ${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())} SET ${set} WHERE ${where}`,
+          params,
+          { autoCommit: true }
+        );
+        return { ok: true, affectedRows: r.rowsAffected ?? 0 };
+      } catch (e) {
+        return { ok: false, affectedRows: 0, error: fmtErr(e) };
+      }
+    });
+  },
+  async deleteRows(name, db, table, pkCols, pkValsList) {
+    if (pkValsList.length === 0) return { ok: true, affectedRows: 0 };
+    if (pkCols.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键" };
+    return withConn(name, async (c) => {
+      try {
+        const where = pkCols.map((co, i) => `${quote$1(co)} = :w${i}`).join(" AND ");
+        const sql2 = `DELETE FROM ${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())} WHERE ${where}`;
+        const binds = pkValsList.map((pkv) => {
+          const o = {};
+          pkCols.forEach((co, i) => {
+            o[`w${i}`] = pkv[co];
+          });
+          return o;
+        });
+        const r = await c.executeMany(sql2, binds, { autoCommit: true });
+        return { ok: true, affectedRows: r.rowsAffected ?? pkValsList.length };
+      } catch (e) {
+        return { ok: false, affectedRows: 0, error: fmtErr(e) };
+      }
+    });
+  },
+  async insertRow(name, db, table, row) {
+    return withConn(name, async (c) => {
+      try {
+        const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+        if (cols.length === 0) return { ok: false, affectedRows: 0, error: "没有要插入的字段" };
+        const placeholders = cols.map((_, i) => `:${i + 1}`).join(",");
+        const sql2 = `INSERT INTO ${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())} (${cols.map(quote$1).join(",")}) VALUES (${placeholders})`;
+        const r = await c.execute(sql2, cols.map((co) => row[co]), { autoCommit: true });
+        return { ok: true, affectedRows: r.rowsAffected ?? 0 };
+      } catch (e) {
+        return { ok: false, affectedRows: 0, error: fmtErr(e) };
+      }
+    });
+  },
+  async alterDatabase() {
+    return { ok: false, error: "Oracle 不支持以这种方式修改 schema 字符集" };
+  },
+  async duplicateTable(name, db, src, dst, includeData) {
+    return withConn(name, async (c) => {
+      try {
+        const o = quote$1(db.toUpperCase());
+        await c.execute(`CREATE TABLE ${o}.${quote$1(dst)} AS SELECT * FROM ${o}.${quote$1(src)} WHERE 1=0`);
+        if (includeData) {
+          await c.execute(`INSERT INTO ${o}.${quote$1(dst)} SELECT * FROM ${o}.${quote$1(src)}`, [], { autoCommit: true });
+        }
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async renameTable(name, db, oldName, newName) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`ALTER TABLE ${quote$1(db.toUpperCase())}.${quote$1(oldName)} RENAME TO ${quote$1(newName)}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async maintainTable(name, db, table, op) {
+    return withConn(name, async (c) => {
+      try {
+        const fqn2 = `${quote$1(db.toUpperCase())}.${quote$1(table.toUpperCase())}`;
+        const stmt = op === "analyze" ? `ANALYZE TABLE ${fqn2} COMPUTE STATISTICS` : op === "optimize" ? `ALTER TABLE ${fqn2} SHRINK SPACE` : op === "check" ? `ANALYZE TABLE ${fqn2} VALIDATE STRUCTURE` : `ANALYZE TABLE ${fqn2} VALIDATE STRUCTURE CASCADE`;
+        await c.execute(stmt);
+        return { ok: true, output: `${op} 完成` };
+      } catch (e) {
+        return { ok: false, output: "", error: fmtErr(e) };
+      }
+    });
+  },
+  async searchInDatabase(name, db, keyword, options = {}) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options };
+    const objects = [];
+    const rows = [];
+    return withConn(name, async (c) => {
+      const owner = db.toUpperCase();
+      if (opts.searchObjectNames) {
+        const t = await c.execute(
+          `SELECT TABLE_NAME FROM ALL_TABLES WHERE OWNER = :o AND TABLE_NAME LIKE :p`,
+          { o: owner, p: `%${keyword.toUpperCase()}%` }
+        );
+        t.rows.forEach((r) => objects.push({ type: "table", name: r.TABLE_NAME, table: r.TABLE_NAME }));
+        const cols = await c.execute(
+          `SELECT TABLE_NAME, COLUMN_NAME FROM ALL_TAB_COLUMNS WHERE OWNER = :o AND COLUMN_NAME LIKE :p`,
+          { o: owner, p: `%${keyword.toUpperCase()}%` }
+        );
+        cols.rows.forEach((r) => objects.push({ type: "column", name: r.COLUMN_NAME, table: r.TABLE_NAME, column: r.COLUMN_NAME }));
+        const v = await c.execute(
+          `SELECT VIEW_NAME FROM ALL_VIEWS WHERE OWNER = :o AND VIEW_NAME LIKE :p`,
+          { o: owner, p: `%${keyword.toUpperCase()}%` }
+        );
+        v.rows.forEach((r) => objects.push({ type: "view", name: r.VIEW_NAME }));
+        const fn = await c.execute(
+          `SELECT OBJECT_NAME FROM ALL_OBJECTS WHERE OWNER = :o AND OBJECT_TYPE IN ('FUNCTION','PROCEDURE') AND OBJECT_NAME LIKE :p`,
+          { o: owner, p: `%${keyword.toUpperCase()}%` }
+        );
+        fn.rows.forEach((r) => objects.push({ type: "function", name: r.OBJECT_NAME }));
+      }
+      if (opts.searchData) {
+        const colsR = await c.execute(
+          `SELECT TABLE_NAME, COLUMN_NAME FROM ALL_TAB_COLUMNS
+           WHERE OWNER = :o AND DATA_TYPE IN ('VARCHAR2','CHAR','NVARCHAR2','NCHAR','CLOB')`,
+          { o: owner }
+        );
+        for (const co of colsR.rows) {
+          try {
+            const r = await c.execute(
+              `SELECT ${quote$1(co.COLUMN_NAME)} AS V FROM ${quote$1(owner)}.${quote$1(co.TABLE_NAME)}
+               WHERE ${opts.caseSensitive ? `${quote$1(co.COLUMN_NAME)} LIKE :p` : `UPPER(${quote$1(co.COLUMN_NAME)}) LIKE :p`}
+               FETCH FIRST 50 ROWS ONLY`,
+              { p: `%${opts.caseSensitive ? keyword : keyword.toUpperCase()}%` }
+            );
+            r.rows.forEach((row) => rows.push({ table: co.TABLE_NAME, column: co.COLUMN_NAME, value: String(row.V ?? "").slice(0, 200) }));
+          } catch {
+          }
+        }
+      }
+      return { objects, rows };
+    });
+  },
+  // =========================================================================
+  // 扩展能力：序列 / 触发器 / 物化视图 / 同义词 / 分区 / 会话 / 通用 DDL
+  // =========================================================================
+  async listSequences(name, db) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT SEQUENCE_NAME, MIN_VALUE, MAX_VALUE, INCREMENT_BY, CYCLE_FLAG,
                 CACHE_SIZE, LAST_NUMBER
-         FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = :o ORDER BY SEQUENCE_NAME`,{o:r.toUpperCase()})).rows.map(s=>({name:s.SEQUENCE_NAME,lastValue:s.LAST_NUMBER==null?null:Number(s.LAST_NUMBER),minValue:s.MIN_VALUE==null?null:Number(s.MIN_VALUE),maxValue:s.MAX_VALUE==null?null:Number(s.MAX_VALUE),incrementBy:Number(s.INCREMENT_BY??1),cycleFlag:s.CYCLE_FLAG==="Y",cacheSize:Number(s.CACHE_SIZE??0)})))},async createSequence(e,r,t,n={}){return $(e,async s=>{try{const a=[`CREATE SEQUENCE ${g(r.toUpperCase())}.${g(t)}`];return n.startWith!=null&&a.push(`START WITH ${n.startWith}`),n.incrementBy!=null&&a.push(`INCREMENT BY ${n.incrementBy}`),n.minValue!=null&&a.push(`MINVALUE ${n.minValue}`),n.maxValue!=null&&a.push(`MAXVALUE ${n.maxValue}`),n.cache!=null&&a.push(`CACHE ${n.cache}`),n.cycle&&a.push("CYCLE"),await s.execute(a.join(" ")),{ok:!0}}catch(a){return{ok:!1,error:F(a)}}})},async dropSequence(e,r,t){return $(e,async n=>{try{return await n.execute(`DROP SEQUENCE ${g(r.toUpperCase())}.${g(t)}`),{ok:!0}}catch(s){return{ok:!1,error:F(s)}}})},async listTriggers(e,r,t){return $(e,async n=>{const s={o:r.toUpperCase()};let a="OWNER = :o";return t&&(a+=" AND TABLE_NAME = :t",s.t=t.toUpperCase()),(await n.execute(`SELECT TRIGGER_NAME, TRIGGER_TYPE, TRIGGERING_EVENT, TABLE_OWNER, TABLE_NAME,
+         FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = :o ORDER BY SEQUENCE_NAME`,
+        { o: db.toUpperCase() }
+      );
+      return r.rows.map((row) => ({
+        name: row.SEQUENCE_NAME,
+        lastValue: row.LAST_NUMBER == null ? null : Number(row.LAST_NUMBER),
+        minValue: row.MIN_VALUE == null ? null : Number(row.MIN_VALUE),
+        maxValue: row.MAX_VALUE == null ? null : Number(row.MAX_VALUE),
+        incrementBy: Number(row.INCREMENT_BY ?? 1),
+        cycleFlag: row.CYCLE_FLAG === "Y",
+        cacheSize: Number(row.CACHE_SIZE ?? 0)
+      }));
+    });
+  },
+  async createSequence(name, db, seq, opts = {}) {
+    return withConn(name, async (c) => {
+      try {
+        const parts = [`CREATE SEQUENCE ${quote$1(db.toUpperCase())}.${quote$1(seq)}`];
+        if (opts.startWith != null) parts.push(`START WITH ${opts.startWith}`);
+        if (opts.incrementBy != null) parts.push(`INCREMENT BY ${opts.incrementBy}`);
+        if (opts.minValue != null) parts.push(`MINVALUE ${opts.minValue}`);
+        if (opts.maxValue != null) parts.push(`MAXVALUE ${opts.maxValue}`);
+        if (opts.cache != null) parts.push(`CACHE ${opts.cache}`);
+        if (opts.cycle) parts.push("CYCLE");
+        await c.execute(parts.join(" "));
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async dropSequence(name, db, seq) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`DROP SEQUENCE ${quote$1(db.toUpperCase())}.${quote$1(seq)}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async listTriggers(name, db, table) {
+    return withConn(name, async (c) => {
+      const params = { o: db.toUpperCase() };
+      let where = `OWNER = :o`;
+      if (table) {
+        where += ` AND TABLE_NAME = :t`;
+        params.t = table.toUpperCase();
+      }
+      const r = await c.execute(
+        `SELECT TRIGGER_NAME, TRIGGER_TYPE, TRIGGERING_EVENT, TABLE_OWNER, TABLE_NAME,
                 STATUS, TRIGGER_BODY
-         FROM ALL_TRIGGERS WHERE ${a} ORDER BY TRIGGER_NAME`,s)).rows.map(c=>({name:c.TRIGGER_NAME,table:c.TABLE_OWNER?`${c.TABLE_OWNER}.${c.TABLE_NAME}`:c.TABLE_NAME,timing:String(c.TRIGGER_TYPE??"").split(" ")[0],event:String(c.TRIGGERING_EVENT??""),body:typeof c.TRIGGER_BODY=="string"?c.TRIGGER_BODY:void 0,enabled:c.STATUS==="ENABLED"}))})},async setTriggerEnabled(e,r,t,n){return $(e,async s=>{try{return await s.execute(`ALTER TRIGGER ${g(r.toUpperCase())}.${g(t)} ${n?"ENABLE":"DISABLE"}`),{ok:!0}}catch(a){return{ok:!1,error:F(a)}}})},async dropTrigger(e,r,t){return $(e,async n=>{try{return await n.execute(`DROP TRIGGER ${g(r.toUpperCase())}.${g(t)}`),{ok:!0}}catch(s){return{ok:!1,error:F(s)}}})},async listMaterializedViews(e,r){return $(e,async t=>(await t.execute(`SELECT MVIEW_NAME, REFRESH_MODE, REFRESH_METHOD, LAST_REFRESH_DATE, QUERY
-         FROM ALL_MVIEWS WHERE OWNER = :o ORDER BY MVIEW_NAME`,{o:r.toUpperCase()})).rows.map(s=>({name:s.MVIEW_NAME,refreshMode:s.REFRESH_MODE,refreshMethod:s.REFRESH_METHOD,lastRefresh:s.LAST_REFRESH_DATE?String(s.LAST_REFRESH_DATE):"",query:typeof s.QUERY=="string"?s.QUERY:""})))},async refreshMaterializedView(e,r,t,n){return $(e,async s=>{try{const a=n==="COMPLETE"?"C":n==="FAST"?"F":"?";return await s.execute("BEGIN DBMS_MVIEW.REFRESH(:n, :m); END;",{n:`${r.toUpperCase()}.${t.toUpperCase()}`,m:a}),{ok:!0}}catch(a){return{ok:!1,error:F(a)}}})},async dropMaterializedView(e,r,t){return $(e,async n=>{try{return await n.execute(`DROP MATERIALIZED VIEW ${g(r.toUpperCase())}.${g(t)}`),{ok:!0}}catch(s){return{ok:!1,error:F(s)}}})},async listSynonyms(e,r){return $(e,async t=>(await t.execute(`SELECT SYNONYM_NAME, TABLE_OWNER, TABLE_NAME, OWNER
-         FROM ALL_SYNONYMS WHERE OWNER IN (:o,'PUBLIC') ORDER BY SYNONYM_NAME`,{o:r.toUpperCase()})).rows.map(s=>({name:s.SYNONYM_NAME,targetSchema:s.TABLE_OWNER,targetObject:s.TABLE_NAME,isPublic:s.OWNER==="PUBLIC"})))},async listPartitions(e,r,t){return $(e,async n=>{var c;const a=(c=(await n.execute(`SELECT PARTITIONING_TYPE FROM ALL_PART_TABLES
-         WHERE OWNER = :o AND TABLE_NAME = :t`,{o:r.toUpperCase(),t:t.toUpperCase()})).rows[0])==null?void 0:c.PARTITIONING_TYPE;return a?(await n.execute(`SELECT PARTITION_NAME, HIGH_VALUE, NUM_ROWS, TABLESPACE_NAME
+         FROM ALL_TRIGGERS WHERE ${where} ORDER BY TRIGGER_NAME`,
+        params
+      );
+      return r.rows.map((row) => ({
+        name: row.TRIGGER_NAME,
+        table: row.TABLE_OWNER ? `${row.TABLE_OWNER}.${row.TABLE_NAME}` : row.TABLE_NAME,
+        timing: String(row.TRIGGER_TYPE ?? "").split(" ")[0],
+        event: String(row.TRIGGERING_EVENT ?? ""),
+        body: typeof row.TRIGGER_BODY === "string" ? row.TRIGGER_BODY : void 0,
+        enabled: row.STATUS === "ENABLED"
+      }));
+    });
+  },
+  async setTriggerEnabled(name, db, trigger, enabled) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(
+          `ALTER TRIGGER ${quote$1(db.toUpperCase())}.${quote$1(trigger)} ${enabled ? "ENABLE" : "DISABLE"}`
+        );
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async dropTrigger(name, db, trigger) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`DROP TRIGGER ${quote$1(db.toUpperCase())}.${quote$1(trigger)}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async listMaterializedViews(name, db) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT MVIEW_NAME, REFRESH_MODE, REFRESH_METHOD, LAST_REFRESH_DATE, QUERY
+         FROM ALL_MVIEWS WHERE OWNER = :o ORDER BY MVIEW_NAME`,
+        { o: db.toUpperCase() }
+      );
+      return r.rows.map((row) => ({
+        name: row.MVIEW_NAME,
+        refreshMode: row.REFRESH_MODE,
+        refreshMethod: row.REFRESH_METHOD,
+        lastRefresh: row.LAST_REFRESH_DATE ? String(row.LAST_REFRESH_DATE) : "",
+        query: typeof row.QUERY === "string" ? row.QUERY : ""
+      }));
+    });
+  },
+  async refreshMaterializedView(name, db, mv, method) {
+    return withConn(name, async (c) => {
+      try {
+        const m = method === "COMPLETE" ? "C" : method === "FAST" ? "F" : "?";
+        await c.execute(
+          `BEGIN DBMS_MVIEW.REFRESH(:n, :m); END;`,
+          { n: `${db.toUpperCase()}.${mv.toUpperCase()}`, m }
+        );
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async dropMaterializedView(name, db, mv) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`DROP MATERIALIZED VIEW ${quote$1(db.toUpperCase())}.${quote$1(mv)}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async listSynonyms(name, db) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT SYNONYM_NAME, TABLE_OWNER, TABLE_NAME, OWNER
+         FROM ALL_SYNONYMS WHERE OWNER IN (:o,'PUBLIC') ORDER BY SYNONYM_NAME`,
+        { o: db.toUpperCase() }
+      );
+      return r.rows.map((row) => ({
+        name: row.SYNONYM_NAME,
+        targetSchema: row.TABLE_OWNER,
+        targetObject: row.TABLE_NAME,
+        isPublic: row.OWNER === "PUBLIC"
+      }));
+    });
+  },
+  async listPartitions(name, db, table) {
+    return withConn(name, async (c) => {
+      var _a;
+      const meta = await c.execute(
+        `SELECT PARTITIONING_TYPE FROM ALL_PART_TABLES
+         WHERE OWNER = :o AND TABLE_NAME = :t`,
+        { o: db.toUpperCase(), t: table.toUpperCase() }
+      );
+      const ptype = (_a = meta.rows[0]) == null ? void 0 : _a.PARTITIONING_TYPE;
+      if (!ptype) return [];
+      const r = await c.execute(
+        `SELECT PARTITION_NAME, HIGH_VALUE, NUM_ROWS, TABLESPACE_NAME
          FROM ALL_TAB_PARTITIONS WHERE TABLE_OWNER = :o AND TABLE_NAME = :t
-         ORDER BY PARTITION_POSITION`,{o:r.toUpperCase(),t:t.toUpperCase()})).rows.map(i=>({name:i.PARTITION_NAME,partitionType:a,highValue:i.HIGH_VALUE==null?"":String(i.HIGH_VALUE),rows:Number(i.NUM_ROWS??0),tablespace:i.TABLESPACE_NAME})):[]})},async listSessions(e){return $(e,async r=>{try{return(await r.execute(`SELECT SID, SERIAL#, USERNAME, MACHINE, PROGRAM, STATUS,
+         ORDER BY PARTITION_POSITION`,
+        { o: db.toUpperCase(), t: table.toUpperCase() }
+      );
+      return r.rows.map((row) => ({
+        name: row.PARTITION_NAME,
+        partitionType: ptype,
+        highValue: row.HIGH_VALUE == null ? "" : String(row.HIGH_VALUE),
+        rows: Number(row.NUM_ROWS ?? 0),
+        tablespace: row.TABLESPACE_NAME
+      }));
+    });
+  },
+  async listSessions(name) {
+    return withConn(name, async (c) => {
+      try {
+        const r = await c.execute(
+          `SELECT SID, SERIAL#, USERNAME, MACHINE, PROGRAM, STATUS,
                   ROUND((SYSDATE - LOGON_TIME) * 86400) AS DURATION_SEC,
                   SQL_ID
            FROM V$SESSION
            WHERE TYPE != 'BACKGROUND'
-           ORDER BY SID`)).rows.map(n=>({id:`${n.SID},${n["SERIAL#"]}`,user:n.USERNAME,host:n.MACHINE,command:n.PROGRAM,state:n.STATUS,durationSec:Number(n.DURATION_SEC??0),sql:n.SQL_ID}))}catch(t){throw new Error(`无法读取 V$SESSION（需要 SELECT_CATALOG_ROLE 等权限）: ${F(t)}`)}})},async killSession(e,r){return $(e,async t=>{try{return await t.execute(`ALTER SYSTEM KILL SESSION '${String(r).replace(/'/g,"''")}' IMMEDIATE`),{ok:!0}}catch(n){return{ok:!1,error:F(n)}}})},async getObjectDDL(e,r,t,n){const a={TABLE:"TABLE",VIEW:"VIEW",TRIGGER:"TRIGGER",SEQUENCE:"SEQUENCE",FUNCTION:"FUNCTION",PROCEDURE:"PROCEDURE",PACKAGE:"PACKAGE",PACKAGE_BODY:"PACKAGE_BODY",MATERIALIZED_VIEW:"MATERIALIZED_VIEW",SYNONYM:"SYNONYM"}[t];if(!a)throw new Error(`不支持的对象类型: ${t}`);return $(e,async o=>{var c;try{await o.execute(`BEGIN
+           ORDER BY SID`
+        );
+        return r.rows.map((row) => ({
+          id: `${row.SID},${row["SERIAL#"]}`,
+          user: row.USERNAME,
+          host: row.MACHINE,
+          command: row.PROGRAM,
+          state: row.STATUS,
+          durationSec: Number(row.DURATION_SEC ?? 0),
+          sql: row.SQL_ID
+        }));
+      } catch (e) {
+        throw new Error(`无法读取 V$SESSION（需要 SELECT_CATALOG_ROLE 等权限）: ${fmtErr(e)}`);
+      }
+    });
+  },
+  async killSession(name, sessionId) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`ALTER SYSTEM KILL SESSION '${String(sessionId).replace(/'/g, "''")}' IMMEDIATE`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async getObjectDDL(name, db, kind, objName) {
+    const map = {
+      TABLE: "TABLE",
+      VIEW: "VIEW",
+      TRIGGER: "TRIGGER",
+      SEQUENCE: "SEQUENCE",
+      FUNCTION: "FUNCTION",
+      PROCEDURE: "PROCEDURE",
+      PACKAGE: "PACKAGE",
+      PACKAGE_BODY: "PACKAGE_BODY",
+      MATERIALIZED_VIEW: "MATERIALIZED_VIEW",
+      SYNONYM: "SYNONYM"
+    };
+    const oraKind = map[kind];
+    if (!oraKind) throw new Error(`不支持的对象类型: ${kind}`);
+    return withConn(name, async (c) => {
+      var _a;
+      try {
+        await c.execute(`BEGIN
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'STORAGE',FALSE);
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'TABLESPACE',FALSE);
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'SEGMENT_ATTRIBUTES',FALSE);
           DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM,'SQLTERMINATOR',TRUE);
-        END;`);const u=(c=(await o.execute("SELECT DBMS_METADATA.GET_DDL(:k, :n, :o) AS DDL FROM DUAL",{k:a,n:n.toUpperCase(),o:r.toUpperCase()})).rows[0])==null?void 0:c.DDL;return u&&typeof u=="object"&&typeof u.getData=="function"?String(await u.getData()):String(u??"").trim()}catch(i){throw new Error(`获取 DDL 失败: ${F(i)}`)}})},async serverStats(e){return $(e,async r=>{const t=[],n=[];try{const s=await r.execute("SELECT NAME, VALUE FROM V$PARAMETER ORDER BY NAME");for(const a of s.rows??[])t.push({name:String(a.NAME??""),value:String(a.VALUE??""),group:"Parameter"})}catch{}try{const s=await r.execute("SELECT NAME, VALUE FROM V$SYSSTAT ORDER BY NAME");for(const a of s.rows??[])n.push({name:String(a.NAME??""),value:String(a.VALUE??""),group:"SysStat"})}catch{}return{variables:t,status:n}})},async listUsers(e){return $(e,async r=>((await r.execute(`SELECT USERNAME, ACCOUNT_STATUS, EXPIRY_DATE, AUTHENTICATION_TYPE
-         FROM DBA_USERS ORDER BY USERNAME`)).rows??[]).map(n=>({user:String(n.USERNAME??""),plugin:String(n.AUTHENTICATION_TYPE??""),expires:n.EXPIRY_DATE?new Date(n.EXPIRY_DATE).toISOString():"",locked:String(n.ACCOUNT_STATUS??"").includes("LOCKED"),superuser:!1})))},async createUser(e,r){return $(e,async t=>{try{const n=g(r.user.toUpperCase()),s=r.password??r.user;return await t.execute(`CREATE USER ${n} IDENTIFIED BY "${String(s).replace(/"/g,"")}"`),await t.execute(`GRANT CONNECT, RESOURCE${r.superuser?", DBA":""} TO ${n}`),await t.execute(`GRANT UNLIMITED TABLESPACE TO ${n}`),{ok:!0}}catch(n){return{ok:!1,error:F(n)}}})},async dropUser(e,r){return $(e,async t=>{try{return await t.execute(`DROP USER ${g(r.toUpperCase())} CASCADE`,[],{autoCommit:!0}),{ok:!0}}catch(n){return{ok:!1,error:F(n)}}})},async setUserPassword(e,r,t){return $(e,async n=>{try{return await n.execute(`ALTER USER ${g(r.toUpperCase())} IDENTIFIED BY "${String(t).replace(/"/g,"")}"`),{ok:!0}}catch(s){return{ok:!1,error:F(s)}}})},async setUserLocked(e,r,t){return $(e,async n=>{try{return await n.execute(`ALTER USER ${g(r.toUpperCase())} ACCOUNT ${t?"LOCK":"UNLOCK"}`),{ok:!0}}catch(s){return{ok:!1,error:F(s)}}})},async listUserGrants(e,r){return $(e,async t=>{const n=[];try{const s=await t.execute("SELECT GRANTED_ROLE, ADMIN_OPTION FROM DBA_ROLE_PRIVS WHERE GRANTEE = :u",{u:r.toUpperCase()});for(const c of s.rows??[]){const i=c;n.push(`ROLE ${i.GRANTED_ROLE}${i.ADMIN_OPTION==="YES"?" WITH ADMIN OPTION":""}`)}const a=await t.execute("SELECT PRIVILEGE, ADMIN_OPTION FROM DBA_SYS_PRIVS WHERE GRANTEE = :u",{u:r.toUpperCase()});for(const c of a.rows??[]){const i=c;n.push(`${i.PRIVILEGE}${i.ADMIN_OPTION==="YES"?" WITH ADMIN OPTION":""}`)}const o=await t.execute("SELECT PRIVILEGE, OWNER, TABLE_NAME FROM DBA_TAB_PRIVS WHERE GRANTEE = :u",{u:r.toUpperCase()});for(const c of o.rows??[]){const i=c;n.push(`${i.PRIVILEGE} ON ${i.OWNER}.${i.TABLE_NAME}`)}}catch(s){n.push(`-- 无法读取授权（需要 SELECT_CATALOG_ROLE）: ${F(s)}`)}return n})},async grantPrivileges(e,r){return $(e,async t=>{try{const n=r.privileges==="ALL"?"ALL PRIVILEGES":r.privileges.map(o=>o.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!n)throw new Error("权限列表为空");const s=g(r.user.toUpperCase()),a=r.table?`${r.db?g(r.db.toUpperCase())+".":""}${g(r.table.toUpperCase())}`:"";return await t.execute(a?`GRANT ${n} ON ${a} TO ${s}${r.withGrantOption?" WITH GRANT OPTION":""}`:`GRANT ${n} TO ${s}${r.withGrantOption?" WITH ADMIN OPTION":""}`),{ok:!0}}catch(n){return{ok:!1,error:F(n)}}})},async revokePrivileges(e,r){return $(e,async t=>{try{const n=r.privileges==="ALL"?"ALL PRIVILEGES":r.privileges.map(o=>o.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!n)throw new Error("权限列表为空");const s=g(r.user.toUpperCase()),a=r.table?`${r.db?g(r.db.toUpperCase())+".":""}${g(r.table.toUpperCase())}`:"";return await t.execute(a?`REVOKE ${n} ON ${a} FROM ${s}`:`REVOKE ${n} FROM ${s}`),{ok:!0}}catch(n){return{ok:!1,error:F(n)}}})}};async function us(){for(const[e,r]of ze.entries()){try{await r.pool.close(0)}catch{}ze.delete(e)}}let Zt=null;function ls(){return Zt||(Zt=require("@clickhouse/client")),Zt}const Xe=new Map;function q(e){const r=Xe.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function br(e){var i,u,l,E,f;const{createClient:r}=ls(),t=!!((i=e.ssl)!=null&&i.enabled||(u=e.http)!=null&&u.https),n=e.port||(t?8443:8123),s=t?"https":"http",a=((l=e.http)==null?void 0:l.pathPrefix)??"",o=`${s}://${e.host}:${n}${a}`,c=t&&((E=e.ssl)!=null&&E.enabled)?{ca_cert:typeof e.ssl.ca=="string"&&/-----BEGIN/.test(e.ssl.ca)?e.ssl.ca:void 0,cert:typeof e.ssl.cert=="string"&&/-----BEGIN/.test(e.ssl.cert)?e.ssl.cert:void 0,key:typeof e.ssl.key=="string"&&/-----BEGIN/.test(e.ssl.key)?e.ssl.key:void 0,rejectUnauthorized:e.ssl.rejectUnauthorized!==!1}:void 0;return r({url:o,username:e.user||"default",password:e.password||"",database:e.database||"default",request_timeout:1e4,tls:c,http_headers:(f=e.http)==null?void 0:f.headers})}async function Z(e,r){const n=await(await e.query({query:r,format:"JSONEachRow"})).json();return Array.isArray(n)?n:[]}function C(e){return"`"+e.replace(/`/g,"``")+"`"}const Es={type:"ClickHouse",async test(e){const r=br(e);try{return await r.ping(),await r.close(),{ok:!0}}catch(t){try{await r.close()}catch{}return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){var r;if(Xe.has(e.name))return{ok:!0};try{const t=br(e),n=await t.ping();return n.success?(Xe.set(e.name,t),{ok:!0}):{ok:!1,error:((r=n.error)==null?void 0:r.message)??"ping failed"}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async close(e){const r=Xe.get(e);if(r){try{await r.close()}catch{}Xe.delete(e)}},async listDatabases(e){return(await Z(q(e),"SHOW DATABASES")).map(t=>t.name)},async listTables(e,r){return(await Z(q(e),`SELECT name, total_rows, engine, comment FROM system.tables WHERE database = '${r.replace(/'/g,"''")}' ORDER BY name`)).map(n=>({name:n.name,rows:Number(n.total_rows??0),engine:n.engine??"",comment:n.comment??""}))},async listViews(e,r){return(await Z(q(e),`SELECT name FROM system.tables WHERE database = '${r.replace(/'/g,"''")}' AND engine LIKE '%View%' ORDER BY name`)).map(n=>n.name)},async listFunctions(e,r){return{functions:[],procedures:[]}},async getTableColumns(e,r,t){return(await Z(q(e),`SELECT name, type, comment, default_expression, is_in_primary_key
+        END;`);
+        const r = await c.execute(
+          `SELECT DBMS_METADATA.GET_DDL(:k, :n, :o) AS DDL FROM DUAL`,
+          { k: oraKind, n: objName.toUpperCase(), o: db.toUpperCase() }
+        );
+        const lob = (_a = r.rows[0]) == null ? void 0 : _a.DDL;
+        if (lob && typeof lob === "object" && typeof lob.getData === "function") {
+          return String(await lob.getData());
+        }
+        return String(lob ?? "").trim();
+      } catch (e) {
+        throw new Error(`获取 DDL 失败: ${fmtErr(e)}`);
+      }
+    });
+  },
+  // ===== 监控：参数 + 状态 =====
+  async serverStats(name) {
+    return withConn(name, async (c) => {
+      const variables = [];
+      const status = [];
+      try {
+        const r = await c.execute(
+          `SELECT NAME, VALUE FROM V$PARAMETER ORDER BY NAME`
+        );
+        for (const row of r.rows ?? []) {
+          variables.push({
+            name: String(row.NAME ?? ""),
+            value: String(row.VALUE ?? ""),
+            group: "Parameter"
+          });
+        }
+      } catch {
+      }
+      try {
+        const r = await c.execute(
+          `SELECT NAME, VALUE FROM V$SYSSTAT ORDER BY NAME`
+        );
+        for (const row of r.rows ?? []) {
+          status.push({
+            name: String(row.NAME ?? ""),
+            value: String(row.VALUE ?? ""),
+            group: "SysStat"
+          });
+        }
+      } catch {
+      }
+      return { variables, status };
+    });
+  },
+  // ===== 用户管理 =====
+  async listUsers(name) {
+    return withConn(name, async (c) => {
+      const r = await c.execute(
+        `SELECT USERNAME, ACCOUNT_STATUS, EXPIRY_DATE, AUTHENTICATION_TYPE
+         FROM DBA_USERS ORDER BY USERNAME`
+      );
+      return (r.rows ?? []).map((row) => ({
+        user: String(row.USERNAME ?? ""),
+        plugin: String(row.AUTHENTICATION_TYPE ?? ""),
+        expires: row.EXPIRY_DATE ? new Date(row.EXPIRY_DATE).toISOString() : "",
+        locked: String(row.ACCOUNT_STATUS ?? "").includes("LOCKED"),
+        superuser: false
+      }));
+    });
+  },
+  async createUser(name, opts) {
+    return withConn(name, async (c) => {
+      try {
+        const u = quote$1(opts.user.toUpperCase());
+        const pwd = opts.password ?? opts.user;
+        await c.execute(`CREATE USER ${u} IDENTIFIED BY "${String(pwd).replace(/"/g, "")}"`);
+        await c.execute(`GRANT CONNECT, RESOURCE${opts.superuser ? ", DBA" : ""} TO ${u}`);
+        await c.execute(`GRANT UNLIMITED TABLESPACE TO ${u}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async dropUser(name, user) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`DROP USER ${quote$1(user.toUpperCase())} CASCADE`, [], { autoCommit: true });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async setUserPassword(name, user, password) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(
+          `ALTER USER ${quote$1(user.toUpperCase())} IDENTIFIED BY "${String(password).replace(/"/g, "")}"`
+        );
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async setUserLocked(name, user, locked) {
+    return withConn(name, async (c) => {
+      try {
+        await c.execute(`ALTER USER ${quote$1(user.toUpperCase())} ACCOUNT ${locked ? "LOCK" : "UNLOCK"}`);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async listUserGrants(name, user) {
+    return withConn(name, async (c) => {
+      const out = [];
+      try {
+        const r1 = await c.execute(
+          `SELECT GRANTED_ROLE, ADMIN_OPTION FROM DBA_ROLE_PRIVS WHERE GRANTEE = :u`,
+          { u: user.toUpperCase() }
+        );
+        for (const row of r1.rows ?? []) {
+          const x = row;
+          out.push(`ROLE ${x.GRANTED_ROLE}${x.ADMIN_OPTION === "YES" ? " WITH ADMIN OPTION" : ""}`);
+        }
+        const r2 = await c.execute(
+          `SELECT PRIVILEGE, ADMIN_OPTION FROM DBA_SYS_PRIVS WHERE GRANTEE = :u`,
+          { u: user.toUpperCase() }
+        );
+        for (const row of r2.rows ?? []) {
+          const x = row;
+          out.push(`${x.PRIVILEGE}${x.ADMIN_OPTION === "YES" ? " WITH ADMIN OPTION" : ""}`);
+        }
+        const r3 = await c.execute(
+          `SELECT PRIVILEGE, OWNER, TABLE_NAME FROM DBA_TAB_PRIVS WHERE GRANTEE = :u`,
+          { u: user.toUpperCase() }
+        );
+        for (const row of r3.rows ?? []) {
+          const x = row;
+          out.push(`${x.PRIVILEGE} ON ${x.OWNER}.${x.TABLE_NAME}`);
+        }
+      } catch (e) {
+        out.push(`-- 无法读取授权（需要 SELECT_CATALOG_ROLE）: ${fmtErr(e)}`);
+      }
+      return out;
+    });
+  },
+  async grantPrivileges(name, change) {
+    return withConn(name, async (c) => {
+      try {
+        const privs = change.privileges === "ALL" ? "ALL PRIVILEGES" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+        if (!privs) throw new Error("权限列表为空");
+        const u = quote$1(change.user.toUpperCase());
+        const target = change.table ? `${change.db ? quote$1(change.db.toUpperCase()) + "." : ""}${quote$1(change.table.toUpperCase())}` : "";
+        await c.execute(
+          target ? `GRANT ${privs} ON ${target} TO ${u}${change.withGrantOption ? " WITH GRANT OPTION" : ""}` : `GRANT ${privs} TO ${u}${change.withGrantOption ? " WITH ADMIN OPTION" : ""}`
+        );
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  },
+  async revokePrivileges(name, change) {
+    return withConn(name, async (c) => {
+      try {
+        const privs = change.privileges === "ALL" ? "ALL PRIVILEGES" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+        if (!privs) throw new Error("权限列表为空");
+        const u = quote$1(change.user.toUpperCase());
+        const target = change.table ? `${change.db ? quote$1(change.db.toUpperCase()) + "." : ""}${quote$1(change.table.toUpperCase())}` : "";
+        await c.execute(
+          target ? `REVOKE ${privs} ON ${target} FROM ${u}` : `REVOKE ${privs} FROM ${u}`
+        );
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: fmtErr(e) };
+      }
+    });
+  }
+};
+async function closeAllOracle() {
+  for (const [n, e] of pools.entries()) {
+    try {
+      await e.pool.close(0);
+    } catch {
+    }
+    pools.delete(n);
+  }
+}
+let chClient = null;
+function getCh() {
+  if (!chClient) {
+    chClient = require("@clickhouse/client");
+  }
+  return chClient;
+}
+const clients$2 = /* @__PURE__ */ new Map();
+function getClient$3(name) {
+  const c = clients$2.get(name);
+  if (!c) throw new Error(`连接 "${name}" 未打开`);
+  return c;
+}
+function buildClient$2(cfg) {
+  var _a, _b, _c, _d, _e;
+  const { createClient } = getCh();
+  const useHttps = !!(((_a = cfg.ssl) == null ? void 0 : _a.enabled) || ((_b = cfg.http) == null ? void 0 : _b.https));
+  const port = cfg.port || (useHttps ? 8443 : 8123);
+  const protocol = useHttps ? "https" : "http";
+  const prefix = ((_c = cfg.http) == null ? void 0 : _c.pathPrefix) ?? "";
+  const url = `${protocol}://${cfg.host}:${port}${prefix}`;
+  const tls = useHttps && ((_d = cfg.ssl) == null ? void 0 : _d.enabled) ? {
+    ca_cert: typeof cfg.ssl.ca === "string" && /-----BEGIN/.test(cfg.ssl.ca) ? cfg.ssl.ca : void 0,
+    cert: typeof cfg.ssl.cert === "string" && /-----BEGIN/.test(cfg.ssl.cert) ? cfg.ssl.cert : void 0,
+    key: typeof cfg.ssl.key === "string" && /-----BEGIN/.test(cfg.ssl.key) ? cfg.ssl.key : void 0,
+    rejectUnauthorized: cfg.ssl.rejectUnauthorized !== false
+  } : void 0;
+  return createClient({
+    url,
+    username: cfg.user || "default",
+    password: cfg.password || "",
+    database: cfg.database || "default",
+    request_timeout: 1e4,
+    tls,
+    http_headers: (_e = cfg.http) == null ? void 0 : _e.headers
+  });
+}
+function chType(t) {
+  return t;
+}
+async function queryRows(client, sql2) {
+  const rs = await client.query({ query: sql2, format: "JSONEachRow" });
+  const arr = await rs.json();
+  return Array.isArray(arr) ? arr : [];
+}
+function bt(name) {
+  return "`" + name.replace(/`/g, "``") + "`";
+}
+const ClickHouseDriver = {
+  // 复用 SQL Server 字段位以避开 ConnectionConfig 字面量限制？— 不行。
+  // 我们直接用 'ClickHouse' 类型，但要在 types.ts 的联合类型里加它。
+  type: "ClickHouse",
+  async test(cfg) {
+    const c = buildClient$2(cfg);
+    try {
+      await c.ping();
+      await c.close();
+      return { ok: true };
+    } catch (e) {
+      try {
+        await c.close();
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    var _a;
+    if (clients$2.has(cfg.name)) return { ok: true };
+    try {
+      const c = buildClient$2(cfg);
+      const r = await c.ping();
+      if (!r.success) {
+        return { ok: false, error: ((_a = r.error) == null ? void 0 : _a.message) ?? "ping failed" };
+      }
+      clients$2.set(cfg.name, c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const c = clients$2.get(name);
+    if (c) {
+      try {
+        await c.close();
+      } catch {
+      }
+      clients$2.delete(name);
+    }
+  },
+  async listDatabases(name) {
+    const rows = await queryRows(getClient$3(name), `SHOW DATABASES`);
+    return rows.map((r) => r.name);
+  },
+  async listTables(name, db) {
+    const rows = await queryRows(
+      getClient$3(name),
+      `SELECT name, total_rows, engine, comment FROM system.tables WHERE database = '${db.replace(/'/g, "''")}' ORDER BY name`
+    );
+    return rows.map((r) => ({
+      name: r.name,
+      rows: Number(r.total_rows ?? 0),
+      engine: r.engine ?? "",
+      comment: r.comment ?? ""
+    }));
+  },
+  async listViews(name, db) {
+    const rows = await queryRows(
+      getClient$3(name),
+      `SELECT name FROM system.tables WHERE database = '${db.replace(/'/g, "''")}' AND engine LIKE '%View%' ORDER BY name`
+    );
+    return rows.map((r) => r.name);
+  },
+  async listFunctions(_name, _db) {
+    return { functions: [], procedures: [] };
+  },
+  async getTableColumns(name, db, table) {
+    const rows = await queryRows(
+      getClient$3(name),
+      `SELECT name, type, comment, default_expression, is_in_primary_key
        FROM system.columns
-       WHERE database = '${r.replace(/'/g,"''")}' AND table = '${t.replace(/'/g,"''")}'
-       ORDER BY position`)).map(s=>({name:s.name,type:s.type,nullable:/^Nullable\(/.test(s.type),pk:!!s.is_in_primary_key,comment:s.comment??"",defaultValue:s.default_expression||null}))},async getTableIndexes(e,r,t){var c;const s=(await Z(q(e),`SELECT name, type_full, expr FROM system.data_skipping_indices
-       WHERE database = '${r.replace(/'/g,"''")}' AND table = '${t.replace(/'/g,"''")}'`)).map(i=>({name:i.name,type:i.type_full??"",method:i.type_full??"",columns:[i.expr??""],unique:!1,comment:""})),o=(c=(await Z(q(e),`SELECT primary_key FROM system.tables WHERE database = '${r.replace(/'/g,"''")}' AND name = '${t.replace(/'/g,"''")}'`))[0])==null?void 0:c.primary_key;return o&&s.unshift({name:"PRIMARY",type:"MergeTree PK",method:"BTREE",columns:String(o).split(",").map(i=>i.trim()),unique:!1,comment:"主键（排序键）"}),s},async getTableForeignKeys(){return[]},async getTableData(e,r,t,n,s){var l;const a=q(e),o=Math.max(0,(n-1)*s),c=await Z(a,`SELECT count(*) AS c FROM ${C(r)}.${C(t)}`),i=Number(((l=c[0])==null?void 0:l.c)??0);return{rows:(await Z(a,`SELECT * FROM ${C(r)}.${C(t)} LIMIT ${s} OFFSET ${o}`)).map(V),total:i}},async getAllTableData(e,r,t){return(await Z(q(e),`SELECT * FROM ${C(r)}.${C(t)}`)).map(V)},async execute(e,r,t){const n=q(e);try{const s=r.trim().replace(/;$/,"");if(/^\s*(SELECT|SHOW|DESC|DESCRIBE|EXPLAIN|WITH)/i.test(s)){const c=await(await n.query({query:s,format:"JSON"})).json(),i=(c.meta??[]).map(u=>u.name);return{rows:(c.data??[]).map(V),columns:i}}else return await n.command({query:s}),{affectedRows:0}}catch(s){return{error:(s==null?void 0:s.message)??String(s)}}},async executeScript(e,r){var o;const t=ge(r),n=[];let s=0,a=0;for(const c of t){const i=await this.execute(e,c);i.error?(n.push({sql:c,ok:!1,error:i.error}),a++):(n.push({sql:c,ok:!0,rowCount:(o=i.rows)==null?void 0:o.length,affectedRows:i.affectedRows}),s++)}return{results:n,totalOk:s,totalFail:a}},async getCreateTableDDL(e,r,t){var s;const n=await Z(q(e),`SHOW CREATE TABLE ${C(r)}.${C(t)}`);return String(((s=n[0])==null?void 0:s.statement)??"")},async createDatabase(e,r){try{return await q(e).command({query:`CREATE DATABASE IF NOT EXISTS ${C(r)}`}),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropDatabase(e,r){try{return await q(e).command({query:`DROP DATABASE ${C(r)}`}),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropTable(e,r,t){try{return await q(e).command({query:`DROP TABLE ${C(r)}.${C(t)}`}),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async truncateTable(e,r,t){try{return await q(e).command({query:`TRUNCATE TABLE ${C(r)}.${C(t)}`}),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async dumpDatabase(e,r,t={}){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t},s=[];s.push("-- Navicat 数据库导出"),s.push(`-- Source: ${r} (ClickHouse)`),s.push(`-- Generated: ${new Date().toISOString().replace("T"," ").slice(0,19)}`),s.push("");const a=await this.listTables(e,r);for(const o of a){if(s.push(`-- ----- Table: ${o.name} -----`),n.addDropTable&&s.push(`DROP TABLE IF EXISTS ${C(r)}.${C(o.name)};`),n.includeStructure&&s.push(await this.getCreateTableDDL(e,r,o.name)+";"),n.includeData){const c=await this.getAllTableData(e,r,o.name);if(c.length>0){const i=Object.keys(c[0]);for(let u=0;u<c.length;u+=500){const E=c.slice(u,u+500).map(f=>"("+i.map(p=>Re(f[p])).join(",")+")").join(`,
-`);s.push(`INSERT INTO ${C(r)}.${C(o.name)} (${i.map(C).join(",")}) VALUES
-${E};`)}}}s.push("")}return s.join(`
-`)},async bulkInsert(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};try{return await q(e).insert({table:`${r}.${t}`,values:s,format:"JSONEachRow"}),{ok:!0,affectedRows:s.length}}catch(a){return{ok:!1,affectedRows:0,error:a==null?void 0:a.message}}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键"};try{const c=Object.keys(a).map(u=>`${C(u)} = ${Re(a[u])}`).join(", "),i=n.map(u=>`${C(u)} = ${Re(s[u])}`).join(" AND ");return await q(e).command({query:`ALTER TABLE ${C(r)}.${C(t)} UPDATE ${c} WHERE ${i}`}),{ok:!0,affectedRows:1}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键"};try{let a=0;for(const o of s){const c=n.map(i=>`${C(i)} = ${Re(o[i])}`).join(" AND ");await q(e).command({query:`ALTER TABLE ${C(r)}.${C(t)} DELETE WHERE ${c}`}),a+=1}return{ok:!0,affectedRows:a}}catch(a){return{ok:!1,affectedRows:0,error:a==null?void 0:a.message}}},async insertRow(e,r,t,n){try{const s=Object.keys(n).filter(a=>n[a]!==void 0);return await q(e).insert({table:`${r}.${t}`,values:[Object.fromEntries(s.map(a=>[a,n[a]]))],format:"JSONEachRow"}),{ok:!0,affectedRows:1}}catch(s){return{ok:!1,affectedRows:0,error:s==null?void 0:s.message}}},async alterDatabase(){return{ok:!1,error:"ClickHouse 不支持 ALTER DATABASE 修改字符集"}},async duplicateTable(e,r,t,n,s){try{const a=q(e);return await a.command({query:`CREATE TABLE ${C(r)}.${C(n)} AS ${C(r)}.${C(t)}`}),s&&await a.command({query:`INSERT INTO ${C(r)}.${C(n)} SELECT * FROM ${C(r)}.${C(t)}`}),{ok:!0}}catch(a){return{ok:!1,error:a==null?void 0:a.message}}},async renameTable(e,r,t,n){try{return await q(e).command({query:`RENAME TABLE ${C(r)}.${C(t)} TO ${C(r)}.${C(n)}`}),{ok:!0}}catch(s){return{ok:!1,error:s==null?void 0:s.message}}},async maintainTable(e,r,t,n){try{const s=`${C(r)}.${C(t)}`,a=n==="optimize"?`OPTIMIZE TABLE ${s} FINAL`:n==="analyze"?`OPTIMIZE TABLE ${s} DEDUPLICATE`:`CHECK TABLE ${s}`;return await q(e).command({query:a}),{ok:!0,output:`${n} 完成`}}catch(s){return{ok:!1,output:"",error:s==null?void 0:s.message}}},async searchInDatabase(e,r,t,n={}){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n},a=[],o=[],c=q(e);if(s.searchObjectNames&&((await Z(c,`SELECT name FROM system.tables WHERE database = '${r.replace(/'/g,"''")}' AND name LIKE '%${t.replace(/'/g,"''")}%'`)).forEach(l=>a.push({type:"table",name:l.name,table:l.name})),(await Z(c,`SELECT table, name FROM system.columns WHERE database = '${r.replace(/'/g,"''")}' AND name LIKE '%${t.replace(/'/g,"''")}%'`)).forEach(l=>a.push({type:"column",name:l.name,table:l.table,column:l.name}))),s.searchData){const i=await Z(c,`SELECT table, name FROM system.columns WHERE database = '${r.replace(/'/g,"''")}' AND type LIKE '%String%'`),u=s.caseSensitive?"LIKE":"ILIKE";for(const l of i)try{(await Z(c,`SELECT ${C(l.name)} AS v FROM ${C(r)}.${C(l.table)} WHERE ${C(l.name)} ${u} '%${t.replace(/'/g,"''")}%' LIMIT 50`)).forEach(f=>o.push({table:l.table,column:l.name,value:String(f.v??"").slice(0,200)}))}catch{}}return{objects:a,rows:o}},async listSessions(e){try{return(await Z(q(e),`SELECT query_id AS id, user, address AS host, current_database AS db,
+       WHERE database = '${db.replace(/'/g, "''")}' AND table = '${table.replace(/'/g, "''")}'
+       ORDER BY position`
+    );
+    return rows.map((r) => ({
+      name: r.name,
+      type: chType(r.type),
+      nullable: /^Nullable\(/.test(r.type),
+      pk: !!r.is_in_primary_key,
+      comment: r.comment ?? "",
+      defaultValue: r.default_expression || null
+    }));
+  },
+  async getTableIndexes(name, db, table) {
+    var _a;
+    const rows = await queryRows(
+      getClient$3(name),
+      `SELECT name, type_full, expr FROM system.data_skipping_indices
+       WHERE database = '${db.replace(/'/g, "''")}' AND table = '${table.replace(/'/g, "''")}'`
+    );
+    const out = rows.map((r) => ({
+      name: r.name,
+      type: r.type_full ?? "",
+      method: r.type_full ?? "",
+      columns: [r.expr ?? ""],
+      unique: false,
+      comment: ""
+    }));
+    const pkRows = await queryRows(
+      getClient$3(name),
+      `SELECT primary_key FROM system.tables WHERE database = '${db.replace(/'/g, "''")}' AND name = '${table.replace(/'/g, "''")}'`
+    );
+    const pk = (_a = pkRows[0]) == null ? void 0 : _a.primary_key;
+    if (pk) {
+      out.unshift({
+        name: "PRIMARY",
+        type: "MergeTree PK",
+        method: "BTREE",
+        columns: String(pk).split(",").map((c) => c.trim()),
+        unique: false,
+        comment: "主键（排序键）"
+      });
+    }
+    return out;
+  },
+  async getTableForeignKeys() {
+    return [];
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    var _a;
+    const c = getClient$3(name);
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const cnt = await queryRows(c, `SELECT count(*) AS c FROM ${bt(db)}.${bt(table)}`);
+    const total = Number(((_a = cnt[0]) == null ? void 0 : _a.c) ?? 0);
+    const data = await queryRows(c, `SELECT * FROM ${bt(db)}.${bt(table)} LIMIT ${pageSize} OFFSET ${offset}`);
+    return { rows: data.map(serializeRow), total };
+  },
+  async getAllTableData(name, db, table) {
+    const data = await queryRows(getClient$3(name), `SELECT * FROM ${bt(db)}.${bt(table)}`);
+    return data.map(serializeRow);
+  },
+  async execute(name, sql2, db) {
+    const c = getClient$3(name);
+    try {
+      const trimmed = sql2.trim().replace(/;$/, "");
+      const isSelect = /^\s*(SELECT|SHOW|DESC|DESCRIBE|EXPLAIN|WITH)/i.test(trimmed);
+      if (isSelect) {
+        const rs = await c.query({ query: trimmed, format: "JSON" });
+        const j = await rs.json();
+        const cols = (j.meta ?? []).map((m) => m.name);
+        return { rows: (j.data ?? []).map(serializeRow), columns: cols };
+      } else {
+        await c.command({ query: trimmed });
+        return { affectedRows: 0 };
+      }
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sql2) {
+    var _a;
+    const stmts = splitSQLStatements(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    for (const stmt of stmts) {
+      const r = await this.execute(name, stmt);
+      if (r.error) {
+        results.push({ sql: stmt, ok: false, error: r.error });
+        totalFail++;
+      } else {
+        results.push({ sql: stmt, ok: true, rowCount: (_a = r.rows) == null ? void 0 : _a.length, affectedRows: r.affectedRows });
+        totalOk++;
+      }
+    }
+    return { results, totalOk, totalFail };
+  },
+  async getCreateTableDDL(name, db, table) {
+    var _a;
+    const r = await queryRows(getClient$3(name), `SHOW CREATE TABLE ${bt(db)}.${bt(table)}`);
+    return String(((_a = r[0]) == null ? void 0 : _a.statement) ?? "");
+  },
+  async createDatabase(name, db) {
+    try {
+      await getClient$3(name).command({ query: `CREATE DATABASE IF NOT EXISTS ${bt(db)}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      await getClient$3(name).command({ query: `DROP DATABASE ${bt(db)}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      await getClient$3(name).command({ query: `DROP TABLE ${bt(db)}.${bt(table)}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      await getClient$3(name).command({ query: `TRUNCATE TABLE ${bt(db)}.${bt(table)}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dumpDatabase(name, db, options = {}) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options };
+    const lines = [];
+    lines.push(`-- Navicat 数据库导出`);
+    lines.push(`-- Source: ${db} (ClickHouse)`);
+    lines.push(`-- Generated: ${(/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19)}`);
+    lines.push("");
+    const tables = await this.listTables(name, db);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) lines.push(`DROP TABLE IF EXISTS ${bt(db)}.${bt(t.name)};`);
+      if (opts.includeStructure) lines.push(await this.getCreateTableDDL(name, db, t.name) + ";");
+      if (opts.includeData) {
+        const rows = await this.getAllTableData(name, db, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500);
+            const values = chunk.map((r) => "(" + cols.map((c) => escapeSqlValue(r[c])).join(",") + ")").join(",\n");
+            lines.push(`INSERT INTO ${bt(db)}.${bt(t.name)} (${cols.map(bt).join(",")}) VALUES
+${values};`);
+          }
+        }
+      }
+      lines.push("");
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      await getClient$3(name).insert({
+        table: `${db}.${table}`,
+        values: rows,
+        format: "JSONEachRow"
+      });
+      return { ok: true, affectedRows: rows.length };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async updateRow(name, db, table, pkCols, pkVals, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkCols.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键" };
+    try {
+      const setCols = Object.keys(changes);
+      const set = setCols.map((c) => `${bt(c)} = ${escapeSqlValue(changes[c])}`).join(", ");
+      const where = pkCols.map((c) => `${bt(c)} = ${escapeSqlValue(pkVals[c])}`).join(" AND ");
+      await getClient$3(name).command({
+        query: `ALTER TABLE ${bt(db)}.${bt(table)} UPDATE ${set} WHERE ${where}`
+      });
+      return { ok: true, affectedRows: 1 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async deleteRows(name, db, table, pkCols, pkValsList) {
+    if (pkValsList.length === 0) return { ok: true, affectedRows: 0 };
+    if (pkCols.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键" };
+    try {
+      let total = 0;
+      for (const pkv of pkValsList) {
+        const where = pkCols.map((c) => `${bt(c)} = ${escapeSqlValue(pkv[c])}`).join(" AND ");
+        await getClient$3(name).command({
+          query: `ALTER TABLE ${bt(db)}.${bt(table)} DELETE WHERE ${where}`
+        });
+        total += 1;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async insertRow(name, db, table, row) {
+    try {
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      await getClient$3(name).insert({
+        table: `${db}.${table}`,
+        values: [Object.fromEntries(cols.map((c) => [c, row[c]]))],
+        format: "JSONEachRow"
+      });
+      return { ok: true, affectedRows: 1 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async alterDatabase() {
+    return { ok: false, error: "ClickHouse 不支持 ALTER DATABASE 修改字符集" };
+  },
+  async duplicateTable(name, db, src, dst, includeData) {
+    try {
+      const c = getClient$3(name);
+      await c.command({ query: `CREATE TABLE ${bt(db)}.${bt(dst)} AS ${bt(db)}.${bt(src)}` });
+      if (includeData) {
+        await c.command({ query: `INSERT INTO ${bt(db)}.${bt(dst)} SELECT * FROM ${bt(db)}.${bt(src)}` });
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      await getClient$3(name).command({ query: `RENAME TABLE ${bt(db)}.${bt(oldName)} TO ${bt(db)}.${bt(newName)}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    try {
+      const fqn2 = `${bt(db)}.${bt(table)}`;
+      const stmt = op === "optimize" ? `OPTIMIZE TABLE ${fqn2} FINAL` : op === "analyze" ? `OPTIMIZE TABLE ${fqn2} DEDUPLICATE` : `CHECK TABLE ${fqn2}`;
+      await getClient$3(name).command({ query: stmt });
+      return { ok: true, output: `${op} 完成` };
+    } catch (e) {
+      return { ok: false, output: "", error: e == null ? void 0 : e.message };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options = {}) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options };
+    const objects = [];
+    const rows = [];
+    const c = getClient$3(name);
+    if (opts.searchObjectNames) {
+      const t = await queryRows(
+        c,
+        `SELECT name FROM system.tables WHERE database = '${db.replace(/'/g, "''")}' AND name LIKE '%${keyword.replace(/'/g, "''")}%'`
+      );
+      t.forEach((r) => objects.push({ type: "table", name: r.name, table: r.name }));
+      const cols = await queryRows(
+        c,
+        `SELECT table, name FROM system.columns WHERE database = '${db.replace(/'/g, "''")}' AND name LIKE '%${keyword.replace(/'/g, "''")}%'`
+      );
+      cols.forEach((r) => objects.push({ type: "column", name: r.name, table: r.table, column: r.name }));
+    }
+    if (opts.searchData) {
+      const cols = await queryRows(
+        c,
+        `SELECT table, name FROM system.columns WHERE database = '${db.replace(/'/g, "''")}' AND type LIKE '%String%'`
+      );
+      const op = opts.caseSensitive ? "LIKE" : "ILIKE";
+      for (const co of cols) {
+        try {
+          const r = await queryRows(
+            c,
+            `SELECT ${bt(co.name)} AS v FROM ${bt(db)}.${bt(co.table)} WHERE ${bt(co.name)} ${op} '%${keyword.replace(/'/g, "''")}%' LIMIT 50`
+          );
+          r.forEach((row) => rows.push({ table: co.table, column: co.name, value: String(row.v ?? "").slice(0, 200) }));
+        } catch {
+        }
+      }
+    }
+    return { objects, rows };
+  },
+  // ===== 监控：会话 =====
+  async listSessions(name) {
+    try {
+      const rows = await queryRows(
+        getClient$3(name),
+        `SELECT query_id AS id, user, address AS host, current_database AS db,
                 'query' AS command, query_kind AS state,
                 elapsed AS durationSec, query AS sql
          FROM system.processes
-         ORDER BY elapsed DESC`)).map(t=>({id:String(t.id??""),user:String(t.user??""),host:String(t.host??""),db:String(t.db??""),command:String(t.command??""),state:String(t.state??""),durationSec:Number(t.durationSec??0),sql:String(t.sql??"")}))}catch{return[]}},async killSession(e,r){try{const t=String(r).replace(/'/g,"\\'");return await q(e).command({query:`KILL QUERY WHERE query_id = '${t}' SYNC`}),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async serverStats(e){const r=[],t=[];try{const n=await Z(q(e),"SELECT name, value FROM system.settings ORDER BY name");for(const s of n)r.push({name:String(s.name??""),value:String(s.value??""),group:"Settings"})}catch{}try{const n=await Z(q(e),"SELECT metric AS name, value FROM system.metrics ORDER BY metric");for(const a of n)t.push({name:String(a.name??""),value:String(a.value??""),group:"Metrics"});const s=await Z(q(e),"SELECT event AS name, value FROM system.events ORDER BY event");for(const a of s)t.push({name:String(a.name??""),value:String(a.value??""),group:"Events"})}catch{}return{variables:r,status:t}},async listUsers(e){try{return(await Z(q(e),"SELECT name, auth_type FROM system.users ORDER BY name")).map(t=>({user:String(t.name??""),plugin:String(t.auth_type??""),locked:!1,superuser:!1}))}catch{return[]}},async createUser(e,r){try{const t=q(e),n=C(r.user),s=r.password?` IDENTIFIED WITH plaintext_password BY '${r.password.replace(/'/g,"\\'")}'`:"";return await t.command({query:`CREATE USER ${n}${s}`}),r.superuser?await t.command({query:`GRANT ALL ON *.* TO ${n} WITH GRANT OPTION`}):r.defaultDb&&await t.command({query:`GRANT SELECT, INSERT, ALTER ON ${C(r.defaultDb)}.* TO ${n}`}),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropUser(e,r){try{return await q(e).command({query:`DROP USER ${C(r)}`}),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async setUserPassword(e,r,t){try{const n=C(r);return await q(e).command({query:`ALTER USER ${n} IDENTIFIED WITH plaintext_password BY '${t.replace(/'/g,"\\'")}'`}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserLocked(){return{ok:!1,error:"ClickHouse 不支持账号锁定，请改密或撤权"}},async listUserGrants(e,r){try{return(await Z(q(e),`SELECT access_type, database, table FROM system.grants WHERE user_name = '${r.replace(/'/g,"''")}'`)).map(n=>{const s=n.table?`${n.database}.${n.table}`:n.database?`${n.database}.*`:"*.*";return`${n.access_type??""} ON ${s}`})}catch{return[]}},async grantPrivileges(e,r){try{const t=r.privileges==="ALL"?"ALL":r.privileges.map(a=>a.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=r.table?`${C(r.db||"default")}.${C(r.table)}`:r.db?`${C(r.db)}.*`:"*.*",s=r.withGrantOption?" WITH GRANT OPTION":"";return await q(e).command({query:`GRANT ${t} ON ${n} TO ${C(r.user)}${s}`}),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=r.privileges==="ALL"?"ALL":r.privileges.map(s=>s.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=r.table?`${C(r.db||"default")}.${C(r.table)}`:r.db?`${C(r.db)}.*`:"*.*";return await q(e).command({query:`REVOKE ${t} ON ${n} FROM ${C(r.user)}`}),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}}};async function fs(){for(const[e,r]of Xe.entries()){try{await r.close()}catch{}Xe.delete(e)}}let er=null;function ps(){return er||(er=require("cassandra-driver")),er}const Ze=new Map;function W(e){const r=Ze.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function kr(e){const{Client:r,auth:t}=ps(),n=$e(e.ssl,e.host);return new r({contactPoints:[e.host],protocolOptions:{port:e.port||9042},localDataCenter:"datacenter1",credentials:e.user?{username:e.user,password:e.password}:void 0,authProvider:e.user?new t.PlainTextAuthProvider(e.user,e.password):void 0,keyspace:e.database||void 0,socketOptions:{connectTimeout:5e3,readTimeout:12e3},sslOptions:n?{ca:n.ca,cert:n.cert,key:n.key,rejectUnauthorized:n.rejectUnauthorized,servername:n.servername}:void 0})}function L(e){return'"'+e.replace(/"/g,'""')+'"'}async function ie(e,r,t=[]){return(await e.execute(r,t,{prepare:!1})).rows??[]}const ms={type:"Cassandra",async test(e){const r=kr(e);try{return await r.connect(),await r.execute("SELECT release_version FROM system.local"),await r.shutdown(),{ok:!0}}catch(t){try{await r.shutdown()}catch{}return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){if(Ze.has(e.name))return{ok:!0};try{const r=kr({...e,database:void 0});return await r.connect(),Ze.set(e.name,r),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=Ze.get(e);if(r){try{await r.shutdown()}catch{}Ze.delete(e)}},async listDatabases(e){return(await ie(W(e),"SELECT keyspace_name FROM system_schema.keyspaces")).map(t=>t.keyspace_name).filter(t=>!t.startsWith("system"))},async listTables(e,r){return(await ie(W(e),"SELECT table_name, comment FROM system_schema.tables WHERE keyspace_name = ?",[r])).map(n=>({name:n.table_name,rows:0,engine:"Cassandra",comment:n.comment??""}))},async listViews(e,r){try{return(await ie(W(e),"SELECT view_name FROM system_schema.views WHERE keyspace_name = ?",[r])).map(n=>n.view_name)}catch{return[]}},async listFunctions(e,r){return{functions:(await ie(W(e),"SELECT function_name FROM system_schema.functions WHERE keyspace_name = ?",[r]).catch(()=>[])).map(n=>n.function_name),procedures:[]}},async getTableColumns(e,r,t){const n=await ie(W(e),`SELECT column_name, type, kind, position FROM system_schema.columns
-       WHERE keyspace_name = ? AND table_name = ?`,[r,t]);return n.sort((s,a)=>(s.position??0)-(a.position??0)),n.map(s=>({name:s.column_name,type:s.type,nullable:s.kind!=="partition_key",pk:s.kind==="partition_key"||s.kind==="clustering",comment:s.kind==="partition_key"?"分区键":s.kind==="clustering"?"聚簇键":"",defaultValue:null}))},async getTableIndexes(e,r,t){var o;const s=(await this.getTableColumns(e,r,t)).filter(c=>c.pk).map(c=>c.name),a=[];s.length>0&&a.push({name:"PRIMARY",type:"BTREE",method:"BTREE",columns:s,unique:!0,comment:"主键（partition+clustering）"});try{const c=await ie(W(e),`SELECT index_name, kind, options FROM system_schema.indexes
-         WHERE keyspace_name = ? AND table_name = ?`,[r,t]);for(const i of c){const u=((o=i.options)==null?void 0:o.target)??"";a.push({name:i.index_name,type:i.kind??"COMPOSITES",method:i.kind??"COMPOSITES",columns:u?[u]:[],unique:!1,comment:""})}}catch{}return a},async getTableForeignKeys(){return[]},async getTableData(e,r,t,n,s){var l;const a=W(e),o=Math.max(0,(n-1)*s);let c=0;try{const E=await ie(a,`SELECT count(*) AS c FROM ${L(r)}.${L(t)}`);c=Number(((l=E[0])==null?void 0:l.c)??0)}catch{c=-1}const u=(await ie(a,`SELECT * FROM ${L(r)}.${L(t)} LIMIT ${o+s}`)).slice(o,o+s);return{rows:u.map(V),total:c<0?u.length+o:c}},async getAllTableData(e,r,t){return(await ie(W(e),`SELECT * FROM ${L(r)}.${L(t)}`)).map(V)},async execute(e,r,t){const n=W(e);try{if(t)try{await n.execute(`USE ${L(t)}`)}catch{}const s=r.trim().replace(/;$/,""),a=await n.execute(s);if(a.rows&&Array.isArray(a.rows)&&a.rows.length>=0){const o=(a.columns??[]).map(c=>c.name);return{rows:a.rows.map(V),columns:o}}return{affectedRows:0}}catch(s){return{error:(s==null?void 0:s.message)??String(s)}}},async executeScript(e,r,t){var c;const n=ge(r),s=[];let a=0,o=0;for(const i of n){const u=await this.execute(e,i,t);u.error?(s.push({sql:i,ok:!1,error:u.error}),o++):(s.push({sql:i,ok:!0,rowCount:(c=u.rows)==null?void 0:c.length,affectedRows:u.affectedRows}),a++)}return{results:s,totalOk:a,totalFail:o}},async getCreateTableDDL(e,r,t){const n=await this.getTableColumns(e,r,t),s=n.filter(i=>i.comment==="分区键").map(i=>i.name),a=n.filter(i=>i.comment==="聚簇键").map(i=>i.name),o=n.map(i=>`  ${L(i.name)} ${i.type}`),c=s.length>0?`
-  PRIMARY KEY ((${s.map(L).join(", ")})${a.length?", "+a.map(L).join(", "):""})`:"";return`CREATE TABLE ${L(r)}.${L(t)} (
-${o.join(`,
-`)}${c?","+c:""}
-)`},async createDatabase(e,r){try{return await W(e).execute(`CREATE KEYSPACE IF NOT EXISTS ${L(r)} WITH replication = {'class':'SimpleStrategy','replication_factor':1}`),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropDatabase(e,r){try{return await W(e).execute(`DROP KEYSPACE ${L(r)}`),{ok:!0}}catch(t){return{ok:!1,error:t==null?void 0:t.message}}},async dropTable(e,r,t){try{return await W(e).execute(`DROP TABLE ${L(r)}.${L(t)}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async truncateTable(e,r,t){try{return await W(e).execute(`TRUNCATE ${L(r)}.${L(t)}`),{ok:!0}}catch(n){return{ok:!1,error:n==null?void 0:n.message}}},async dumpDatabase(e,r,t={}){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t},s=[];s.push(`-- Cassandra Keyspace: ${r}`);const a=await this.listTables(e,r);for(const o of a){if(s.push(`-- ----- Table: ${o.name} -----`),n.addDropTable&&s.push(`DROP TABLE IF EXISTS ${L(r)}.${L(o.name)};`),n.includeStructure&&s.push(await this.getCreateTableDDL(e,r,o.name)+";"),n.includeData){const c=await this.getAllTableData(e,r,o.name);if(c.length>0){const i=Object.keys(c[0]);for(const u of c){const l=i.map(E=>Re(u[E])).join(",");s.push(`INSERT INTO ${L(r)}.${L(o.name)} (${i.map(L).join(",")}) VALUES (${l});`)}}}s.push("")}return s.join(`
-`)},async bulkInsert(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};const a=W(e);try{let o=0;const c="("+n.map(()=>"?").join(",")+")",i=`INSERT INTO ${L(r)}.${L(t)} (${n.map(L).join(",")}) VALUES ${c}`;for(const u of s)await a.execute(i,n.map(l=>u[l]??null),{prepare:!0}),o++;return{ok:!0,affectedRows:o}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键"};try{const o=Object.keys(a),c=o.map(u=>`${L(u)} = ?`).join(", "),i=n.map(u=>`${L(u)} = ?`).join(" AND ");return await W(e).execute(`UPDATE ${L(r)}.${L(t)} SET ${c} WHERE ${i}`,[...o.map(u=>a[u]),...n.map(u=>s[u])],{prepare:!0}),{ok:!0,affectedRows:1}}catch(o){return{ok:!1,affectedRows:0,error:o==null?void 0:o.message}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};try{let a=0;const o=n.map(i=>`${L(i)} = ?`).join(" AND "),c=`DELETE FROM ${L(r)}.${L(t)} WHERE ${o}`;for(const i of s)await W(e).execute(c,n.map(u=>i[u]),{prepare:!0}),a++;return{ok:!0,affectedRows:a}}catch(a){return{ok:!1,affectedRows:0,error:a==null?void 0:a.message}}},async insertRow(e,r,t,n){try{const s=Object.keys(n).filter(o=>n[o]!==void 0);if(s.length===0)return{ok:!1,affectedRows:0,error:"没有要插入的字段"};const a=s.map(()=>"?").join(",");return await W(e).execute(`INSERT INTO ${L(r)}.${L(t)} (${s.map(L).join(",")}) VALUES (${a})`,s.map(o=>n[o]),{prepare:!0}),{ok:!0,affectedRows:1}}catch(s){return{ok:!1,affectedRows:0,error:s==null?void 0:s.message}}},async alterDatabase(){return{ok:!1,error:"Cassandra 不支持以这种方式修改 keyspace"}},async duplicateTable(e,r,t,n,s){try{const a=(await this.getCreateTableDDL(e,r,t)).replace(new RegExp(`CREATE TABLE ${L(r)}\\.${L(t)}`),`CREATE TABLE ${L(r)}.${L(n)}`);if(await W(e).execute(a),s){const o=await this.getAllTableData(e,r,t);if(o.length>0){const c=Object.keys(o[0]);await this.bulkInsert(e,r,n,c,o,"append")}}return{ok:!0}}catch(a){return{ok:!1,error:a==null?void 0:a.message}}},async renameTable(){return{ok:!1,error:"Cassandra 不支持表重命名（需要重建）"}},async maintainTable(){return{ok:!0,output:"Cassandra 维护操作 (compact / repair) 需要 nodetool，控制台未集成"}},async searchInDatabase(e,r,t,n={}){const s={searchObjectNames:!0,caseSensitive:!1,...n},a=[],o=[];if(s.searchObjectNames){const c=await ie(W(e),"SELECT table_name FROM system_schema.tables WHERE keyspace_name = ?",[r]),i=s.caseSensitive?t:t.toLowerCase();c.filter(l=>(s.caseSensitive?l.table_name:l.table_name.toLowerCase()).includes(i)).forEach(l=>a.push({type:"table",name:l.table_name,table:l.table_name})),(await ie(W(e),"SELECT table_name, column_name FROM system_schema.columns WHERE keyspace_name = ?",[r])).filter(l=>(s.caseSensitive?l.column_name:l.column_name.toLowerCase()).includes(i)).forEach(l=>a.push({type:"column",name:l.column_name,table:l.table_name,column:l.column_name}))}return{objects:a,rows:o}},async listSessions(e){try{return(await ie(W(e),"SELECT address, port, hostname, username, connection_stage FROM system_views.clients")).map((t,n)=>({id:`${t.address}:${t.port??n}`,user:t.username??"",host:t.hostname??t.address??"",state:t.connection_stage??"",durationSec:0,sql:""}))}catch{return[]}},async killSession(){return{ok:!1,error:"Cassandra 不支持运行时杀会话；客户端断连或服务端 disconnect 处理"}},async serverStats(e){const r=[],t=[];try{const n=await ie(W(e),"SELECT * FROM system_views.settings");for(const s of n){const a=s;r.push({name:String(a.name??""),value:String(a.value??""),group:"Settings"})}}catch{}try{const s=(await ie(W(e),"SELECT cluster_name, listen_address, broadcast_address, native_transport_port, release_version FROM system.local"))[0]??{};for(const a of Object.keys(s))t.push({name:a,value:String(s[a]??""),group:"Local"})}catch{}return{variables:r,status:t}},async listUsers(e){try{return(await ie(W(e),"SELECT role, can_login, is_superuser FROM system_auth.roles")).map(t=>({user:String(t.role??""),plugin:t.can_login?"LOGIN":"NOLOGIN",locked:!t.can_login,superuser:!!t.is_superuser}))}catch{return[]}},async createUser(e,r){try{const t=L(r.user),n=r.password??r.user,s=r.superuser?" SUPERUSER":"";return await W(e).execute(`CREATE ROLE IF NOT EXISTS ${t} WITH PASSWORD = '${n.replace(/'/g,"''")}' AND LOGIN = true${s}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropUser(e,r){try{return await W(e).execute(`DROP ROLE IF EXISTS ${L(r)}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async setUserPassword(e,r,t){try{return await W(e).execute(`ALTER ROLE ${L(r)} WITH PASSWORD = '${t.replace(/'/g,"''")}'`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserLocked(e,r,t){try{return await W(e).execute(`ALTER ROLE ${L(r)} WITH LOGIN = ${t?"false":"true"}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listUserGrants(e,r){try{return(await ie(W(e),`LIST ALL PERMISSIONS OF ${L(r)}`)).map(n=>`${n.permission??""} ON ${n.resource??""}`)}catch{return[]}},async grantPrivileges(e,r){try{const t=r.privileges==="ALL"?"ALL PERMISSIONS":r.privileges.map(s=>s.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=r.table?`TABLE ${L(r.db||"system")}.${L(r.table)}`:r.db?`KEYSPACE ${L(r.db)}`:"ALL KEYSPACES";return await W(e).execute(`GRANT ${t} ON ${n} TO ${L(r.user)}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=r.privileges==="ALL"?"ALL PERMISSIONS":r.privileges.map(s=>s.toUpperCase().replace(/[^A-Z _,]/g,"")).join(", ");if(!t)throw new Error("权限列表为空");const n=r.table?`TABLE ${L(r.db||"system")}.${L(r.table)}`:r.db?`KEYSPACE ${L(r.db)}`:"ALL KEYSPACES";return await W(e).execute(`REVOKE ${t} ON ${n} FROM ${L(r.user)}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}}};async function ds(){for(const[e,r]of Ze.entries()){try{await r.shutdown()}catch{}Ze.delete(e)}}let tr=null;function Ss(){return tr||(tr=require("@elastic/elasticsearch")),tr}const et=new Map,De=new Map,an=["default","system"],As=e=>e==="system"||e==="_system";function Ts(e){const r=et.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function H(e){return Ts(e).client}function ys(e){var c,i,u,l;const r=!!((c=e.ssl)!=null&&c.enabled||(i=e.http)!=null&&i.https),t=e.port||9200,n=r?"https":"http",s=((u=e.http)==null?void 0:u.pathPrefix)??"",o={node:`${n}://${e.host}:${t}${s}`,requestTimeout:3e4,sniffOnStart:!1,headers:{...((l=e.http)==null?void 0:l.headers)??{}}};if(e.user?o.auth={username:e.user,password:e.password??""}:e.password&&(o.auth={apiKey:e.password}),r){const E={};e.ssl?(typeof e.ssl.ca=="string"&&e.ssl.ca.trim()&&(E.ca=/-----BEGIN/.test(e.ssl.ca)?e.ssl.ca:void 0),typeof e.ssl.cert=="string"&&e.ssl.cert.trim()&&(E.cert=/-----BEGIN/.test(e.ssl.cert)?e.ssl.cert:void 0),typeof e.ssl.key=="string"&&e.ssl.key.trim()&&(E.key=/-----BEGIN/.test(e.ssl.key)?e.ssl.key:void 0),E.rejectUnauthorized=e.ssl.rejectUnauthorized!==!1,e.ssl.servername&&(E.servername=e.ssl.servername)):E.rejectUnauthorized=!0,o.tls=E}return o}function Ur(e){const{Client:r}=Ss();return new r(ys(e))}function hs(e){const r=e.trim();if(!r)return null;const t=r.split(/\r?\n/);if(t.length===0)return null;const n=/^(GET|POST|PUT|DELETE|HEAD|PATCH)\s+(\/[^\s]*)\s*$/i.exec(t[0]);if(!n)return null;const s=n[1].toUpperCase(),a=n[2],o=t.slice(1).join(`
-`).trim();let c;if(o)try{c=JSON.parse(o)}catch(i){throw new Error(`REST body 不是合法 JSON: ${(i==null?void 0:i.message)??i}`)}return{method:s,path:a,body:c}}function Rs(e){return/^\s*(SELECT|SHOW\s+TABLES|SHOW\s+COLUMNS|SHOW\s+FUNCTIONS|DESCRIBE|DESC)\b/i.test(e)}function Ns(e){const r=e.trim();return r.startsWith("{")||r.startsWith("[")}function ws(e){const r=[],t=e.split(/\r?\n/);let n=[];const s=()=>{const a=n.join(`
-`).trim();a&&r.push(a),n=[]};for(const a of t){if(/^\s*$/.test(a)&&n.length>0){s();continue}/^(GET|POST|PUT|DELETE|HEAD|PATCH)\s+\//i.test(a)&&n.length>0&&s(),n.push(a)}return s(),r}function wt(e){const r={};r._id=(e==null?void 0:e._id)??null,r._index=(e==null?void 0:e._index)??null,r._score=(e==null?void 0:e._score)??null;const t=(e==null?void 0:e._source)??{};if(t&&typeof t=="object")for(const[n,s]of Object.entries(t))n==="_id"||n==="_index"||n==="_score"||(r[n]=on(s));return r}function on(e){if(e==null)return null;if(Buffer.isBuffer(e))return`0x${e.toString("hex").toUpperCase()}`;if(e instanceof Date)return e.toISOString();if(typeof e=="bigint")return e.toString();if(Array.isArray(e)||typeof e=="object"&&e!==null)try{return JSON.stringify(e)}catch{return String(e)}return e}function je(e,r=""){const t=[];if(!e||typeof e!="object")return t;for(const[n,s]of Object.entries(e)){const a=r?`${r}.${n}`:n,o=s;o!=null&&o.properties?t.push(...je(o.properties,a)):o!=null&&o.fields?(t.push({name:a,type:o.type||"object",nullable:!0}),t.push(...je(o.fields,a))):t.push({name:a,type:(o==null?void 0:o.type)||"object",nullable:!0})}return t}function fr(e,r){if(e==null||typeof e!="string")return e;const t=e.trim();if(t==="")return null;if(r){const n=r.toLowerCase();if(["integer","long","short","byte","unsigned_long"].includes(n)){const s=Number(t);return Number.isFinite(s)?s:e}if(["float","double","half_float","scaled_float"].includes(n)){const s=Number(t);return Number.isFinite(s)?s:e}if(n==="boolean")return/^(true|1|yes)$/i.test(t)?!0:/^(false|0|no)$/i.test(t)?!1:e;if(n==="date"){const s=new Date(t);return Number.isNaN(s.getTime())?t:s.toISOString()}}if(/^(true|false)$/i.test(t))return t.toLowerCase()==="true";if(/^-?\d+$/.test(t)){const n=Number(t);if(Number.isFinite(n))return n}if(/^-?\d+\.\d+$/.test(t)){const n=Number(t);if(Number.isFinite(n))return n}if(t.startsWith("{")||t.startsWith("["))try{return JSON.parse(t)}catch{}return e}function gs(e,r){const t={};for(const[n,s]of Object.entries(e))n==="_id"||n==="_index"||n==="_score"||(t[n]=fr(s,r==null?void 0:r[n]));return t}function Br(e,r){const t=e.startsWith(".");return As(r)?t:!t}const Dt={type:"Elasticsearch",async test(e){let r=null;try{return r=Ur(e),await r.ping(),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}finally{if(r)try{await r.close()}catch{}}},async open(e){if(et.has(e.name))return{ok:!0};try{const r=Ur(e);return await r.ping(),et.set(e.name,{client:r,cfg:e}),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=et.get(e);if(r){try{await r.client.close()}catch{}et.delete(e)}for(const[t,n]of Array.from(De.entries()))if(n.connName===e){try{n.abort.abort()}catch{}De.delete(t)}},async listDatabases(e){return[...an]},async listTables(e,r){const t=H(e);try{const n=await t.cat.indices({format:"json",expand_wildcards:"all",bytes:"b",h:"index,docs.count,store.size,health,status,pri,rep,creation.date.string"}),s=Array.isArray(n)?n:(n==null?void 0:n.body)??[],a=[];for(const o of s){const c=String(o.index??"");c&&Br(c,r)&&a.push({name:c,rows:Number(o["docs.count"]??0),engine:`Elasticsearch · ${o.health??"?"}/${o.status??"?"}`,comment:`pri=${o.pri??"?"} rep=${o.rep??"?"} size=${Is(Number(o["store.size"]??0))}`,createdAt:o["creation.date.string"]??void 0})}return a.sort((o,c)=>o.name.localeCompare(c.name))}catch(n){throw new Error(`列出索引失败: ${(n==null?void 0:n.message)??n}`)}},async listViews(e,r){const t=H(e);try{const n=await t.cat.aliases({format:"json",expand_wildcards:"all",h:"alias,index"}),s=Array.isArray(n)?n:(n==null?void 0:n.body)??[],a=new Set;for(const o of s){const c=String(o.alias??""),i=String(o.index??"");c&&i&&Br(i,r)&&a.add(c)}return Array.from(a).sort()}catch{return[]}},async listFunctions(){return{functions:[],procedures:[]}},async listSequences(){return[]},async listMaterializedViews(){return[]},async listSynonyms(){return[]},async listPartitions(e,r,t){const n=H(e);try{const s=await n.cat.shards({index:t,format:"json",bytes:"b",h:"shard,prirep,state,docs,store,node"});return(Array.isArray(s)?s:(s==null?void 0:s.body)??[]).map(o=>({name:`shard-${o.shard}-${o.prirep}`,partitionType:"SHARD",highValue:`${o.prirep==="p"?"主":"副"} @ ${o.node??""}`,rows:Number(o.docs??0),tablespace:o.state}))}catch{return[]}},async listTriggers(){return[]},async setTriggerEnabled(){return{ok:!1,error:"Elasticsearch 不支持触发器"}},async dropTrigger(){return{ok:!1,error:"Elasticsearch 不支持触发器"}},async refreshMaterializedView(){return{ok:!1,error:"Elasticsearch 不支持物化视图"}},async dropMaterializedView(){return{ok:!1,error:"Elasticsearch 不支持物化视图"}},async createSequence(){return{ok:!1,error:"Elasticsearch 不支持序列"}},async dropSequence(){return{ok:!1,error:"Elasticsearch 不支持序列"}},async getTableColumns(e,r,t){var s,a;const n=H(e);try{const o=await n.indices.getMapping({index:t}),c=(o==null?void 0:o.body)??o,i=Object.keys(c)[0],u=((a=(s=c==null?void 0:c[i])==null?void 0:s.mappings)==null?void 0:a.properties)??{},l=je(u),E=[{name:"_id",type:"keyword",nullable:!1,pk:!0,comment:"文档主键（_id 元字段）"},{name:"_index",type:"keyword",nullable:!1,pk:!1,comment:"索引名（元字段，只读）"},{name:"_score",type:"float",nullable:!0,pk:!1,comment:"检索得分（只读）"}];for(const f of l)E.push({name:f.name,type:f.type,nullable:!0,pk:!1,comment:f.name.includes(".")?"嵌套字段":""});return E}catch(o){throw new Error(`读取 mapping 失败: ${(o==null?void 0:o.message)??o}`)}},async getTableIndexes(e,r,t){var s,a;const n=H(e);try{const o=[];o.push({name:"_id",type:"BTREE",method:"BTREE",columns:["_id"],unique:!0,comment:"Elasticsearch 主键（_id）"});const c=await n.indices.getMapping({index:t}),i=(c==null?void 0:c.body)??c,u=Object.keys(i)[0],l=((a=(s=i==null?void 0:i[u])==null?void 0:s.mappings)==null?void 0:a.properties)??{},E=je(l);for(const f of E){const p=f.type.toLowerCase();let m="INVERTED";(p==="keyword"||p==="numeric"||p==="long"||p==="integer"||p==="date")&&(m="BTREE"),p==="text"&&(m="INVERTED"),(p==="geo_point"||p==="geo_shape")&&(m="GEO"),(p==="dense_vector"||p==="sparse_vector")&&(m="VECTOR"),o.push({name:`idx_${f.name.replace(/\./g,"_")}`,type:m,method:m,columns:[f.name],unique:!1,comment:`field type=${f.type}`})}return o}catch{return[]}},async getTableForeignKeys(){return[]},async getTableData(e,r,t,n,s){var i,u,l,E;const a=H(e),o=Math.max(0,(n-1)*s),c=Math.min(o,1e4-s);if(o>1e4-s)return await Os(a,t,o,s);try{const f=await a.search({index:t,from:c,size:s,track_total_hits:!0,sort:[{_doc:"asc"}]}),p=(f==null?void 0:f.body)??f,m=typeof((i=p.hits)==null?void 0:i.total)=="number"?p.hits.total:((l=(u=p.hits)==null?void 0:u.total)==null?void 0:l.value)??0;return{rows:(((E=p.hits)==null?void 0:E.hits)??[]).map(wt),total:m}}catch(f){throw new Error(`检索失败: ${(f==null?void 0:f.message)??f}`)}},async getAllTableData(e,r,t){const n=H(e);return await Pr(n,t,5e3)},async execute(e,r,t){return await nr(e,r,t)},async executeScript(e,r,t){var c;const n=ws(r),s=[];let a=0,o=0;for(const i of n)try{const u=await nr(e,i,t);u.error?(s.push({sql:i,ok:!1,error:u.error}),o++):(s.push({sql:i,ok:!0,rowCount:((c=u.rows)==null?void 0:c.length)??0,affectedRows:u.affectedRows}),a++)}catch(u){s.push({sql:i,ok:!1,error:(u==null?void 0:u.message)??String(u)}),o++}return{results:s,totalOk:a,totalFail:o}},async executeCancellable(e,r,t,n){const s=new AbortController;De.set(n,{connName:e,abort:s});try{return await nr(e,r,t,s.signal)}finally{De.delete(n)}},async cancelQuery(e,r){const t=De.get(r);if(!t)return{ok:!1,error:"查询已结束或不存在"};try{if(t.abort.abort(),t.taskId)try{await H(e).tasks.cancel({task_id:t.taskId})}catch{}return De.delete(r),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async getCreateTableDDL(e,r,t){return await rr(e,t)},async getObjectDDL(e,r,t,n){return t==="TABLE"||t==="VIEW"||t==="MATERIALIZED_VIEW"?await rr(e,n):`// Elasticsearch 不支持对象类型: ${t}`},async createDatabase(e,r){return{ok:!1,error:'Elasticsearch 没有"数据库"概念。请通过 PUT /<index> 或 CREATE TABLE 来创建索引。'}},async dropDatabase(e,r){return{ok:!1,error:'Elasticsearch 没有"数据库"概念，无法删除虚拟分组。请逐个删除索引。'}},async dropTable(e,r,t){try{return await H(e).indices.delete({index:t}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async truncateTable(e,r,t){try{return await H(e).deleteByQuery({index:t,refresh:!0,wait_for_completion:!0,body:{query:{match_all:{}}}}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dumpDatabase(e,r,t){const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t??{}},s=H(e),a=await Dt.listTables(e,r),o=[];o.push("// Navicat Elasticsearch 导出 (REST/NDJSON 风格脚本)"),o.push(`// Bucket: ${r}`),o.push(`// Generated: ${new Date().toISOString()}`),o.push("// 用法: 把 GET/PUT/POST 行直接粘进 Kibana DevTools，或用 curl/_bulk 重放"),o.push("");for(const c of a){if(o.push(`// ===== Index: ${c.name} =====`),n.addDropTable&&(o.push(`DELETE /${c.name}`),o.push("")),n.includeStructure){const i=await rr(e,c.name);o.push(i),o.push("")}if(n.includeData)try{const i=await Pr(s,c.name,5e3);if(i.length>0){o.push(`// ----- Bulk insert (${i.length} docs) -----`),o.push(`POST /${c.name}/_bulk`);for(const u of i){const l=u._id,E={...u};delete E._id,delete E._index,delete E._score;const f=l?{index:{_id:l}}:{index:{}};o.push(JSON.stringify(f)),o.push(JSON.stringify(E))}o.push("")}else o.push(`// (空索引 ${c.name})`),o.push("")}catch(i){o.push(`// 导出数据失败: ${(i==null?void 0:i.message)??i}`),o.push("")}}return o.join(`
-`)},async bulkInsert(e,r,t,n,s,a){var o,c,i,u;if(s.length===0)return{ok:!0,affectedRows:0};try{const l=H(e);a==="replace"&&await l.deleteByQuery({index:t,refresh:!0,body:{query:{match_all:{}}}});let E={};try{const T=await l.indices.getMapping({index:t}),y=(T==null?void 0:T.body)??T,_=((c=(o=y==null?void 0:y[Object.keys(y)[0]])==null?void 0:o.mappings)==null?void 0:c.properties)??{};for(const w of je(_))E[w.name]=w.type}catch{}const f=[];for(const T of s){const y=T._id,_={};for(const w of n)w==="_id"||w==="_index"||w==="_score"||T[w]!==void 0&&(_[w]=fr(T[w],E[w]));a==="update"&&y!=null&&y!==""?(f.push({update:{_index:t,_id:String(y)}}),f.push({doc:_,doc_as_upsert:!0})):y!=null&&y!==""?(f.push({index:{_index:t,_id:String(y)}}),f.push(_)):(f.push({index:{_index:t}}),f.push(_))}const p=await l.bulk({refresh:"wait_for",operations:f}),m=(p==null?void 0:p.body)??p,S=(m==null?void 0:m.items)??[];let d=0,A;for(const T of S){const y=T.index||T.update||T.create||T.delete;y!=null&&y.error?A||(A=`${((i=y.error)==null?void 0:i.type)??"error"}: ${((u=y.error)==null?void 0:u.reason)??""}`):y!=null&&y.result&&d++}return A&&d===0?{ok:!1,affectedRows:0,error:A}:{ok:!0,affectedRows:d}}catch(l){return{ok:!1,affectedRows:0,error:(l==null?void 0:l.message)??String(l)}}},async updateRow(e,r,t,n,s,a){var o,c,i,u,l;if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};try{const E=H(e),f=vr(n,s);if(f==null||f==="")return{ok:!1,affectedRows:0,error:"缺少 _id（主键），无法定位文档"};let p={};try{const T=await E.indices.getMapping({index:t}),y=(T==null?void 0:T.body)??T,_=((c=(o=y==null?void 0:y[Object.keys(y)[0]])==null?void 0:o.mappings)==null?void 0:c.properties)??{};for(const w of je(_))p[w.name]=w.type}catch{}const m={...a};delete m._id,delete m._index,delete m._score;const S=gs(m,p),d=await E.update({index:t,id:String(f),refresh:"wait_for",body:{doc:S}}),A=(d==null?void 0:d.body)??d;return(A==null?void 0:A.result)==="updated"||(A==null?void 0:A.result)==="noop"?{ok:!0,affectedRows:A.result==="updated"?1:0}:{ok:!0,affectedRows:1}}catch(E){const f=((l=(u=(i=E==null?void 0:E.meta)==null?void 0:i.body)==null?void 0:u.error)==null?void 0:l.reason)||(E==null?void 0:E.message)||String(E);return/document_missing/i.test(f)?{ok:!1,affectedRows:0,error:"没有匹配的文档（_id 可能已被删除）"}:{ok:!1,affectedRows:0,error:f}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};try{const a=H(e),o=[];for(const E of s){const f=vr(n,E);f==null||f===""||o.push({delete:{_index:t,_id:String(f)}})}if(o.length===0)return{ok:!1,affectedRows:0,error:"所有行都缺少 _id"};const c=await a.bulk({refresh:"wait_for",operations:o}),i=(c==null?void 0:c.body)??c,u=(i==null?void 0:i.items)??[];let l=0;for(const E of u){const f=E.delete;(f==null?void 0:f.result)==="deleted"&&l++}return{ok:!0,affectedRows:l}}catch(a){return{ok:!1,affectedRows:0,error:(a==null?void 0:a.message)??String(a)}}},async insertRow(e,r,t,n){var s,a;try{const o=H(e);let c={};try{const p=await o.indices.getMapping({index:t}),m=(p==null?void 0:p.body)??p,S=((a=(s=m==null?void 0:m[Object.keys(m)[0]])==null?void 0:s.mappings)==null?void 0:a.properties)??{};for(const d of je(S))c[d.name]=d.type}catch{}const i=n._id,u={};for(const[p,m]of Object.entries(n))p==="_id"||p==="_index"||p==="_score"||m!==void 0&&(u[p]=fr(m,c[p]));const l={index:t,refresh:"wait_for",body:u};i!=null&&i!==""&&(l.id=String(i));const E=await o.index(l),f=(E==null?void 0:E.body)??E;return{ok:!0,affectedRows:1,insertedId:(f==null?void 0:f._id)??null}}catch(o){return{ok:!1,affectedRows:0,error:(o==null?void 0:o.message)??String(o)}}},async alterDatabase(){return{ok:!1,error:"Elasticsearch 没有数据库级字符集/排序规则"}},async duplicateTable(e,r,t,n,s){var a;try{const o=H(e),c=await o.indices.get({index:t}),i=(c==null?void 0:c.body)??c,u=(i==null?void 0:i[t])??(i==null?void 0:i[Object.keys(i)[0]])??{},l=dr(((a=u.settings)==null?void 0:a.index)??u.settings??{}),E=u.mappings??{},f={};return await o.indices.create({index:n,body:{settings:l,mappings:E,aliases:f}}),s&&await o.reindex({refresh:!0,wait_for_completion:!0,body:{source:{index:t},dest:{index:n}}}),{ok:!0}}catch(o){return{ok:!1,error:(o==null?void 0:o.message)??String(o)}}},async renameTable(e,r,t,n){try{const s=H(e),a=await Dt.duplicateTable(e,"",t,n,!0);return a.ok?(await s.indices.delete({index:t}),{ok:!0}):a}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async maintainTable(e,r,t,n){const s=H(e);try{if(n==="analyze"){const a=await s.indices.stats({index:t,metric:"docs,store,indexing,search,merges,refresh,flush"});return{ok:!0,output:JSON.stringify((a==null?void 0:a.body)??a,null,2)}}if(n==="optimize"){const a=await s.indices.forcemerge({index:t,only_expunge_deletes:!1,wait_for_completion:!0});return{ok:!0,output:`forcemerge ok
-${JSON.stringify((a==null?void 0:a.body)??a,null,2)}`}}if(n==="check"){const a=await s.cat.shards({index:t,format:"json"});return{ok:!0,output:JSON.stringify((a==null?void 0:a.body)??a,null,2)}}if(n==="repair"){await s.indices.refresh({index:t});try{await s.indices.putSettings({index:t,body:{"index.blocks.read_only_allow_delete":null}})}catch{}return{ok:!0,output:"refresh + 释放只读锁完成"}}return{ok:!1,output:"",error:"未知操作"}}catch(a){return{ok:!1,output:"",error:(a==null?void 0:a.message)??String(a)}}},async searchInDatabase(e,r,t,n){var c;const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n??{}},a=[],o=[];if(!t)return{objects:a,rows:o};try{const i=H(e),u=await Dt.listTables(e,r);if(s.searchObjectNames)for(const l of u){const E=s.caseSensitive?l.name:l.name.toLowerCase(),f=s.caseSensitive?t:t.toLowerCase();E.includes(f)&&a.push({type:"table",name:l.name,table:l.name})}if(s.searchData)for(const l of u)try{const E=await i.search({index:l.name,size:50,body:{query:{query_string:{query:t,default_operator:"AND"}}}}),f=(E==null?void 0:E.body)??E,p=((c=f==null?void 0:f.hits)==null?void 0:c.hits)??[];for(const m of p){const S=(m==null?void 0:m._source)??{};for(const[d,A]of Object.entries(S)){const T=String(A??""),y=s.caseSensitive?T:T.toLowerCase(),_=s.caseSensitive?t:t.toLowerCase();if(y.includes(_)&&(o.push({table:l.name,column:d,value:T.slice(0,200),pk:{_id:m._id}}),o.length>=500))break}if(o.length>=500)break}if(o.length>=500)break}catch{}}catch{}return{objects:a,rows:o}},async listSessions(e){const r=H(e);try{const t=await r.tasks.list({detailed:!0}),n=(t==null?void 0:t.body)??t,s=[];for(const a of Object.values((n==null?void 0:n.nodes)??{}))for(const[o,c]of Object.entries((a==null?void 0:a.tasks)??{}))s.push({id:o,user:(a==null?void 0:a.name)??"",host:(a==null?void 0:a.host)??"",db:"",command:(c==null?void 0:c.action)??"",state:c!=null&&c.cancellable?"cancellable":"running",durationSec:Math.round(((c==null?void 0:c.running_time_in_nanos)??0)/1e9),sql:(c==null?void 0:c.description)??""});return s}catch{return[]}},async killSession(e,r){const t=H(e);try{return await t.tasks.cancel({task_id:String(r)}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async serverStats(e){var s,a,o,c;const r=H(e),t=[],n=[];try{const i=((s=await r.info())==null?void 0:s.body)??await r.info();if(t.push({name:"cluster_name",value:String((i==null?void 0:i.cluster_name)??""),group:"Cluster"}),t.push({name:"cluster_uuid",value:String((i==null?void 0:i.cluster_uuid)??""),group:"Cluster"}),t.push({name:"name",value:String((i==null?void 0:i.name)??""),group:"Cluster"}),i!=null&&i.version)for(const[u,l]of Object.entries(i.version))t.push({name:`version.${u}`,value:String(l??""),group:"Version"})}catch{}try{const i=((a=await r.cluster.health())==null?void 0:a.body)??await r.cluster.health();He(i,"","Health",n)}catch{}try{const i=((o=await r.cluster.stats())==null?void 0:o.body)??await r.cluster.stats();He((i==null?void 0:i.indices)??{},"","ClusterStats.indices",n),He((i==null?void 0:i.nodes)??{},"","ClusterStats.nodes",n)}catch{}try{const i=((c=await r.cluster.getSettings({include_defaults:!0}))==null?void 0:c.body)??await r.cluster.getSettings({include_defaults:!0});He((i==null?void 0:i.persistent)??{},"","Settings.persistent",t),He((i==null?void 0:i.transient)??{},"","Settings.transient",t),He((i==null?void 0:i.defaults)??{},"","Settings.defaults",t)}catch{}return{variables:t,status:n}},async listUsers(e){var t;const r=H(e);try{const n=((t=await r.security.getUser())==null?void 0:t.body)??await r.security.getUser();return Object.values(n??{}).map(s=>({user:String(s.username??""),host:"",plugin:"native",locked:!s.enabled,superuser:Array.isArray(s.roles)&&s.roles.includes("superuser"),comment:Array.isArray(s.roles)?s.roles.join(", "):""}))}catch(n){return/security_exception|disabled/i.test((n==null?void 0:n.message)??"")?[]:[]}},async createUser(e,r){const t=H(e);try{const n=r.superuser?["superuser"]:r.defaultDb?["kibana_user"]:[];return await t.security.putUser({username:r.user,body:{password:r.password??r.user,roles:n,full_name:r.user,email:"",enabled:!0}}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dropUser(e,r){try{return await H(e).security.deleteUser({username:r}),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async setUserPassword(e,r,t){try{return await H(e).security.changePassword({username:r,body:{password:t}}),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserLocked(e,r,t){const n=H(e);try{return t?await n.security.disableUser({username:r}):await n.security.enableUser({username:r}),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async listUserGrants(e,r){var n,s;const t=H(e);try{const a=((n=await t.security.getUser({username:r}))==null?void 0:n.body)??await t.security.getUser({username:r}),o=a==null?void 0:a[r];if(!o)return[];const c=[];for(const i of o.roles??[])c.push(`ROLE ${i}`);for(const i of o.roles??[])try{const u=((s=await t.security.getRole({name:i}))==null?void 0:s.body)??await t.security.getRole({name:i}),l=u==null?void 0:u[i];if(!l)continue;for(const E of l.cluster??[])c.push(`CLUSTER ${E} (via ${i})`);for(const E of l.indices??[]){const f=(E.names??[]).join(","),p=(E.privileges??[]).join(",");c.push(`INDEX ${p} ON ${f} (via ${i})`)}}catch{}return c}catch{return[]}},async grantPrivileges(e,r){var n;const t=H(e);try{const s=`nv_${r.user}`,a=r.table?[r.table]:r.db?[`${$s(r.db)}*`]:["*"],o=[];if(r.privileges==="ALL")o.push("all");else for(const p of r.privileges){const m=p.toLowerCase();m==="select"||m==="read"?o.push("read"):m==="insert"||m==="write"||m==="create"?o.push("write","create_index"):m==="delete"||m==="drop"?o.push("delete","delete_index"):m==="view_index_metadata"?o.push("view_index_metadata"):m==="monitor"?o.push("monitor"):m==="manage"?o.push("manage"):m==="all"&&o.push("all")}const c=Array.from(new Set(o));if(c.length===0)return{ok:!1,error:"没有可识别的权限"};const i=r.withGrantOption?["manage_security"]:[];await t.security.putRole({name:s,body:{cluster:i,indices:[{names:a,privileges:c}]}});const u=((n=await t.security.getUser({username:r.user}))==null?void 0:n.body)??await t.security.getUser({username:r.user}),l=u==null?void 0:u[r.user],E=(l==null?void 0:l.roles)??[],f=Array.from(new Set([...E,s]));return await t.security.putUser({username:r.user,body:{roles:f}}),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async revokePrivileges(e,r){var n;const t=H(e);try{const s=`nv_${r.user}`;try{await t.security.deleteRole({name:s})}catch{}const a=((n=await t.security.getUser({username:r.user}))==null?void 0:n.body)??await t.security.getUser({username:r.user}),o=a==null?void 0:a[r.user],i=((o==null?void 0:o.roles)??[]).filter(u=>u!==s);return await t.security.putUser({username:r.user,body:{roles:i}}),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}}};function vr(e,r){if(e.includes("_id")&&r._id!=null||r._id!=null)return String(r._id);if(e.length>0){const t=r[e[0]];return t==null?null:String(t)}return null}async function rr(e,r){var t,n;try{const s=H(e),o=((t=await s.indices.get({index:r}))==null?void 0:t.body)??await s.indices.get({index:r}),c=(o==null?void 0:o[r])??(o==null?void 0:o[Object.keys(o)[0]])??{},i=dr(((n=c==null?void 0:c.settings)==null?void 0:n.index)??(c==null?void 0:c.settings)??{}),u=(c==null?void 0:c.mappings)??{},l=(c==null?void 0:c.aliases)??{},E=[];return E.push("// Navicat Elasticsearch DDL"),E.push(`// Index: ${r}`),E.push(`// Generated: ${new Date().toISOString()}`),E.push(""),E.push(`PUT /${r}`),E.push(JSON.stringify({settings:{index:i},mappings:u,aliases:l},null,2)),E.join(`
-`)}catch(s){return`// 获取索引 DDL 失败: ${(s==null?void 0:s.message)??s}`}}function dr(e){if(!e||typeof e!="object")return{};const r=new Set(["creation_date","uuid","provided_name","version","history","routing","verified_before_close","mapping.single_type"]),t={};for(const[n,s]of Object.entries(e))if(!r.has(n))if(s&&typeof s=="object"&&!Array.isArray(s)){const a=dr(s);Object.keys(a).length>0&&(t[n]=a)}else t[n]=s;return t}async function Pr(e,r,t=5e3){var a,o;const n=[];let s=null;try{const c=await e.openPointInTime({index:r,keep_alive:"1m"});s=((a=(c==null?void 0:c.body)??c)==null?void 0:a.id)??null;let i;for(;n.length<t;){const u={body:{size:Math.min(1e3,t-n.length),pit:s?{id:s,keep_alive:"1m"}:void 0,sort:[{_shard_doc:"asc"}],search_after:i}};s||(delete u.body.pit,u.index=r,u.body.from=n.length,delete u.body.search_after);const l=await e.search(u),E=(l==null?void 0:l.body)??l,f=((o=E==null?void 0:E.hits)==null?void 0:o.hits)??[];if(f.length===0)break;for(const p of f)n.push(wt(p));if(!s||(i=f[f.length-1].sort,f.length<(u.body.size??0)))break}}finally{if(s)try{await e.closePointInTime({body:{id:s}})}catch{}}return n}async function Os(e,r,t,n){var a,o,c,i,u,l;let s=null;try{const E=await e.openPointInTime({index:r,keep_alive:"1m"});s=((a=(E==null?void 0:E.body)??E)==null?void 0:a.id)??null;const f=await e.search({body:{size:0,track_total_hits:!0,pit:s?{id:s,keep_alive:"1m"}:void 0}}),p=(f==null?void 0:f.body)??f,m=typeof((o=p.hits)==null?void 0:o.total)=="number"?p.hits.total:((i=(c=p.hits)==null?void 0:c.total)==null?void 0:i.value)??0;let S=0,d;for(;S<t;){const _=Math.min(1e3,t-S),w=await e.search({body:{size:_,pit:s?{id:s,keep_alive:"1m"}:void 0,sort:[{_shard_doc:"asc"}],search_after:d,_source:!1}}),k=(w==null?void 0:w.body)??w,v=((u=k==null?void 0:k.hits)==null?void 0:u.hits)??[];if(v.length===0)return{rows:[],total:m};if(S+=v.length,d=v[v.length-1].sort,v.length<_)return{rows:[],total:m}}const A=await e.search({body:{size:n,pit:s?{id:s,keep_alive:"1m"}:void 0,sort:[{_shard_doc:"asc"}],search_after:d}});return{rows:(((l=((A==null?void 0:A.body)??A).hits)==null?void 0:l.hits)??[]).map(wt),total:m}}finally{if(s)try{await e.closePointInTime({body:{id:s}})}catch{}}}async function nr(e,r,t,n){var c,i,u,l,E,f,p,m,S;const s=H(e),a=(r??"").trim();if(!a)return{rows:[]};if(/^(GET|POST|PUT|DELETE|HEAD|PATCH)\s+\//i.test(a))try{const d=hs(a);if(!d)return{error:"REST 命令解析失败"};const A=await s.transport.request({method:d.method,path:d.path,body:d.body,querystring:void 0},{signal:n}),T=(A==null?void 0:A.body)??A;return Cs(T,d.path)}catch(d){return{error:Ct(d)}}if(Ns(a))try{const d=JSON.parse(a),A=_s(d)||(t&&!an.includes(t)?t:"_all"),T=await s.search({index:A,body:d},{signal:n}),y=(T==null?void 0:T.body)??T,_=((c=y==null?void 0:y.hits)==null?void 0:c.hits)??[],w=typeof((i=y==null?void 0:y.hits)==null?void 0:i.total)=="number"?y.hits.total:((l=(u=y==null?void 0:y.hits)==null?void 0:u.total)==null?void 0:l.value)??0,k=_.map(wt);return{rows:k,columns:k.length>0?Object.keys(k[0]):["_id","_index","_score"],affectedRows:void 0}}catch(d){return{error:Ct(d)}}if(Rs(a))try{const d=await s.sql.query({body:{query:a.replace(/;$/,""),fetch_size:1e3}},{signal:n}),A=(d==null?void 0:d.body)??d,T=((A==null?void 0:A.columns)??[]).map(w=>String(w.name)),y=((A==null?void 0:A.rows)??[]).map(w=>{const k={};for(let v=0;v<T.length;v++)k[T[v]]=w[v];return k});let _=A==null?void 0:A.cursor;for(;_&&y.length<5e3;){const w=await s.sql.query({body:{cursor:_}},{signal:n}),k=(w==null?void 0:w.body)??w;for(const v of(k==null?void 0:k.rows)??[]){const he={};for(let Oe=0;Oe<T.length;Oe++)he[T[Oe]]=v[Oe];y.push(he)}_=k==null?void 0:k.cursor}if(_)try{await s.sql.clearCursor({body:{cursor:_}})}catch{}return{rows:y,columns:T}}catch(d){return{error:Ct(d)}}const o=a.replace(/;$/,"").trim().toUpperCase();try{if(o==="PING")return{rows:[{pong:!!await s.ping()}]};if(o==="CLUSTER HEALTH"||o==="HEALTH")return{rows:[((E=await s.cluster.health())==null?void 0:E.body)??await s.cluster.health()]};if(o==="NODES"||o==="CAT NODES"){const d=((f=await s.cat.nodes({format:"json"}))==null?void 0:f.body)??await s.cat.nodes({format:"json"});return{rows:Array.isArray(d)?d:[]}}if(o==="INDICES"||o==="CAT INDICES"){const d=((p=await s.cat.indices({format:"json"}))==null?void 0:p.body)??await s.cat.indices({format:"json"});return{rows:Array.isArray(d)?d:[]}}if(o==="ALIASES"||o==="CAT ALIASES"){const d=((m=await s.cat.aliases({format:"json"}))==null?void 0:m.body)??await s.cat.aliases({format:"json"});return{rows:Array.isArray(d)?d:[]}}return o==="INFO"||o==="VERSION"?{rows:[((S=await s.info())==null?void 0:S.body)??await s.info()]}:{error:'Elasticsearch 命令解析失败：请使用 REST（如 GET /_cat/indices?format=json）、JSON DSL（如 {"query":{"match_all":{}}}）、ES SQL 或单行命令（PING / CLUSTER HEALTH / INDICES / NODES / ALIASES / INFO）'}}catch(d){return{error:Ct(d)}}}function _s(e){if(!(!e||typeof e!="object")){if(typeof e.index=="string")return e.index;if(Array.isArray(e.indices))return e.indices.join(",")}}function Cs(e,r){var t;if((t=e==null?void 0:e.hits)!=null&&t.hits){const s=e.hits.hits.map(wt);return{rows:s,columns:s.length>0?Object.keys(s[0]):["_id","_index","_score"]}}return e!=null&&e.items&&Array.isArray(e.items)?{rows:e.items.map((n,s)=>({"#":s+1,op:Object.keys(n)[0],result:JSON.stringify(n[Object.keys(n)[0]])})),affectedRows:e.items.length}:Array.isArray(e)?{rows:e,columns:e.length>0?Object.keys(e[0]):[]}:e&&typeof e=="object"?{rows:[Ls(e)]}:{rows:[{result:String(e??"")}]}}function Ls(e){const r={};for(const[t,n]of Object.entries(e))r[t]=on(n);return r}function Ct(e){var r,t;if(!e)return"未知错误";if((t=(r=e.meta)==null?void 0:r.body)!=null&&t.error){const n=e.meta.body.error;return typeof n=="string"?n:`${n.type??"error"}: ${n.reason??""}${n.caused_by?` (${n.caused_by.type}: ${n.caused_by.reason})`:""}`}return e.message??String(e)}function $s(e){return e==="default"||e==="system"||e==="*"?"":(e.endsWith("*"),e)}function Is(e){if(!Number.isFinite(e)||e<=0)return"0B";const r=["B","KB","MB","GB","TB"];let t=e,n=0;for(;t>=1024&&n<r.length-1;)t/=1024,n++;return`${t.toFixed(n===0?0:1)}${r[n]}`}function He(e,r,t,n){if(!(!e||typeof e!="object"))for(const[s,a]of Object.entries(e)){const o=r?`${r}.${s}`:s;a&&typeof a=="object"&&!Array.isArray(a)&&!(a instanceof Date)?He(a,o,t,n):n.push({name:o,value:a==null?"":typeof a=="string"?a:JSON.stringify(a),group:t})}}async function Ms(){for(const[e,r]of Array.from(et.entries())){try{await r.client.close()}catch{}et.delete(e)}for(const[e,r]of Array.from(De.entries())){try{r.abort.abort()}catch{}De.delete(e)}}let at=null;function qr(){var e;if(!at){at=require("snowflake-sdk");try{(e=at.configure)==null||e.call(at,{logLevel:"OFF",additionalLogToConsole:!1})}catch{}}return at}const tt=new Map,lt=new Map;function Ds(e){const r=tt.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}function I(e){return Ds(e).client}function Fr(e){var s,a,o;if(!e.host)throw new Error("Snowflake 需要在主机字段填 account 标识 (例如 myorg-myacct)");let r=String(e.host).trim();if(r=r.replace(/^https?:\/\//,"").replace(/\.snowflakecomputing\.com\/?$/i,"").replace(/\/$/,""),!r)throw new Error("Snowflake account 解析为空");const t={account:r,application:"NavicatClone",clientSessionKeepAlive:!0,rowMode:"object"};if(e.user&&(t.username=e.user),e.password&&(t.password=e.password),e.database){const c=String(e.database).split(".");c.length>=1&&c[0]&&(t.database=c[0]),c.length>=2&&c[1]&&(t.schema=c[1])}const n=((s=e.http)==null?void 0:s.headers)??{};for(const[c,i]of Object.entries(n)){const u=String(c).toLowerCase();u==="warehouse"&&i?t.warehouse=String(i):u==="role"&&i?t.role=String(i):u==="schema"&&i?t.schema=String(i):u==="authenticator"&&i?t.authenticator=String(i):u==="token"&&i&&(t.token=String(i))}return(a=e.http)!=null&&a.pathPrefix&&/^https?:\/\//i.test(e.http.pathPrefix)&&(t.accessUrl=e.http.pathPrefix),(o=e.ssl)!=null&&o.enabled&&e.ssl.rejectUnauthorized===!1&&(t.disableOCSPChecks=!0),e.port&&e.port!==443&&(t.port=e.port),t}function xr(e){return new Promise((r,t)=>{e.connect(n=>n?t(n):r())})}function bt(e){return new Promise(r=>{try{e.destroy(t=>{t&&console.warn("[snowflake] destroy:",t.message??t),r()})}catch{r()}})}function M(e,r,t){return new Promise((n,s)=>{e.execute({sqlText:r,binds:t&&t.length>0?t:void 0,complete:(a,o,c)=>{var u,l,E,f;if(a){s(a);return}const i=[];try{for(const p of((u=o.getColumns)==null?void 0:u.call(o))??[])i.push(String(((l=p.getName)==null?void 0:l.call(p))??p.name??""))}catch{}n({rows:Array.isArray(c)?c.map(p=>V(p)):[],columns:i,affectedRows:typeof o.getNumUpdatedRows=="function"?Number(o.getNumUpdatedRows()??0):void 0,statementId:((E=o.getStatementId)==null?void 0:E.call(o))??((f=o.getQueryId)==null?void 0:f.call(o))??void 0})}})})}async function J(e,r){return(await M(e,r)).rows}function N(e){if(typeof e!="string"||e.length===0)throw new Error("Snowflake 标识符不能为空");if(/[\x00-\x1F]/.test(e))throw new Error("Snowflake 标识符含控制字符");if(e.length>255)throw new Error(`Snowflake 标识符过长: ${e.slice(0,60)}...`);return'"'+e.replace(/"/g,'""')+'"'}function z(e){return e==null?"NULL":typeof e=="number"?Number.isFinite(e)?String(e):"NULL":typeof e=="boolean"?e?"TRUE":"FALSE":"'"+String(e).replace(/\\/g,"\\\\").replace(/'/g,"''")+"'"}function Ie(e){return typeof e!="string"||e.length===0?e:e.startsWith('"')&&e.endsWith('"')?e.slice(1,-1).replace(/""/g,'"'):e.toUpperCase()}function oe(e){const r=/^"((?:[^"]|"")+)"\."((?:[^"]|"")+)"$/.exec(e);if(r)return{schema:r[1].replace(/""/g,'"'),tname:r[2].replace(/""/g,'"')};const t=e.indexOf(".");return t>0?{schema:e.slice(0,t),tname:e.slice(t+1)}:{schema:"PUBLIC",tname:e}}function fe(e,r){const{schema:t,tname:n}=oe(r);return`${N(e)}.${N(t)}.${N(n)}`}function Ce(e,r){return e.toUpperCase()==="PUBLIC"?r:`${e}.${r}`}const We={type:"Snowflake",async test(e){let r=null;try{return r=qr().createConnection(Fr(e)),await xr(r),await M(r,"SELECT 1"),await bt(r),{ok:!0}}catch(t){return r&&await bt(r).catch(()=>{}),{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async open(e){if(tt.has(e.name))return{ok:!0};try{const t=qr().createConnection(Fr(e));return await xr(t),tt.set(e.name,{client:t,cfg:e}),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}},async close(e){const r=tt.get(e);if(r){try{await bt(r.client)}catch{}tt.delete(e)}for(const[t,n]of Array.from(lt.entries()))n.connName===e&&lt.delete(t)},async listDatabases(e){const r=I(e),t=await J(r,`SELECT DATABASE_NAME FROM SNOWFLAKE.INFORMATION_SCHEMA.DATABASES
+         ORDER BY elapsed DESC`
+      );
+      return rows.map((r) => ({
+        id: String(r.id ?? ""),
+        user: String(r.user ?? ""),
+        host: String(r.host ?? ""),
+        db: String(r.db ?? ""),
+        command: String(r.command ?? ""),
+        state: String(r.state ?? ""),
+        durationSec: Number(r.durationSec ?? 0),
+        sql: String(r.sql ?? "")
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async killSession(name, sessionId) {
+    try {
+      const id = String(sessionId).replace(/'/g, "\\'");
+      await getClient$3(name).command({ query: `KILL QUERY WHERE query_id = '${id}' SYNC` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async serverStats(name) {
+    const variables = [];
+    const status = [];
+    try {
+      const rows = await queryRows(
+        getClient$3(name),
+        `SELECT name, value FROM system.settings ORDER BY name`
+      );
+      for (const r of rows) {
+        variables.push({ name: String(r.name ?? ""), value: String(r.value ?? ""), group: "Settings" });
+      }
+    } catch {
+    }
+    try {
+      const rows = await queryRows(
+        getClient$3(name),
+        `SELECT metric AS name, value FROM system.metrics ORDER BY metric`
+      );
+      for (const r of rows) {
+        status.push({ name: String(r.name ?? ""), value: String(r.value ?? ""), group: "Metrics" });
+      }
+      const rows2 = await queryRows(
+        getClient$3(name),
+        `SELECT event AS name, value FROM system.events ORDER BY event`
+      );
+      for (const r of rows2) {
+        status.push({ name: String(r.name ?? ""), value: String(r.value ?? ""), group: "Events" });
+      }
+    } catch {
+    }
+    return { variables, status };
+  },
+  // ===== 用户管理 =====
+  async listUsers(name) {
+    try {
+      const rows = await queryRows(
+        getClient$3(name),
+        `SELECT name, auth_type FROM system.users ORDER BY name`
+      );
+      return rows.map((r) => ({
+        user: String(r.name ?? ""),
+        plugin: String(r.auth_type ?? ""),
+        locked: false,
+        superuser: false
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async createUser(name, opts) {
+    try {
+      const c = getClient$3(name);
+      const u = bt(opts.user);
+      const pwd = opts.password ? ` IDENTIFIED WITH plaintext_password BY '${opts.password.replace(/'/g, "\\'")}'` : "";
+      await c.command({ query: `CREATE USER ${u}${pwd}` });
+      if (opts.superuser) {
+        await c.command({ query: `GRANT ALL ON *.* TO ${u} WITH GRANT OPTION` });
+      } else if (opts.defaultDb) {
+        await c.command({ query: `GRANT SELECT, INSERT, ALTER ON ${bt(opts.defaultDb)}.* TO ${u}` });
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user) {
+    try {
+      await getClient$3(name).command({ query: `DROP USER ${bt(user)}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password) {
+    try {
+      const u = bt(user);
+      await getClient$3(name).command({
+        query: `ALTER USER ${u} IDENTIFIED WITH plaintext_password BY '${password.replace(/'/g, "\\'")}'`
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked() {
+    return { ok: false, error: "ClickHouse 不支持账号锁定，请改密或撤权" };
+  },
+  async listUserGrants(name, user) {
+    try {
+      const rows = await queryRows(
+        getClient$3(name),
+        `SELECT access_type, database, table FROM system.grants WHERE user_name = '${user.replace(/'/g, "''")}'`
+      );
+      return rows.map((r) => {
+        const tgt = r.table ? `${r.database}.${r.table}` : r.database ? `${r.database}.*` : "*.*";
+        return `${r.access_type ?? ""} ON ${tgt}`;
+      });
+    } catch {
+      return [];
+    }
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const privs = change.privileges === "ALL" ? "ALL" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+      if (!privs) throw new Error("权限列表为空");
+      const target = change.table ? `${bt(change.db || "default")}.${bt(change.table)}` : change.db ? `${bt(change.db)}.*` : "*.*";
+      const wgo = change.withGrantOption ? " WITH GRANT OPTION" : "";
+      await getClient$3(name).command({ query: `GRANT ${privs} ON ${target} TO ${bt(change.user)}${wgo}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const privs = change.privileges === "ALL" ? "ALL" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+      if (!privs) throw new Error("权限列表为空");
+      const target = change.table ? `${bt(change.db || "default")}.${bt(change.table)}` : change.db ? `${bt(change.db)}.*` : "*.*";
+      await getClient$3(name).command({ query: `REVOKE ${privs} ON ${target} FROM ${bt(change.user)}` });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+async function closeAllClickHouse() {
+  for (const [n, c] of clients$2.entries()) {
+    try {
+      await c.close();
+    } catch {
+    }
+    clients$2.delete(n);
+  }
+}
+let cas = null;
+function getCas() {
+  if (!cas) {
+    cas = require("cassandra-driver");
+  }
+  return cas;
+}
+const clients$1 = /* @__PURE__ */ new Map();
+function getClient$2(name) {
+  const c = clients$1.get(name);
+  if (!c) throw new Error(`连接 "${name}" 未打开`);
+  return c;
+}
+function buildClient$1(cfg) {
+  const { Client, auth } = getCas();
+  const tls = buildTlsOptions(cfg.ssl, cfg.host);
+  return new Client({
+    contactPoints: [cfg.host],
+    protocolOptions: { port: cfg.port || 9042 },
+    localDataCenter: "datacenter1",
+    credentials: cfg.user ? { username: cfg.user, password: cfg.password } : void 0,
+    authProvider: cfg.user ? new auth.PlainTextAuthProvider(cfg.user, cfg.password) : void 0,
+    keyspace: cfg.database || void 0,
+    socketOptions: { connectTimeout: 5e3, readTimeout: 12e3 },
+    sslOptions: tls ? {
+      ca: tls.ca,
+      cert: tls.cert,
+      key: tls.key,
+      rejectUnauthorized: tls.rejectUnauthorized,
+      servername: tls.servername
+    } : void 0
+  });
+}
+function quote(name) {
+  return '"' + name.replace(/"/g, '""') + '"';
+}
+async function rowsOf(client, cql, params = []) {
+  const r = await client.execute(cql, params, { prepare: false });
+  return r.rows ?? [];
+}
+const CassandraDriver = {
+  type: "Cassandra",
+  async test(cfg) {
+    const c = buildClient$1(cfg);
+    try {
+      await c.connect();
+      await c.execute("SELECT release_version FROM system.local");
+      await c.shutdown();
+      return { ok: true };
+    } catch (e) {
+      try {
+        await c.shutdown();
+      } catch {
+      }
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (clients$1.has(cfg.name)) return { ok: true };
+    try {
+      const c = buildClient$1({ ...cfg, database: void 0 });
+      await c.connect();
+      clients$1.set(cfg.name, c);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const c = clients$1.get(name);
+    if (c) {
+      try {
+        await c.shutdown();
+      } catch {
+      }
+      clients$1.delete(name);
+    }
+  },
+  async listDatabases(name) {
+    const rows = await rowsOf(getClient$2(name), `SELECT keyspace_name FROM system_schema.keyspaces`);
+    return rows.map((r) => r.keyspace_name).filter((k) => !k.startsWith("system"));
+  },
+  async listTables(name, db) {
+    const rows = await rowsOf(
+      getClient$2(name),
+      `SELECT table_name, comment FROM system_schema.tables WHERE keyspace_name = ?`,
+      [db]
+    );
+    return rows.map((r) => ({
+      name: r.table_name,
+      rows: 0,
+      // Cassandra 没有 row count 元数据
+      engine: "Cassandra",
+      comment: r.comment ?? ""
+    }));
+  },
+  async listViews(name, db) {
+    try {
+      const rows = await rowsOf(
+        getClient$2(name),
+        `SELECT view_name FROM system_schema.views WHERE keyspace_name = ?`,
+        [db]
+      );
+      return rows.map((r) => r.view_name);
+    } catch {
+      return [];
+    }
+  },
+  async listFunctions(name, db) {
+    const fnRows = await rowsOf(
+      getClient$2(name),
+      `SELECT function_name FROM system_schema.functions WHERE keyspace_name = ?`,
+      [db]
+    ).catch(() => []);
+    return { functions: fnRows.map((r) => r.function_name), procedures: [] };
+  },
+  async getTableColumns(name, db, table) {
+    const rows = await rowsOf(
+      getClient$2(name),
+      `SELECT column_name, type, kind, position FROM system_schema.columns
+       WHERE keyspace_name = ? AND table_name = ?`,
+      [db, table]
+    );
+    rows.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    return rows.map((r) => ({
+      name: r.column_name,
+      type: r.type,
+      nullable: r.kind !== "partition_key",
+      // partition_key 不允许 null
+      pk: r.kind === "partition_key" || r.kind === "clustering",
+      comment: r.kind === "partition_key" ? "分区键" : r.kind === "clustering" ? "聚簇键" : "",
+      defaultValue: null
+    }));
+  },
+  async getTableIndexes(name, db, table) {
+    var _a;
+    const cols = await this.getTableColumns(name, db, table);
+    const pkCols = cols.filter((c) => c.pk).map((c) => c.name);
+    const out = [];
+    if (pkCols.length > 0) {
+      out.push({ name: "PRIMARY", type: "BTREE", method: "BTREE", columns: pkCols, unique: true, comment: "主键（partition+clustering）" });
+    }
+    try {
+      const rows = await rowsOf(
+        getClient$2(name),
+        `SELECT index_name, kind, options FROM system_schema.indexes
+         WHERE keyspace_name = ? AND table_name = ?`,
+        [db, table]
+      );
+      for (const r of rows) {
+        const target = ((_a = r.options) == null ? void 0 : _a.target) ?? "";
+        out.push({
+          name: r.index_name,
+          type: r.kind ?? "COMPOSITES",
+          method: r.kind ?? "COMPOSITES",
+          columns: target ? [target] : [],
+          unique: false,
+          comment: ""
+        });
+      }
+    } catch {
+    }
+    return out;
+  },
+  async getTableForeignKeys() {
+    return [];
+  },
+  async getTableData(name, db, table, page, pageSize) {
+    var _a;
+    const c = getClient$2(name);
+    const offset = Math.max(0, (page - 1) * pageSize);
+    let total = 0;
+    try {
+      const cnt = await rowsOf(c, `SELECT count(*) AS c FROM ${quote(db)}.${quote(table)}`);
+      total = Number(((_a = cnt[0]) == null ? void 0 : _a.c) ?? 0);
+    } catch {
+      total = -1;
+    }
+    const all = await rowsOf(c, `SELECT * FROM ${quote(db)}.${quote(table)} LIMIT ${offset + pageSize}`);
+    const rows = all.slice(offset, offset + pageSize);
+    return { rows: rows.map(serializeRow), total: total < 0 ? rows.length + offset : total };
+  },
+  async getAllTableData(name, db, table) {
+    const r = await rowsOf(getClient$2(name), `SELECT * FROM ${quote(db)}.${quote(table)}`);
+    return r.map(serializeRow);
+  },
+  async execute(name, sql2, db) {
+    const c = getClient$2(name);
+    try {
+      if (db) try {
+        await c.execute(`USE ${quote(db)}`);
+      } catch {
+      }
+      const trimmed = sql2.trim().replace(/;$/, "");
+      const r = await c.execute(trimmed);
+      if (r.rows && Array.isArray(r.rows) && r.rows.length >= 0) {
+        const cols = (r.columns ?? []).map((co) => co.name);
+        return { rows: r.rows.map(serializeRow), columns: cols };
+      }
+      return { affectedRows: 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sql2, db) {
+    var _a;
+    const stmts = splitSQLStatements(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    for (const stmt of stmts) {
+      const r = await this.execute(name, stmt, db);
+      if (r.error) {
+        results.push({ sql: stmt, ok: false, error: r.error });
+        totalFail++;
+      } else {
+        results.push({ sql: stmt, ok: true, rowCount: (_a = r.rows) == null ? void 0 : _a.length, affectedRows: r.affectedRows });
+        totalOk++;
+      }
+    }
+    return { results, totalOk, totalFail };
+  },
+  async getCreateTableDDL(name, db, table) {
+    const cols = await this.getTableColumns(name, db, table);
+    const partitionKeys = cols.filter((c) => c.comment === "分区键").map((c) => c.name);
+    const clustering = cols.filter((c) => c.comment === "聚簇键").map((c) => c.name);
+    const colDefs = cols.map((c) => `  ${quote(c.name)} ${c.type}`);
+    const pk = partitionKeys.length > 0 ? `
+  PRIMARY KEY ((${partitionKeys.map(quote).join(", ")})${clustering.length ? ", " + clustering.map(quote).join(", ") : ""})` : "";
+    return `CREATE TABLE ${quote(db)}.${quote(table)} (
+${colDefs.join(",\n")}${pk ? "," + pk : ""}
+)`;
+  },
+  async createDatabase(name, db) {
+    try {
+      await getClient$2(name).execute(
+        `CREATE KEYSPACE IF NOT EXISTS ${quote(db)} WITH replication = {'class':'SimpleStrategy','replication_factor':1}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      await getClient$2(name).execute(`DROP KEYSPACE ${quote(db)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      await getClient$2(name).execute(`DROP TABLE ${quote(db)}.${quote(table)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      await getClient$2(name).execute(`TRUNCATE ${quote(db)}.${quote(table)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async dumpDatabase(name, db, options = {}) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options };
+    const lines = [];
+    lines.push(`-- Cassandra Keyspace: ${db}`);
+    const tables = await this.listTables(name, db);
+    for (const t of tables) {
+      lines.push(`-- ----- Table: ${t.name} -----`);
+      if (opts.addDropTable) lines.push(`DROP TABLE IF EXISTS ${quote(db)}.${quote(t.name)};`);
+      if (opts.includeStructure) lines.push(await this.getCreateTableDDL(name, db, t.name) + ";");
+      if (opts.includeData) {
+        const rows = await this.getAllTableData(name, db, t.name);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          for (const r of rows) {
+            const values = cols.map((c) => escapeSqlValue(r[c])).join(",");
+            lines.push(`INSERT INTO ${quote(db)}.${quote(t.name)} (${cols.map(quote).join(",")}) VALUES (${values});`);
+          }
+        }
+      }
+      lines.push("");
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    const c = getClient$2(name);
+    try {
+      let total = 0;
+      const placeholders = "(" + columns.map(() => "?").join(",") + ")";
+      const sql2 = `INSERT INTO ${quote(db)}.${quote(table)} (${columns.map(quote).join(",")}) VALUES ${placeholders}`;
+      for (const r of rows) {
+        await c.execute(sql2, columns.map((co) => r[co] ?? null), { prepare: true });
+        total++;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async updateRow(name, db, table, pkCols, pkVals, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkCols.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键" };
+    try {
+      const setCols = Object.keys(changes);
+      const set = setCols.map((c) => `${quote(c)} = ?`).join(", ");
+      const where = pkCols.map((c) => `${quote(c)} = ?`).join(" AND ");
+      await getClient$2(name).execute(
+        `UPDATE ${quote(db)}.${quote(table)} SET ${set} WHERE ${where}`,
+        [...setCols.map((c) => changes[c]), ...pkCols.map((c) => pkVals[c])],
+        { prepare: true }
+      );
+      return { ok: true, affectedRows: 1 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async deleteRows(name, db, table, pkCols, pkValsList) {
+    if (pkValsList.length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      let total = 0;
+      const where = pkCols.map((c) => `${quote(c)} = ?`).join(" AND ");
+      const sql2 = `DELETE FROM ${quote(db)}.${quote(table)} WHERE ${where}`;
+      for (const pkv of pkValsList) {
+        await getClient$2(name).execute(sql2, pkCols.map((c) => pkv[c]), { prepare: true });
+        total++;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async insertRow(name, db, table, row) {
+    try {
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      if (cols.length === 0) return { ok: false, affectedRows: 0, error: "没有要插入的字段" };
+      const placeholders = cols.map(() => "?").join(",");
+      await getClient$2(name).execute(
+        `INSERT INTO ${quote(db)}.${quote(table)} (${cols.map(quote).join(",")}) VALUES (${placeholders})`,
+        cols.map((c) => row[c]),
+        { prepare: true }
+      );
+      return { ok: true, affectedRows: 1 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: e == null ? void 0 : e.message };
+    }
+  },
+  async alterDatabase() {
+    return { ok: false, error: "Cassandra 不支持以这种方式修改 keyspace" };
+  },
+  async duplicateTable(name, db, src, dst, includeData) {
+    try {
+      const ddl = (await this.getCreateTableDDL(name, db, src)).replace(
+        new RegExp(`CREATE TABLE ${quote(db)}\\.${quote(src)}`),
+        `CREATE TABLE ${quote(db)}.${quote(dst)}`
+      );
+      await getClient$2(name).execute(ddl);
+      if (includeData) {
+        const rows = await this.getAllTableData(name, db, src);
+        if (rows.length > 0) {
+          const cols = Object.keys(rows[0]);
+          await this.bulkInsert(name, db, dst, cols, rows, "append");
+        }
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e == null ? void 0 : e.message };
+    }
+  },
+  async renameTable() {
+    return { ok: false, error: "Cassandra 不支持表重命名（需要重建）" };
+  },
+  async maintainTable() {
+    return { ok: true, output: "Cassandra 维护操作 (compact / repair) 需要 nodetool，控制台未集成" };
+  },
+  async searchInDatabase(name, db, keyword, options = {}) {
+    const opts = { searchObjectNames: true, caseSensitive: false, ...options };
+    const objects = [];
+    const rows = [];
+    if (opts.searchObjectNames) {
+      const t = await rowsOf(
+        getClient$2(name),
+        `SELECT table_name FROM system_schema.tables WHERE keyspace_name = ?`,
+        [db]
+      );
+      const kw = opts.caseSensitive ? keyword : keyword.toLowerCase();
+      t.filter((r) => (opts.caseSensitive ? r.table_name : r.table_name.toLowerCase()).includes(kw)).forEach((r) => objects.push({ type: "table", name: r.table_name, table: r.table_name }));
+      const cols = await rowsOf(
+        getClient$2(name),
+        `SELECT table_name, column_name FROM system_schema.columns WHERE keyspace_name = ?`,
+        [db]
+      );
+      cols.filter((r) => (opts.caseSensitive ? r.column_name : r.column_name.toLowerCase()).includes(kw)).forEach((r) => objects.push({ type: "column", name: r.column_name, table: r.table_name, column: r.column_name }));
+    }
+    return { objects, rows };
+  },
+  // ===== 监控：会话（system_views.sessions / clients） =====
+  async listSessions(name) {
+    try {
+      const rows = await rowsOf(
+        getClient$2(name),
+        `SELECT address, port, hostname, username, connection_stage FROM system_views.clients`
+      );
+      return rows.map((r, i) => ({
+        id: `${r.address}:${r.port ?? i}`,
+        user: r.username ?? "",
+        host: r.hostname ?? r.address ?? "",
+        state: r.connection_stage ?? "",
+        durationSec: 0,
+        sql: ""
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async killSession() {
+    return { ok: false, error: "Cassandra 不支持运行时杀会话；客户端断连或服务端 disconnect 处理" };
+  },
+  async serverStats(name) {
+    const variables = [];
+    const status = [];
+    try {
+      const rows = await rowsOf(getClient$2(name), `SELECT * FROM system_views.settings`);
+      for (const r of rows) {
+        const o = r;
+        variables.push({ name: String(o.name ?? ""), value: String(o.value ?? ""), group: "Settings" });
+      }
+    } catch {
+    }
+    try {
+      const r = await rowsOf(
+        getClient$2(name),
+        `SELECT cluster_name, listen_address, broadcast_address, native_transport_port, release_version FROM system.local`
+      );
+      const o = r[0] ?? {};
+      for (const k of Object.keys(o)) {
+        status.push({ name: k, value: String(o[k] ?? ""), group: "Local" });
+      }
+    } catch {
+    }
+    return { variables, status };
+  },
+  // ===== 用户管理（CQL ROLES） =====
+  async listUsers(name) {
+    try {
+      const rows = await rowsOf(
+        getClient$2(name),
+        `SELECT role, can_login, is_superuser FROM system_auth.roles`
+      );
+      return rows.map((r) => ({
+        user: String(r.role ?? ""),
+        plugin: r.can_login ? "LOGIN" : "NOLOGIN",
+        locked: !r.can_login,
+        superuser: !!r.is_superuser
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async createUser(name, opts) {
+    try {
+      const u = quote(opts.user);
+      const pwd = opts.password ?? opts.user;
+      const su = opts.superuser ? " SUPERUSER" : "";
+      await getClient$2(name).execute(
+        `CREATE ROLE IF NOT EXISTS ${u} WITH PASSWORD = '${pwd.replace(/'/g, "''")}' AND LOGIN = true${su}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user) {
+    try {
+      await getClient$2(name).execute(`DROP ROLE IF EXISTS ${quote(user)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password) {
+    try {
+      await getClient$2(name).execute(
+        `ALTER ROLE ${quote(user)} WITH PASSWORD = '${password.replace(/'/g, "''")}'`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked(name, user, locked) {
+    try {
+      await getClient$2(name).execute(
+        `ALTER ROLE ${quote(user)} WITH LOGIN = ${locked ? "false" : "true"}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user) {
+    try {
+      const rows = await rowsOf(
+        getClient$2(name),
+        `LIST ALL PERMISSIONS OF ${quote(user)}`
+      );
+      return rows.map((r) => `${r.permission ?? ""} ON ${r.resource ?? ""}`);
+    } catch {
+      return [];
+    }
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const privs = change.privileges === "ALL" ? "ALL PERMISSIONS" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+      if (!privs) throw new Error("权限列表为空");
+      const target = change.table ? `TABLE ${quote(change.db || "system")}.${quote(change.table)}` : change.db ? `KEYSPACE ${quote(change.db)}` : "ALL KEYSPACES";
+      await getClient$2(name).execute(`GRANT ${privs} ON ${target} TO ${quote(change.user)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const privs = change.privileges === "ALL" ? "ALL PERMISSIONS" : change.privileges.map((p) => p.toUpperCase().replace(/[^A-Z _,]/g, "")).join(", ");
+      if (!privs) throw new Error("权限列表为空");
+      const target = change.table ? `TABLE ${quote(change.db || "system")}.${quote(change.table)}` : change.db ? `KEYSPACE ${quote(change.db)}` : "ALL KEYSPACES";
+      await getClient$2(name).execute(`REVOKE ${privs} ON ${target} FROM ${quote(change.user)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+async function closeAllCassandra() {
+  for (const [n, c] of clients$1.entries()) {
+    try {
+      await c.shutdown();
+    } catch {
+    }
+    clients$1.delete(n);
+  }
+}
+let esLib = null;
+function getEs() {
+  if (!esLib) {
+    esLib = require("@elastic/elasticsearch");
+  }
+  return esLib;
+}
+const clients = /* @__PURE__ */ new Map();
+const runningQueries$1 = /* @__PURE__ */ new Map();
+const VIRTUAL_DBS = ["default", "system"];
+const isSystemBucket = (db) => db === "system" || db === "_system";
+function getHandle$1(name) {
+  const h = clients.get(name);
+  if (!h) throw new Error(`连接 "${name}" 未打开`);
+  return h;
+}
+function getClient$1(name) {
+  return getHandle$1(name).client;
+}
+function buildClientOptions(cfg) {
+  var _a, _b, _c, _d;
+  const useHttps = !!(((_a = cfg.ssl) == null ? void 0 : _a.enabled) || ((_b = cfg.http) == null ? void 0 : _b.https));
+  const port = cfg.port || 9200;
+  const protocol = useHttps ? "https" : "http";
+  const prefix = ((_c = cfg.http) == null ? void 0 : _c.pathPrefix) ?? "";
+  const node = `${protocol}://${cfg.host}:${port}${prefix}`;
+  const opts = {
+    node,
+    requestTimeout: 3e4,
+    sniffOnStart: false,
+    headers: { ...((_d = cfg.http) == null ? void 0 : _d.headers) ?? {} }
+  };
+  if (cfg.user) {
+    opts.auth = { username: cfg.user, password: cfg.password ?? "" };
+  } else if (cfg.password) {
+    opts.auth = { apiKey: cfg.password };
+  }
+  if (useHttps) {
+    const tls = {};
+    if (cfg.ssl) {
+      if (typeof cfg.ssl.ca === "string" && cfg.ssl.ca.trim()) {
+        tls.ca = /-----BEGIN/.test(cfg.ssl.ca) ? cfg.ssl.ca : void 0;
+      }
+      if (typeof cfg.ssl.cert === "string" && cfg.ssl.cert.trim()) {
+        tls.cert = /-----BEGIN/.test(cfg.ssl.cert) ? cfg.ssl.cert : void 0;
+      }
+      if (typeof cfg.ssl.key === "string" && cfg.ssl.key.trim()) {
+        tls.key = /-----BEGIN/.test(cfg.ssl.key) ? cfg.ssl.key : void 0;
+      }
+      tls.rejectUnauthorized = cfg.ssl.rejectUnauthorized !== false;
+      if (cfg.ssl.servername) tls.servername = cfg.ssl.servername;
+    } else {
+      tls.rejectUnauthorized = true;
+    }
+    opts.tls = tls;
+  }
+  return opts;
+}
+function buildClient(cfg) {
+  const { Client } = getEs();
+  return new Client(buildClientOptions(cfg));
+}
+function parseRestCommand(cmd) {
+  const trimmed = cmd.trim();
+  if (!trimmed) return null;
+  const lines = trimmed.split(/\r?\n/);
+  if (lines.length === 0) return null;
+  const m = /^(GET|POST|PUT|DELETE|HEAD|PATCH)\s+(\/[^\s]*)\s*$/i.exec(lines[0]);
+  if (!m) return null;
+  const method = m[1].toUpperCase();
+  const path2 = m[2];
+  const rest = lines.slice(1).join("\n").trim();
+  let body = void 0;
+  if (rest) {
+    try {
+      body = JSON.parse(rest);
+    } catch (e) {
+      throw new Error(`REST body 不是合法 JSON: ${(e == null ? void 0 : e.message) ?? e}`);
+    }
+  }
+  return { method, path: path2, body };
+}
+function looksLikeSql(cmd) {
+  return /^\s*(SELECT|SHOW\s+TABLES|SHOW\s+COLUMNS|SHOW\s+FUNCTIONS|DESCRIBE|DESC)\b/i.test(cmd);
+}
+function looksLikeJsonDsl(cmd) {
+  const t = cmd.trim();
+  return t.startsWith("{") || t.startsWith("[");
+}
+function splitEsScript(text) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  let buf = [];
+  const flush2 = () => {
+    const piece = buf.join("\n").trim();
+    if (piece) out.push(piece);
+    buf = [];
+  };
+  for (const line of lines) {
+    if (/^\s*$/.test(line) && buf.length > 0) {
+      flush2();
+      continue;
+    }
+    if (/^(GET|POST|PUT|DELETE|HEAD|PATCH)\s+\//i.test(line) && buf.length > 0) {
+      flush2();
+    }
+    buf.push(line);
+  }
+  flush2();
+  return out;
+}
+function hitToRow(hit) {
+  const out = {};
+  out._id = (hit == null ? void 0 : hit._id) ?? null;
+  out._index = (hit == null ? void 0 : hit._index) ?? null;
+  out._score = (hit == null ? void 0 : hit._score) ?? null;
+  const src = (hit == null ? void 0 : hit._source) ?? {};
+  if (src && typeof src === "object") {
+    for (const [k, v] of Object.entries(src)) {
+      if (k === "_id" || k === "_index" || k === "_score") continue;
+      out[k] = serializeEsValue(v);
+    }
+  }
+  return out;
+}
+function serializeEsValue(v) {
+  if (v === null || v === void 0) return null;
+  if (Buffer.isBuffer(v)) return `0x${v.toString("hex").toUpperCase()}`;
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "bigint") return v.toString();
+  if (Array.isArray(v) || typeof v === "object" && v !== null) {
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return String(v);
+    }
+  }
+  return v;
+}
+function flattenMapping(properties, prefix = "") {
+  const out = [];
+  if (!properties || typeof properties !== "object") return out;
+  for (const [name, def] of Object.entries(properties)) {
+    const full = prefix ? `${prefix}.${name}` : name;
+    const d = def;
+    if (d == null ? void 0 : d.properties) {
+      out.push(...flattenMapping(d.properties, full));
+    } else if (d == null ? void 0 : d.fields) {
+      out.push({ name: full, type: d.type || "object", nullable: true });
+      out.push(...flattenMapping(d.fields, full));
+    } else {
+      out.push({ name: full, type: (d == null ? void 0 : d.type) || "object", nullable: true });
+    }
+  }
+  return out;
+}
+function reviveValue(v, fieldType) {
+  if (v === null || v === void 0) return v;
+  if (typeof v !== "string") return v;
+  const s = v.trim();
+  if (s === "") return null;
+  if (fieldType) {
+    const ft = fieldType.toLowerCase();
+    if (["integer", "long", "short", "byte", "unsigned_long"].includes(ft)) {
+      const n = Number(s);
+      return Number.isFinite(n) ? n : v;
+    }
+    if (["float", "double", "half_float", "scaled_float"].includes(ft)) {
+      const n = Number(s);
+      return Number.isFinite(n) ? n : v;
+    }
+    if (ft === "boolean") {
+      if (/^(true|1|yes)$/i.test(s)) return true;
+      if (/^(false|0|no)$/i.test(s)) return false;
+      return v;
+    }
+    if (ft === "date") {
+      const d = new Date(s);
+      return Number.isNaN(d.getTime()) ? s : d.toISOString();
+    }
+  }
+  if (/^(true|false)$/i.test(s)) return s.toLowerCase() === "true";
+  if (/^-?\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n;
+  }
+  if (/^-?\d+\.\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n;
+  }
+  if (s.startsWith("{") || s.startsWith("[")) {
+    try {
+      return JSON.parse(s);
+    } catch {
+    }
+  }
+  return v;
+}
+function reviveRow(row, fieldTypes) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === "_id" || k === "_index" || k === "_score") continue;
+    out[k] = reviveValue(v, fieldTypes == null ? void 0 : fieldTypes[k]);
+  }
+  return out;
+}
+function inBucket(indexName, db) {
+  const isSys = indexName.startsWith(".");
+  return isSystemBucket(db) ? isSys : !isSys;
+}
+const ElasticsearchDriver = {
+  type: "Elasticsearch",
+  async test(cfg) {
+    let c = null;
+    try {
+      c = buildClient(cfg);
+      await c.ping();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    } finally {
+      if (c) {
+        try {
+          await c.close();
+        } catch {
+        }
+      }
+    }
+  },
+  async open(cfg) {
+    if (clients.has(cfg.name)) return { ok: true };
+    try {
+      const client = buildClient(cfg);
+      await client.ping();
+      clients.set(cfg.name, { client, cfg });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const h = clients.get(name);
+    if (h) {
+      try {
+        await h.client.close();
+      } catch {
+      }
+      clients.delete(name);
+    }
+    for (const [qid, info] of Array.from(runningQueries$1.entries())) {
+      if (info.connName === name) {
+        try {
+          info.abort.abort();
+        } catch {
+        }
+        runningQueries$1.delete(qid);
+      }
+    }
+  },
+  async listDatabases(_name) {
+    return [...VIRTUAL_DBS];
+  },
+  async listTables(name, db) {
+    const c = getClient$1(name);
+    try {
+      const r = await c.cat.indices({ format: "json", expand_wildcards: "all", bytes: "b", h: "index,docs.count,store.size,health,status,pri,rep,creation.date.string" });
+      const arr = Array.isArray(r) ? r : (r == null ? void 0 : r.body) ?? [];
+      const out = [];
+      for (const it of arr) {
+        const indexName = String(it.index ?? "");
+        if (!indexName) continue;
+        if (!inBucket(indexName, db)) continue;
+        out.push({
+          name: indexName,
+          rows: Number(it["docs.count"] ?? 0),
+          engine: `Elasticsearch · ${it.health ?? "?"}/${it.status ?? "?"}`,
+          comment: `pri=${it.pri ?? "?"} rep=${it.rep ?? "?"} size=${formatBytes(Number(it["store.size"] ?? 0))}`,
+          createdAt: it["creation.date.string"] ?? void 0
+        });
+      }
+      return out.sort((a, b) => a.name.localeCompare(b.name));
+    } catch (e) {
+      throw new Error(`列出索引失败: ${(e == null ? void 0 : e.message) ?? e}`);
+    }
+  },
+  async listViews(name, db) {
+    const c = getClient$1(name);
+    try {
+      const r = await c.cat.aliases({ format: "json", expand_wildcards: "all", h: "alias,index" });
+      const arr = Array.isArray(r) ? r : (r == null ? void 0 : r.body) ?? [];
+      const aliases = /* @__PURE__ */ new Set();
+      for (const it of arr) {
+        const alias = String(it.alias ?? "");
+        const target = String(it.index ?? "");
+        if (!alias) continue;
+        if (!target) continue;
+        if (!inBucket(target, db)) continue;
+        aliases.add(alias);
+      }
+      return Array.from(aliases).sort();
+    } catch {
+      return [];
+    }
+  },
+  async listFunctions() {
+    return { functions: [], procedures: [] };
+  },
+  async listSequences() {
+    return [];
+  },
+  async listMaterializedViews() {
+    return [];
+  },
+  async listSynonyms() {
+    return [];
+  },
+  async listPartitions(name, _db, table) {
+    const c = getClient$1(name);
+    try {
+      const r = await c.cat.shards({ index: table, format: "json", bytes: "b", h: "shard,prirep,state,docs,store,node" });
+      const arr = Array.isArray(r) ? r : (r == null ? void 0 : r.body) ?? [];
+      return arr.map((s) => ({
+        name: `shard-${s.shard}-${s.prirep}`,
+        partitionType: "SHARD",
+        highValue: `${s.prirep === "p" ? "主" : "副"} @ ${s.node ?? ""}`,
+        rows: Number(s.docs ?? 0),
+        tablespace: s.state
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async listTriggers() {
+    return [];
+  },
+  async setTriggerEnabled() {
+    return { ok: false, error: "Elasticsearch 不支持触发器" };
+  },
+  async dropTrigger() {
+    return { ok: false, error: "Elasticsearch 不支持触发器" };
+  },
+  async refreshMaterializedView() {
+    return { ok: false, error: "Elasticsearch 不支持物化视图" };
+  },
+  async dropMaterializedView() {
+    return { ok: false, error: "Elasticsearch 不支持物化视图" };
+  },
+  async createSequence() {
+    return { ok: false, error: "Elasticsearch 不支持序列" };
+  },
+  async dropSequence() {
+    return { ok: false, error: "Elasticsearch 不支持序列" };
+  },
+  async getTableColumns(name, _db, table) {
+    var _a, _b;
+    const c = getClient$1(name);
+    try {
+      const r = await c.indices.getMapping({ index: table });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const idxKey = Object.keys(body)[0];
+      const props = ((_b = (_a = body == null ? void 0 : body[idxKey]) == null ? void 0 : _a.mappings) == null ? void 0 : _b.properties) ?? {};
+      const flat = flattenMapping(props);
+      const cols = [
+        { name: "_id", type: "keyword", nullable: false, pk: true, comment: "文档主键（_id 元字段）" },
+        { name: "_index", type: "keyword", nullable: false, pk: false, comment: "索引名（元字段，只读）" },
+        { name: "_score", type: "float", nullable: true, pk: false, comment: "检索得分（只读）" }
+      ];
+      for (const f of flat) {
+        cols.push({
+          name: f.name,
+          type: f.type,
+          nullable: true,
+          pk: false,
+          comment: f.name.includes(".") ? "嵌套字段" : ""
+        });
+      }
+      return cols;
+    } catch (e) {
+      throw new Error(`读取 mapping 失败: ${(e == null ? void 0 : e.message) ?? e}`);
+    }
+  },
+  async getTableIndexes(name, _db, table) {
+    var _a, _b;
+    const c = getClient$1(name);
+    try {
+      const out = [];
+      out.push({ name: "_id", type: "BTREE", method: "BTREE", columns: ["_id"], unique: true, comment: "Elasticsearch 主键（_id）" });
+      const r = await c.indices.getMapping({ index: table });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const idxKey = Object.keys(body)[0];
+      const props = ((_b = (_a = body == null ? void 0 : body[idxKey]) == null ? void 0 : _a.mappings) == null ? void 0 : _b.properties) ?? {};
+      const flat = flattenMapping(props);
+      for (const f of flat) {
+        const t = f.type.toLowerCase();
+        let kind = "INVERTED";
+        if (t === "keyword" || t === "numeric" || t === "long" || t === "integer" || t === "date") kind = "BTREE";
+        if (t === "text") kind = "INVERTED";
+        if (t === "geo_point" || t === "geo_shape") kind = "GEO";
+        if (t === "dense_vector" || t === "sparse_vector") kind = "VECTOR";
+        out.push({
+          name: `idx_${f.name.replace(/\./g, "_")}`,
+          type: kind,
+          method: kind,
+          columns: [f.name],
+          unique: false,
+          comment: `field type=${f.type}`
+        });
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  },
+  async getTableForeignKeys() {
+    return [];
+  },
+  async getTableData(name, _db, table, page, pageSize) {
+    var _a, _b, _c, _d;
+    const c = getClient$1(name);
+    const offset = Math.max(0, (page - 1) * pageSize);
+    const safeFrom = Math.min(offset, 1e4 - pageSize);
+    if (offset > 1e4 - pageSize) {
+      return await pagedWithSearchAfter(c, table, offset, pageSize);
+    }
+    try {
+      const r = await c.search({
+        index: table,
+        from: safeFrom,
+        size: pageSize,
+        track_total_hits: true,
+        sort: [{ _doc: "asc" }]
+      });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const total = typeof ((_a = body.hits) == null ? void 0 : _a.total) === "number" ? body.hits.total : ((_c = (_b = body.hits) == null ? void 0 : _b.total) == null ? void 0 : _c.value) ?? 0;
+      const rows = (((_d = body.hits) == null ? void 0 : _d.hits) ?? []).map(hitToRow);
+      return { rows, total };
+    } catch (e) {
+      throw new Error(`检索失败: ${(e == null ? void 0 : e.message) ?? e}`);
+    }
+  },
+  async getAllTableData(name, _db, table) {
+    const c = getClient$1(name);
+    return await scanAllDocs(c, table, 5e3);
+  },
+  // ===== 命令 / 脚本 =====
+  async execute(name, command, db) {
+    return await runEsCommand(name, command, db);
+  },
+  async executeScript(name, sql2, db) {
+    var _a;
+    const stmts = splitEsScript(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    for (const stmt of stmts) {
+      try {
+        const r = await runEsCommand(name, stmt, db);
+        if (r.error) {
+          results.push({ sql: stmt, ok: false, error: r.error });
+          totalFail++;
+        } else {
+          results.push({ sql: stmt, ok: true, rowCount: ((_a = r.rows) == null ? void 0 : _a.length) ?? 0, affectedRows: r.affectedRows });
+          totalOk++;
+        }
+      } catch (e) {
+        results.push({ sql: stmt, ok: false, error: (e == null ? void 0 : e.message) ?? String(e) });
+        totalFail++;
+      }
+    }
+    return { results, totalOk, totalFail };
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    const abort = new AbortController();
+    runningQueries$1.set(queryId, { connName: name, abort });
+    try {
+      return await runEsCommand(name, sql2, db, abort.signal);
+    } finally {
+      runningQueries$1.delete(queryId);
+    }
+  },
+  async cancelQuery(name, queryId) {
+    const info = runningQueries$1.get(queryId);
+    if (!info) return { ok: false, error: "查询已结束或不存在" };
+    try {
+      info.abort.abort();
+      if (info.taskId) {
+        try {
+          await getClient$1(name).tasks.cancel({ task_id: info.taskId });
+        } catch {
+        }
+      }
+      runningQueries$1.delete(queryId);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async getCreateTableDDL(name, _db, table) {
+    return await buildIndexDDL(name, table);
+  },
+  async getObjectDDL(name, _db, kind, objName) {
+    if (kind === "TABLE" || kind === "VIEW" || kind === "MATERIALIZED_VIEW") {
+      return await buildIndexDDL(name, objName);
+    }
+    return `// Elasticsearch 不支持对象类型: ${kind}`;
+  },
+  async createDatabase(_name, _db) {
+    return { ok: false, error: 'Elasticsearch 没有"数据库"概念。请通过 PUT /<index> 或 CREATE TABLE 来创建索引。' };
+  },
+  async dropDatabase(_name, _db) {
+    return { ok: false, error: 'Elasticsearch 没有"数据库"概念，无法删除虚拟分组。请逐个删除索引。' };
+  },
+  async dropTable(name, _db, table) {
+    try {
+      await getClient$1(name).indices.delete({ index: table });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async truncateTable(name, _db, table) {
+    try {
+      await getClient$1(name).deleteByQuery({
+        index: table,
+        refresh: true,
+        wait_for_completion: true,
+        body: { query: { match_all: {} } }
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dumpDatabase(name, db, options) {
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options ?? {} };
+    const c = getClient$1(name);
+    const tables = await ElasticsearchDriver.listTables(name, db);
+    const lines = [];
+    lines.push(`// Navicat Elasticsearch 导出 (REST/NDJSON 风格脚本)`);
+    lines.push(`// Bucket: ${db}`);
+    lines.push(`// Generated: ${(/* @__PURE__ */ new Date()).toISOString()}`);
+    lines.push(`// 用法: 把 GET/PUT/POST 行直接粘进 Kibana DevTools，或用 curl/_bulk 重放`);
+    lines.push("");
+    for (const t of tables) {
+      lines.push(`// ===== Index: ${t.name} =====`);
+      if (opts.addDropTable) {
+        lines.push(`DELETE /${t.name}`);
+        lines.push("");
+      }
+      if (opts.includeStructure) {
+        const ddl = await buildIndexDDL(name, t.name);
+        lines.push(ddl);
+        lines.push("");
+      }
+      if (opts.includeData) {
+        try {
+          const docs = await scanAllDocs(c, t.name, 5e3);
+          if (docs.length > 0) {
+            lines.push(`// ----- Bulk insert (${docs.length} docs) -----`);
+            lines.push(`POST /${t.name}/_bulk`);
+            for (const d of docs) {
+              const id = d._id;
+              const body = { ...d };
+              delete body._id;
+              delete body._index;
+              delete body._score;
+              const meta = id ? { index: { _id: id } } : { index: {} };
+              lines.push(JSON.stringify(meta));
+              lines.push(JSON.stringify(body));
+            }
+            lines.push("");
+          } else {
+            lines.push(`// (空索引 ${t.name})`);
+            lines.push("");
+          }
+        } catch (e) {
+          lines.push(`// 导出数据失败: ${(e == null ? void 0 : e.message) ?? e}`);
+          lines.push("");
+        }
+      }
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, _db, table, columns, rows, mode) {
+    var _a, _b, _c, _d;
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      const c = getClient$1(name);
+      if (mode === "replace") {
+        await c.deleteByQuery({ index: table, refresh: true, body: { query: { match_all: {} } } });
+      }
+      let fieldTypes = {};
+      try {
+        const m = await c.indices.getMapping({ index: table });
+        const body2 = (m == null ? void 0 : m.body) ?? m;
+        const props = ((_b = (_a = body2 == null ? void 0 : body2[Object.keys(body2)[0]]) == null ? void 0 : _a.mappings) == null ? void 0 : _b.properties) ?? {};
+        for (const f of flattenMapping(props)) fieldTypes[f.name] = f.type;
+      } catch {
+      }
+      const operations = [];
+      for (const r2 of rows) {
+        const id = r2._id;
+        const doc = {};
+        for (const col of columns) {
+          if (col === "_id" || col === "_index" || col === "_score") continue;
+          if (r2[col] === void 0) continue;
+          doc[col] = reviveValue(r2[col], fieldTypes[col]);
+        }
+        if (mode === "update" && id != null && id !== "") {
+          operations.push({ update: { _index: table, _id: String(id) } });
+          operations.push({ doc, doc_as_upsert: true });
+        } else if (id != null && id !== "") {
+          operations.push({ index: { _index: table, _id: String(id) } });
+          operations.push(doc);
+        } else {
+          operations.push({ index: { _index: table } });
+          operations.push(doc);
+        }
+      }
+      const r = await c.bulk({ refresh: "wait_for", operations });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const items = (body == null ? void 0 : body.items) ?? [];
+      let affected = 0;
+      let firstError;
+      for (const it of items) {
+        const op = it.index || it.update || it.create || it.delete;
+        if (op == null ? void 0 : op.error) {
+          firstError || (firstError = `${((_c = op.error) == null ? void 0 : _c.type) ?? "error"}: ${((_d = op.error) == null ? void 0 : _d.reason) ?? ""}`);
+        } else if (op == null ? void 0 : op.result) {
+          affected++;
+        }
+      }
+      if (firstError && affected === 0) {
+        return { ok: false, affectedRows: 0, error: firstError };
+      }
+      return { ok: true, affectedRows: affected };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async updateRow(name, _db, table, pkColumns, pkValues, changes) {
+    var _a, _b, _c, _d, _e;
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      const c = getClient$1(name);
+      const id = resolveId(pkColumns, pkValues);
+      if (id == null || id === "") {
+        return { ok: false, affectedRows: 0, error: "缺少 _id（主键），无法定位文档" };
+      }
+      let fieldTypes = {};
+      try {
+        const m = await c.indices.getMapping({ index: table });
+        const body2 = (m == null ? void 0 : m.body) ?? m;
+        const props = ((_b = (_a = body2 == null ? void 0 : body2[Object.keys(body2)[0]]) == null ? void 0 : _a.mappings) == null ? void 0 : _b.properties) ?? {};
+        for (const f of flattenMapping(props)) fieldTypes[f.name] = f.type;
+      } catch {
+      }
+      const safeChanges = { ...changes };
+      delete safeChanges._id;
+      delete safeChanges._index;
+      delete safeChanges._score;
+      const revived = reviveRow(safeChanges, fieldTypes);
+      const r = await c.update({
+        index: table,
+        id: String(id),
+        refresh: "wait_for",
+        body: { doc: revived }
+      });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      if ((body == null ? void 0 : body.result) === "updated" || (body == null ? void 0 : body.result) === "noop") {
+        return { ok: true, affectedRows: body.result === "updated" ? 1 : 0 };
+      }
+      return { ok: true, affectedRows: 1 };
+    } catch (e) {
+      const msg = ((_e = (_d = (_c = e == null ? void 0 : e.meta) == null ? void 0 : _c.body) == null ? void 0 : _d.error) == null ? void 0 : _e.reason) || (e == null ? void 0 : e.message) || String(e);
+      if (/document_missing/i.test(msg)) {
+        return { ok: false, affectedRows: 0, error: "没有匹配的文档（_id 可能已被删除）" };
+      }
+      return { ok: false, affectedRows: 0, error: msg };
+    }
+  },
+  async deleteRows(name, _db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    try {
+      const c = getClient$1(name);
+      const operations = [];
+      for (const pkv of pkValuesList) {
+        const id = resolveId(pkColumns, pkv);
+        if (id == null || id === "") continue;
+        operations.push({ delete: { _index: table, _id: String(id) } });
+      }
+      if (operations.length === 0) return { ok: false, affectedRows: 0, error: "所有行都缺少 _id" };
+      const r = await c.bulk({ refresh: "wait_for", operations });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const items = (body == null ? void 0 : body.items) ?? [];
+      let affected = 0;
+      for (const it of items) {
+        const op = it.delete;
+        if ((op == null ? void 0 : op.result) === "deleted") affected++;
+      }
+      return { ok: true, affectedRows: affected };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async insertRow(name, _db, table, row) {
+    var _a, _b;
+    try {
+      const c = getClient$1(name);
+      let fieldTypes = {};
+      try {
+        const m = await c.indices.getMapping({ index: table });
+        const body2 = (m == null ? void 0 : m.body) ?? m;
+        const props = ((_b = (_a = body2 == null ? void 0 : body2[Object.keys(body2)[0]]) == null ? void 0 : _a.mappings) == null ? void 0 : _b.properties) ?? {};
+        for (const f of flattenMapping(props)) fieldTypes[f.name] = f.type;
+      } catch {
+      }
+      const id = row._id;
+      const doc = {};
+      for (const [k, v] of Object.entries(row)) {
+        if (k === "_id" || k === "_index" || k === "_score") continue;
+        if (v === void 0) continue;
+        doc[k] = reviveValue(v, fieldTypes[k]);
+      }
+      const params = {
+        index: table,
+        refresh: "wait_for",
+        body: doc
+      };
+      if (id != null && id !== "") params.id = String(id);
+      const r = await c.index(params);
+      const body = (r == null ? void 0 : r.body) ?? r;
+      return {
+        ok: true,
+        affectedRows: 1,
+        insertedId: (body == null ? void 0 : body._id) ?? null
+      };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async alterDatabase() {
+    return { ok: false, error: "Elasticsearch 没有数据库级字符集/排序规则" };
+  },
+  async duplicateTable(name, _db, srcTable, newTable, includeData) {
+    var _a;
+    try {
+      const c = getClient$1(name);
+      const m = await c.indices.get({ index: srcTable });
+      const body = (m == null ? void 0 : m.body) ?? m;
+      const meta = (body == null ? void 0 : body[srcTable]) ?? (body == null ? void 0 : body[Object.keys(body)[0]]) ?? {};
+      const settings = sanitizeSettings(((_a = meta.settings) == null ? void 0 : _a.index) ?? meta.settings ?? {});
+      const mappings = meta.mappings ?? {};
+      const aliases = {};
+      await c.indices.create({
+        index: newTable,
+        body: { settings, mappings, aliases }
+      });
+      if (includeData) {
+        await c.reindex({
+          refresh: true,
+          wait_for_completion: true,
+          body: { source: { index: srcTable }, dest: { index: newTable } }
+        });
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async renameTable(name, _db, oldName, newName) {
+    try {
+      const c = getClient$1(name);
+      const dup = await ElasticsearchDriver.duplicateTable(name, "", oldName, newName, true);
+      if (!dup.ok) return dup;
+      await c.indices.delete({ index: oldName });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async maintainTable(name, _db, table, op) {
+    const c = getClient$1(name);
+    try {
+      if (op === "analyze") {
+        const r = await c.indices.stats({ index: table, metric: "docs,store,indexing,search,merges,refresh,flush" });
+        return { ok: true, output: JSON.stringify((r == null ? void 0 : r.body) ?? r, null, 2) };
+      }
+      if (op === "optimize") {
+        const r = await c.indices.forcemerge({ index: table, only_expunge_deletes: false, wait_for_completion: true });
+        return { ok: true, output: `forcemerge ok
+${JSON.stringify((r == null ? void 0 : r.body) ?? r, null, 2)}` };
+      }
+      if (op === "check") {
+        const r = await c.cat.shards({ index: table, format: "json" });
+        return { ok: true, output: JSON.stringify((r == null ? void 0 : r.body) ?? r, null, 2) };
+      }
+      if (op === "repair") {
+        await c.indices.refresh({ index: table });
+        try {
+          await c.indices.putSettings({
+            index: table,
+            body: { "index.blocks.read_only_allow_delete": null }
+          });
+        } catch {
+        }
+        return { ok: true, output: "refresh + 释放只读锁完成" };
+      }
+      return { ok: false, output: "", error: "未知操作" };
+    } catch (e) {
+      return { ok: false, output: "", error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options) {
+    var _a;
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options ?? {} };
+    const objects = [];
+    const rows = [];
+    if (!keyword) return { objects, rows };
+    try {
+      const c = getClient$1(name);
+      const tables = await ElasticsearchDriver.listTables(name, db);
+      if (opts.searchObjectNames) {
+        for (const t of tables) {
+          const hay = opts.caseSensitive ? t.name : t.name.toLowerCase();
+          const needle = opts.caseSensitive ? keyword : keyword.toLowerCase();
+          if (hay.includes(needle)) {
+            objects.push({ type: "table", name: t.name, table: t.name });
+          }
+        }
+      }
+      if (opts.searchData) {
+        for (const t of tables) {
+          try {
+            const r = await c.search({
+              index: t.name,
+              size: 50,
+              body: { query: { query_string: { query: keyword, default_operator: "AND" } } }
+            });
+            const body = (r == null ? void 0 : r.body) ?? r;
+            const hits = ((_a = body == null ? void 0 : body.hits) == null ? void 0 : _a.hits) ?? [];
+            for (const h of hits) {
+              const src = (h == null ? void 0 : h._source) ?? {};
+              for (const [field, val] of Object.entries(src)) {
+                const v = String(val ?? "");
+                const hayV = opts.caseSensitive ? v : v.toLowerCase();
+                const needle = opts.caseSensitive ? keyword : keyword.toLowerCase();
+                if (hayV.includes(needle)) {
+                  rows.push({
+                    table: t.name,
+                    column: field,
+                    value: v.slice(0, 200),
+                    pk: { _id: h._id }
+                  });
+                  if (rows.length >= 500) break;
+                }
+              }
+              if (rows.length >= 500) break;
+            }
+            if (rows.length >= 500) break;
+          } catch {
+          }
+        }
+      }
+    } catch {
+    }
+    return { objects, rows };
+  },
+  // ===== 监控：会话 / 进程 =====
+  async listSessions(name) {
+    const c = getClient$1(name);
+    try {
+      const r = await c.tasks.list({ detailed: true });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const out = [];
+      for (const node of Object.values((body == null ? void 0 : body.nodes) ?? {})) {
+        for (const [taskId, task] of Object.entries((node == null ? void 0 : node.tasks) ?? {})) {
+          out.push({
+            id: taskId,
+            user: (node == null ? void 0 : node.name) ?? "",
+            host: (node == null ? void 0 : node.host) ?? "",
+            db: "",
+            command: (task == null ? void 0 : task.action) ?? "",
+            state: (task == null ? void 0 : task.cancellable) ? "cancellable" : "running",
+            durationSec: Math.round(((task == null ? void 0 : task.running_time_in_nanos) ?? 0) / 1e9),
+            sql: (task == null ? void 0 : task.description) ?? ""
+          });
+        }
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  },
+  async killSession(name, sessionId) {
+    const c = getClient$1(name);
+    try {
+      await c.tasks.cancel({ task_id: String(sessionId) });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 服务端统计 =====
+  async serverStats(name) {
+    var _a, _b, _c, _d;
+    const c = getClient$1(name);
+    const variables = [];
+    const status = [];
+    try {
+      const info = ((_a = await c.info()) == null ? void 0 : _a.body) ?? await c.info();
+      variables.push({ name: "cluster_name", value: String((info == null ? void 0 : info.cluster_name) ?? ""), group: "Cluster" });
+      variables.push({ name: "cluster_uuid", value: String((info == null ? void 0 : info.cluster_uuid) ?? ""), group: "Cluster" });
+      variables.push({ name: "name", value: String((info == null ? void 0 : info.name) ?? ""), group: "Cluster" });
+      if (info == null ? void 0 : info.version) {
+        for (const [k, v] of Object.entries(info.version)) {
+          variables.push({ name: `version.${k}`, value: String(v ?? ""), group: "Version" });
+        }
+      }
+    } catch {
+    }
+    try {
+      const health = ((_b = await c.cluster.health()) == null ? void 0 : _b.body) ?? await c.cluster.health();
+      flattenInto(health, "", "Health", status);
+    } catch {
+    }
+    try {
+      const stats = ((_c = await c.cluster.stats()) == null ? void 0 : _c.body) ?? await c.cluster.stats();
+      flattenInto((stats == null ? void 0 : stats.indices) ?? {}, "", "ClusterStats.indices", status);
+      flattenInto((stats == null ? void 0 : stats.nodes) ?? {}, "", "ClusterStats.nodes", status);
+    } catch {
+    }
+    try {
+      const settings = ((_d = await c.cluster.getSettings({ include_defaults: true })) == null ? void 0 : _d.body) ?? await c.cluster.getSettings({ include_defaults: true });
+      flattenInto((settings == null ? void 0 : settings.persistent) ?? {}, "", "Settings.persistent", variables);
+      flattenInto((settings == null ? void 0 : settings.transient) ?? {}, "", "Settings.transient", variables);
+      flattenInto((settings == null ? void 0 : settings.defaults) ?? {}, "", "Settings.defaults", variables);
+    } catch {
+    }
+    return { variables, status };
+  },
+  // ===== 用户 / 角色管理（依赖 X-Pack security 插件，未启用时给出降级提示） =====
+  async listUsers(name) {
+    var _a;
+    const c = getClient$1(name);
+    try {
+      const r = ((_a = await c.security.getUser()) == null ? void 0 : _a.body) ?? await c.security.getUser();
+      return Object.values(r ?? {}).map((u) => ({
+        user: String(u.username ?? ""),
+        host: "",
+        plugin: "native",
+        locked: !u.enabled,
+        superuser: Array.isArray(u.roles) && u.roles.includes("superuser"),
+        comment: Array.isArray(u.roles) ? u.roles.join(", ") : ""
+      }));
+    } catch (e) {
+      if (/security_exception|disabled/i.test((e == null ? void 0 : e.message) ?? "")) return [];
+      return [];
+    }
+  },
+  async createUser(name, opts) {
+    const c = getClient$1(name);
+    try {
+      const roles = opts.superuser ? ["superuser"] : opts.defaultDb ? ["kibana_user"] : [];
+      await c.security.putUser({
+        username: opts.user,
+        body: {
+          password: opts.password ?? opts.user,
+          roles,
+          full_name: opts.user,
+          email: "",
+          enabled: true
+        }
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user) {
+    try {
+      await getClient$1(name).security.deleteUser({ username: user });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password) {
+    try {
+      await getClient$1(name).security.changePassword({
+        username: user,
+        body: { password }
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked(name, user, locked) {
+    const c = getClient$1(name);
+    try {
+      if (locked) {
+        await c.security.disableUser({ username: user });
+      } else {
+        await c.security.enableUser({ username: user });
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user) {
+    var _a, _b;
+    const c = getClient$1(name);
+    try {
+      const r = ((_a = await c.security.getUser({ username: user })) == null ? void 0 : _a.body) ?? await c.security.getUser({ username: user });
+      const u = r == null ? void 0 : r[user];
+      if (!u) return [];
+      const grants = [];
+      for (const role of u.roles ?? []) grants.push(`ROLE ${role}`);
+      for (const role of u.roles ?? []) {
+        try {
+          const rr = ((_b = await c.security.getRole({ name: role })) == null ? void 0 : _b.body) ?? await c.security.getRole({ name: role });
+          const def = rr == null ? void 0 : rr[role];
+          if (!def) continue;
+          for (const cluster of def.cluster ?? []) grants.push(`CLUSTER ${cluster} (via ${role})`);
+          for (const idx of def.indices ?? []) {
+            const targets = (idx.names ?? []).join(",");
+            const privs = (idx.privileges ?? []).join(",");
+            grants.push(`INDEX ${privs} ON ${targets} (via ${role})`);
+          }
+        } catch {
+        }
+      }
+      return grants;
+    } catch {
+      return [];
+    }
+  },
+  async grantPrivileges(name, change) {
+    var _a;
+    const c = getClient$1(name);
+    try {
+      const roleName = `nv_${change.user}`;
+      const indexNames = change.table ? [change.table] : change.db ? [`${normalizeWildcard(change.db)}*`] : ["*"];
+      const indexPrivs = [];
+      if (change.privileges === "ALL") {
+        indexPrivs.push("all");
+      } else {
+        for (const p of change.privileges) {
+          const lower = p.toLowerCase();
+          if (lower === "select" || lower === "read") indexPrivs.push("read");
+          else if (lower === "insert" || lower === "write" || lower === "create") indexPrivs.push("write", "create_index");
+          else if (lower === "delete" || lower === "drop") indexPrivs.push("delete", "delete_index");
+          else if (lower === "view_index_metadata") indexPrivs.push("view_index_metadata");
+          else if (lower === "monitor") indexPrivs.push("monitor");
+          else if (lower === "manage") indexPrivs.push("manage");
+          else if (lower === "all") indexPrivs.push("all");
+        }
+      }
+      const uniqPrivs = Array.from(new Set(indexPrivs));
+      if (uniqPrivs.length === 0) return { ok: false, error: "没有可识别的权限" };
+      const cluster = change.withGrantOption ? ["manage_security"] : [];
+      await c.security.putRole({
+        name: roleName,
+        body: {
+          cluster,
+          indices: [{ names: indexNames, privileges: uniqPrivs }]
+        }
+      });
+      const ru = ((_a = await c.security.getUser({ username: change.user })) == null ? void 0 : _a.body) ?? await c.security.getUser({ username: change.user });
+      const u = ru == null ? void 0 : ru[change.user];
+      const existingRoles = (u == null ? void 0 : u.roles) ?? [];
+      const allRoles = Array.from(/* @__PURE__ */ new Set([...existingRoles, roleName]));
+      await c.security.putUser({
+        username: change.user,
+        body: { roles: allRoles }
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    var _a;
+    const c = getClient$1(name);
+    try {
+      const roleName = `nv_${change.user}`;
+      try {
+        await c.security.deleteRole({ name: roleName });
+      } catch {
+      }
+      const ru = ((_a = await c.security.getUser({ username: change.user })) == null ? void 0 : _a.body) ?? await c.security.getUser({ username: change.user });
+      const u = ru == null ? void 0 : ru[change.user];
+      const existingRoles = (u == null ? void 0 : u.roles) ?? [];
+      const remain = existingRoles.filter((r) => r !== roleName);
+      await c.security.putUser({
+        username: change.user,
+        body: { roles: remain }
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+function resolveId(pkColumns, pkValues) {
+  if (pkColumns.includes("_id") && pkValues._id != null) return String(pkValues._id);
+  if (pkValues._id != null) return String(pkValues._id);
+  if (pkColumns.length > 0) {
+    const v = pkValues[pkColumns[0]];
+    return v == null ? null : String(v);
+  }
+  return null;
+}
+async function buildIndexDDL(name, table) {
+  var _a, _b;
+  try {
+    const c = getClient$1(name);
+    const r = ((_a = await c.indices.get({ index: table })) == null ? void 0 : _a.body) ?? await c.indices.get({ index: table });
+    const body = r;
+    const meta = (body == null ? void 0 : body[table]) ?? (body == null ? void 0 : body[Object.keys(body)[0]]) ?? {};
+    const settings = sanitizeSettings(((_b = meta == null ? void 0 : meta.settings) == null ? void 0 : _b.index) ?? (meta == null ? void 0 : meta.settings) ?? {});
+    const mappings = (meta == null ? void 0 : meta.mappings) ?? {};
+    const aliases = (meta == null ? void 0 : meta.aliases) ?? {};
+    const lines = [];
+    lines.push(`// Navicat Elasticsearch DDL`);
+    lines.push(`// Index: ${table}`);
+    lines.push(`// Generated: ${(/* @__PURE__ */ new Date()).toISOString()}`);
+    lines.push("");
+    lines.push(`PUT /${table}`);
+    lines.push(JSON.stringify({
+      settings: { index: settings },
+      mappings,
+      aliases
+    }, null, 2));
+    return lines.join("\n");
+  } catch (e) {
+    return `// 获取索引 DDL 失败: ${(e == null ? void 0 : e.message) ?? e}`;
+  }
+}
+function sanitizeSettings(s) {
+  if (!s || typeof s !== "object") return {};
+  const banned = /* @__PURE__ */ new Set([
+    "creation_date",
+    "uuid",
+    "provided_name",
+    "version",
+    "history",
+    "routing",
+    "verified_before_close",
+    "mapping.single_type"
+  ]);
+  const out = {};
+  for (const [k, v] of Object.entries(s)) {
+    if (banned.has(k)) continue;
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const nested = sanitizeSettings(v);
+      if (Object.keys(nested).length > 0) out[k] = nested;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+async function scanAllDocs(c, table, hardLimit = 5e3) {
+  var _a, _b;
+  const out = [];
+  let pitId = null;
+  try {
+    const pit = await c.openPointInTime({ index: table, keep_alive: "1m" });
+    pitId = ((_a = (pit == null ? void 0 : pit.body) ?? pit) == null ? void 0 : _a.id) ?? null;
+    let searchAfter;
+    while (out.length < hardLimit) {
+      const params = {
+        body: {
+          size: Math.min(1e3, hardLimit - out.length),
+          pit: pitId ? { id: pitId, keep_alive: "1m" } : void 0,
+          sort: [{ _shard_doc: "asc" }],
+          search_after: searchAfter
+        }
+      };
+      if (!pitId) {
+        delete params.body.pit;
+        params.index = table;
+        params.body.from = out.length;
+        delete params.body.search_after;
+      }
+      const r = await c.search(params);
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const hits = ((_b = body == null ? void 0 : body.hits) == null ? void 0 : _b.hits) ?? [];
+      if (hits.length === 0) break;
+      for (const h of hits) out.push(hitToRow(h));
+      if (!pitId) break;
+      searchAfter = hits[hits.length - 1].sort;
+      if (hits.length < (params.body.size ?? 0)) break;
+    }
+  } finally {
+    if (pitId) {
+      try {
+        await c.closePointInTime({ body: { id: pitId } });
+      } catch {
+      }
+    }
+  }
+  return out;
+}
+async function pagedWithSearchAfter(c, table, offset, pageSize) {
+  var _a, _b, _c, _d, _e, _f;
+  let pitId = null;
+  try {
+    const pit = await c.openPointInTime({ index: table, keep_alive: "1m" });
+    pitId = ((_a = (pit == null ? void 0 : pit.body) ?? pit) == null ? void 0 : _a.id) ?? null;
+    const head = await c.search({ body: {
+      size: 0,
+      track_total_hits: true,
+      pit: pitId ? { id: pitId, keep_alive: "1m" } : void 0
+    } });
+    const headBody = (head == null ? void 0 : head.body) ?? head;
+    const total = typeof ((_b = headBody.hits) == null ? void 0 : _b.total) === "number" ? headBody.hits.total : ((_d = (_c = headBody.hits) == null ? void 0 : _c.total) == null ? void 0 : _d.value) ?? 0;
+    let scanned = 0;
+    let searchAfter;
+    while (scanned < offset) {
+      const want = Math.min(1e3, offset - scanned);
+      const r2 = await c.search({ body: {
+        size: want,
+        pit: pitId ? { id: pitId, keep_alive: "1m" } : void 0,
+        sort: [{ _shard_doc: "asc" }],
+        search_after: searchAfter,
+        _source: false
+      } });
+      const body2 = (r2 == null ? void 0 : r2.body) ?? r2;
+      const hits = ((_e = body2 == null ? void 0 : body2.hits) == null ? void 0 : _e.hits) ?? [];
+      if (hits.length === 0) {
+        return { rows: [], total };
+      }
+      scanned += hits.length;
+      searchAfter = hits[hits.length - 1].sort;
+      if (hits.length < want) {
+        return { rows: [], total };
+      }
+    }
+    const r = await c.search({ body: {
+      size: pageSize,
+      pit: pitId ? { id: pitId, keep_alive: "1m" } : void 0,
+      sort: [{ _shard_doc: "asc" }],
+      search_after: searchAfter
+    } });
+    const body = (r == null ? void 0 : r.body) ?? r;
+    const rows = (((_f = body.hits) == null ? void 0 : _f.hits) ?? []).map(hitToRow);
+    return { rows, total };
+  } finally {
+    if (pitId) {
+      try {
+        await c.closePointInTime({ body: { id: pitId } });
+      } catch {
+      }
+    }
+  }
+}
+async function runEsCommand(name, command, db, signal) {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  const c = getClient$1(name);
+  const text = (command ?? "").trim();
+  if (!text) return { rows: [] };
+  if (/^(GET|POST|PUT|DELETE|HEAD|PATCH)\s+\//i.test(text)) {
+    try {
+      const parsed = parseRestCommand(text);
+      if (!parsed) return { error: "REST 命令解析失败" };
+      const r = await c.transport.request({
+        method: parsed.method,
+        path: parsed.path,
+        body: parsed.body,
+        querystring: void 0
+      }, { signal });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      return formatResult(body, parsed.path);
+    } catch (e) {
+      return { error: extractError(e) };
+    }
+  }
+  if (looksLikeJsonDsl(text)) {
+    try {
+      const parsed = JSON.parse(text);
+      const idx = pickIndexFromBody(parsed) || (db && !VIRTUAL_DBS.includes(db) ? db : "_all");
+      const r = await c.search({ index: idx, body: parsed }, { signal });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const hits = ((_a = body == null ? void 0 : body.hits) == null ? void 0 : _a.hits) ?? [];
+      const total = typeof ((_b = body == null ? void 0 : body.hits) == null ? void 0 : _b.total) === "number" ? body.hits.total : ((_d = (_c = body == null ? void 0 : body.hits) == null ? void 0 : _c.total) == null ? void 0 : _d.value) ?? 0;
+      const rows = hits.map(hitToRow);
+      return { rows, columns: rows.length > 0 ? Object.keys(rows[0]) : ["_id", "_index", "_score"], affectedRows: void 0 };
+    } catch (e) {
+      return { error: extractError(e) };
+    }
+  }
+  if (looksLikeSql(text)) {
+    try {
+      const r = await c.sql.query({
+        body: { query: text.replace(/;$/, ""), fetch_size: 1e3 }
+      }, { signal });
+      const body = (r == null ? void 0 : r.body) ?? r;
+      const cols = ((body == null ? void 0 : body.columns) ?? []).map((c2) => String(c2.name));
+      const rows = ((body == null ? void 0 : body.rows) ?? []).map((arr) => {
+        const o = {};
+        for (let i = 0; i < cols.length; i++) o[cols[i]] = arr[i];
+        return o;
+      });
+      let cursor = body == null ? void 0 : body.cursor;
+      while (cursor && rows.length < 5e3) {
+        const r2 = await c.sql.query({ body: { cursor } }, { signal });
+        const body2 = (r2 == null ? void 0 : r2.body) ?? r2;
+        for (const arr of (body2 == null ? void 0 : body2.rows) ?? []) {
+          const o = {};
+          for (let i = 0; i < cols.length; i++) o[cols[i]] = arr[i];
+          rows.push(o);
+        }
+        cursor = body2 == null ? void 0 : body2.cursor;
+      }
+      if (cursor) {
+        try {
+          await c.sql.clearCursor({ body: { cursor } });
+        } catch {
+        }
+      }
+      return { rows, columns: cols };
+    } catch (e) {
+      return { error: extractError(e) };
+    }
+  }
+  const single = text.replace(/;$/, "").trim().toUpperCase();
+  try {
+    if (single === "PING") {
+      const r = await c.ping();
+      return { rows: [{ pong: !!r }] };
+    }
+    if (single === "CLUSTER HEALTH" || single === "HEALTH") {
+      const r = ((_e = await c.cluster.health()) == null ? void 0 : _e.body) ?? await c.cluster.health();
+      return { rows: [r] };
+    }
+    if (single === "NODES" || single === "CAT NODES") {
+      const r = ((_f = await c.cat.nodes({ format: "json" })) == null ? void 0 : _f.body) ?? await c.cat.nodes({ format: "json" });
+      return { rows: Array.isArray(r) ? r : [] };
+    }
+    if (single === "INDICES" || single === "CAT INDICES") {
+      const r = ((_g = await c.cat.indices({ format: "json" })) == null ? void 0 : _g.body) ?? await c.cat.indices({ format: "json" });
+      return { rows: Array.isArray(r) ? r : [] };
+    }
+    if (single === "ALIASES" || single === "CAT ALIASES") {
+      const r = ((_h = await c.cat.aliases({ format: "json" })) == null ? void 0 : _h.body) ?? await c.cat.aliases({ format: "json" });
+      return { rows: Array.isArray(r) ? r : [] };
+    }
+    if (single === "INFO" || single === "VERSION") {
+      const r = ((_i = await c.info()) == null ? void 0 : _i.body) ?? await c.info();
+      return { rows: [r] };
+    }
+    return { error: `Elasticsearch 命令解析失败：请使用 REST（如 GET /_cat/indices?format=json）、JSON DSL（如 {"query":{"match_all":{}}}）、ES SQL 或单行命令（PING / CLUSTER HEALTH / INDICES / NODES / ALIASES / INFO）` };
+  } catch (e) {
+    return { error: extractError(e) };
+  }
+}
+function pickIndexFromBody(body) {
+  if (!body || typeof body !== "object") return void 0;
+  if (typeof body.index === "string") return body.index;
+  if (Array.isArray(body.indices)) return body.indices.join(",");
+  return void 0;
+}
+function formatResult(body, path2) {
+  var _a;
+  if ((_a = body == null ? void 0 : body.hits) == null ? void 0 : _a.hits) {
+    const hits = body.hits.hits;
+    const rows = hits.map(hitToRow);
+    return {
+      rows,
+      columns: rows.length > 0 ? Object.keys(rows[0]) : ["_id", "_index", "_score"]
+    };
+  }
+  if ((body == null ? void 0 : body.items) && Array.isArray(body.items)) {
+    return {
+      rows: body.items.map((it, i) => ({
+        "#": i + 1,
+        op: Object.keys(it)[0],
+        result: JSON.stringify(it[Object.keys(it)[0]])
+      })),
+      affectedRows: body.items.length
+    };
+  }
+  if (Array.isArray(body)) {
+    return { rows: body, columns: body.length > 0 ? Object.keys(body[0]) : [] };
+  }
+  if (body && typeof body === "object") {
+    return { rows: [serializeRowFlat(body)] };
+  }
+  return { rows: [{ result: String(body ?? "") }] };
+}
+function serializeRowFlat(obj) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    out[k] = serializeEsValue(v);
+  }
+  return out;
+}
+function extractError(e) {
+  var _a, _b;
+  if (!e) return "未知错误";
+  if ((_b = (_a = e.meta) == null ? void 0 : _a.body) == null ? void 0 : _b.error) {
+    const err = e.meta.body.error;
+    if (typeof err === "string") return err;
+    return `${err.type ?? "error"}: ${err.reason ?? ""}${err.caused_by ? ` (${err.caused_by.type}: ${err.caused_by.reason})` : ""}`;
+  }
+  return e.message ?? String(e);
+}
+function normalizeWildcard(db) {
+  if (db === "default" || db === "system" || db === "*") return "";
+  if (db.endsWith("*")) return db;
+  return db;
+}
+function formatBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return "0B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = n;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v.toFixed(i === 0 ? 0 : 1)}${units[i]}`;
+}
+function flattenInto(obj, prefix, group, arr) {
+  if (!obj || typeof obj !== "object") return;
+  for (const [k, v] of Object.entries(obj)) {
+    const full = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+      flattenInto(v, full, group, arr);
+    } else {
+      arr.push({ name: full, value: v == null ? "" : typeof v === "string" ? v : JSON.stringify(v), group });
+    }
+  }
+}
+async function closeAllElasticsearch() {
+  for (const [n, h] of Array.from(clients.entries())) {
+    try {
+      await h.client.close();
+    } catch {
+    }
+    clients.delete(n);
+  }
+  for (const [qid, info] of Array.from(runningQueries$1.entries())) {
+    try {
+      info.abort.abort();
+    } catch {
+    }
+    runningQueries$1.delete(qid);
+  }
+}
+let snowflake = null;
+function getSnowflake() {
+  var _a;
+  if (!snowflake) {
+    snowflake = require("snowflake-sdk");
+    try {
+      (_a = snowflake.configure) == null ? void 0 : _a.call(snowflake, { logLevel: "OFF", additionalLogToConsole: false });
+    } catch {
+    }
+  }
+  return snowflake;
+}
+const conns = /* @__PURE__ */ new Map();
+const runningQueries = /* @__PURE__ */ new Map();
+function getHandle(name) {
+  const h = conns.get(name);
+  if (!h) throw new Error(`连接 "${name}" 未打开`);
+  return h;
+}
+function getClient(name) {
+  return getHandle(name).client;
+}
+function buildSnowflakeOptions(cfg) {
+  var _a, _b, _c;
+  if (!cfg.host) throw new Error("Snowflake 需要在主机字段填 account 标识 (例如 myorg-myacct)");
+  let account = String(cfg.host).trim();
+  account = account.replace(/^https?:\/\//, "").replace(/\.snowflakecomputing\.com\/?$/i, "").replace(/\/$/, "");
+  if (!account) throw new Error("Snowflake account 解析为空");
+  const opts = {
+    account,
+    application: "NavicatClone",
+    clientSessionKeepAlive: true,
+    rowMode: "object"
+  };
+  if (cfg.user) opts.username = cfg.user;
+  if (cfg.password) opts.password = cfg.password;
+  if (cfg.database) {
+    const parts = String(cfg.database).split(".");
+    if (parts.length >= 1 && parts[0]) opts.database = parts[0];
+    if (parts.length >= 2 && parts[1]) opts.schema = parts[1];
+  }
+  const extra = ((_a = cfg.http) == null ? void 0 : _a.headers) ?? {};
+  for (const [k, v] of Object.entries(extra)) {
+    const lower = String(k).toLowerCase();
+    if (lower === "warehouse" && v) opts.warehouse = String(v);
+    else if (lower === "role" && v) opts.role = String(v);
+    else if (lower === "schema" && v) opts.schema = String(v);
+    else if (lower === "authenticator" && v) opts.authenticator = String(v);
+    else if (lower === "token" && v) opts.token = String(v);
+  }
+  if (((_b = cfg.http) == null ? void 0 : _b.pathPrefix) && /^https?:\/\//i.test(cfg.http.pathPrefix)) {
+    opts.accessUrl = cfg.http.pathPrefix;
+  }
+  if (((_c = cfg.ssl) == null ? void 0 : _c.enabled) && cfg.ssl.rejectUnauthorized === false) {
+    opts.disableOCSPChecks = true;
+  }
+  if (cfg.port && cfg.port !== 443) opts.port = cfg.port;
+  return opts;
+}
+function connectAsync(client) {
+  return new Promise((resolve, reject) => {
+    client.connect((err) => err ? reject(err) : resolve());
+  });
+}
+function destroyAsync(client) {
+  return new Promise((resolve) => {
+    try {
+      client.destroy((err) => {
+        if (err) {
+          console.warn("[snowflake] destroy:", err.message ?? err);
+        }
+        resolve();
+      });
+    } catch {
+      resolve();
+    }
+  });
+}
+function execSql(client, sql2, binds) {
+  return new Promise((resolve, reject) => {
+    client.execute({
+      sqlText: sql2,
+      binds: binds && binds.length > 0 ? binds : void 0,
+      complete: (err, _stmt, rows) => {
+        var _a, _b, _c, _d;
+        if (err) {
+          reject(err);
+          return;
+        }
+        const cols = [];
+        try {
+          for (const c of ((_a = _stmt.getColumns) == null ? void 0 : _a.call(_stmt)) ?? []) cols.push(String(((_b = c.getName) == null ? void 0 : _b.call(c)) ?? c.name ?? ""));
+        } catch {
+        }
+        resolve({
+          rows: Array.isArray(rows) ? rows.map((r) => serializeRow(r)) : [],
+          columns: cols,
+          affectedRows: typeof _stmt.getNumUpdatedRows === "function" ? Number(_stmt.getNumUpdatedRows() ?? 0) : void 0,
+          statementId: ((_c = _stmt.getStatementId) == null ? void 0 : _c.call(_stmt)) ?? ((_d = _stmt.getQueryId) == null ? void 0 : _d.call(_stmt)) ?? void 0
+        });
+      }
+    });
+  });
+}
+async function show(client, sql2) {
+  const r = await execSql(client, sql2);
+  return r.rows;
+}
+function sfIdent(name) {
+  if (typeof name !== "string" || name.length === 0) {
+    throw new Error("Snowflake 标识符不能为空");
+  }
+  if (/[\x00-\x1F]/.test(name)) {
+    throw new Error("Snowflake 标识符含控制字符");
+  }
+  if (name.length > 255) {
+    throw new Error(`Snowflake 标识符过长: ${name.slice(0, 60)}...`);
+  }
+  return '"' + name.replace(/"/g, '""') + '"';
+}
+function sfLit(v) {
+  if (v === null || v === void 0) return "NULL";
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  return "'" + String(v).replace(/\\/g, "\\\\").replace(/'/g, "''") + "'";
+}
+function sfMetaName(name) {
+  if (typeof name !== "string" || name.length === 0) return name;
+  if (name.startsWith('"') && name.endsWith('"')) {
+    return name.slice(1, -1).replace(/""/g, '"');
+  }
+  return name.toUpperCase();
+}
+function splitFqn(table) {
+  const m = /^"((?:[^"]|"")+)"\."((?:[^"]|"")+)"$/.exec(table);
+  if (m) return { schema: m[1].replace(/""/g, '"'), tname: m[2].replace(/""/g, '"') };
+  const idx = table.indexOf(".");
+  if (idx > 0) return { schema: table.slice(0, idx), tname: table.slice(idx + 1) };
+  return { schema: "PUBLIC", tname: table };
+}
+function sfFqn(db, table) {
+  const { schema, tname } = splitFqn(table);
+  return `${sfIdent(db)}.${sfIdent(schema)}.${sfIdent(tname)}`;
+}
+function displayName(schema, name) {
+  return schema.toUpperCase() === "PUBLIC" ? name : `${schema}.${name}`;
+}
+const SnowflakeDriver = {
+  type: "Snowflake",
+  async test(cfg) {
+    let client = null;
+    try {
+      const sf = getSnowflake();
+      client = sf.createConnection(buildSnowflakeOptions(cfg));
+      await connectAsync(client);
+      await execSql(client, "SELECT 1");
+      await destroyAsync(client);
+      return { ok: true };
+    } catch (e) {
+      if (client) await destroyAsync(client).catch(() => {
+      });
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async open(cfg) {
+    if (conns.has(cfg.name)) return { ok: true };
+    try {
+      const sf = getSnowflake();
+      const client = sf.createConnection(buildSnowflakeOptions(cfg));
+      await connectAsync(client);
+      conns.set(cfg.name, { client, cfg });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async close(name) {
+    const h = conns.get(name);
+    if (h) {
+      try {
+        await destroyAsync(h.client);
+      } catch {
+      }
+      conns.delete(name);
+    }
+    for (const [qid, info] of Array.from(runningQueries.entries())) {
+      if (info.connName === name) runningQueries.delete(qid);
+    }
+  },
+  // ===== 库 / 对象列举 =====
+  async listDatabases(name) {
+    const c = getClient(name);
+    const rows = await show(
+      c,
+      `SELECT DATABASE_NAME FROM SNOWFLAKE.INFORMATION_SCHEMA.DATABASES
        WHERE DATABASE_NAME NOT IN ('SNOWFLAKE','SNOWFLAKE_SAMPLE_DATA','UTIL_DB')
           OR (DATABASE_NAME = 'SNOWFLAKE_SAMPLE_DATA' AND IS_CURRENT = 'YES')
-       ORDER BY DATABASE_NAME`);return t.length>0?t.map(s=>String(s.DATABASE_NAME??s.database_name??"")):(await J(r,"SHOW DATABASES")).map(s=>String(s.name??s.NAME??"")).filter(Boolean)},async listTables(e,r){const t=I(e);return r?(await J(t,`SELECT TABLE_SCHEMA, TABLE_NAME, ROW_COUNT, COMMENT
-       FROM ${N(r)}.INFORMATION_SCHEMA.TABLES
+       ORDER BY DATABASE_NAME`
+    );
+    if (rows.length > 0) return rows.map((r) => String(r.DATABASE_NAME ?? r.database_name ?? ""));
+    const showRows = await show(c, "SHOW DATABASES");
+    return showRows.map((r) => String(r.name ?? r.NAME ?? "")).filter(Boolean);
+  },
+  async listTables(name, db) {
+    const c = getClient(name);
+    if (!db) return [];
+    const rows = await show(
+      c,
+      `SELECT TABLE_SCHEMA, TABLE_NAME, ROW_COUNT, COMMENT
+       FROM ${sfIdent(db)}.INFORMATION_SCHEMA.TABLES
        WHERE TABLE_SCHEMA NOT IN ('INFORMATION_SCHEMA')
          AND TABLE_TYPE IN ('BASE TABLE','EXTERNAL TABLE','TEMPORARY TABLE','TRANSIENT')
-       ORDER BY TABLE_SCHEMA, TABLE_NAME`)).map(s=>({name:Ce(String(s.TABLE_SCHEMA??""),String(s.TABLE_NAME??"")),rows:Number(s.ROW_COUNT??0),engine:"Snowflake",comment:s.COMMENT?String(s.COMMENT):"",createdAt:""})):[]},async listViews(e,r){const t=I(e);return r?(await J(t,`SELECT TABLE_SCHEMA, TABLE_NAME
-       FROM ${N(r)}.INFORMATION_SCHEMA.VIEWS
+       ORDER BY TABLE_SCHEMA, TABLE_NAME`
+    );
+    return rows.map((r) => ({
+      name: displayName(String(r.TABLE_SCHEMA ?? ""), String(r.TABLE_NAME ?? "")),
+      rows: Number(r.ROW_COUNT ?? 0),
+      engine: "Snowflake",
+      comment: r.COMMENT ? String(r.COMMENT) : "",
+      createdAt: ""
+    }));
+  },
+  async listViews(name, db) {
+    const c = getClient(name);
+    if (!db) return [];
+    const rows = await show(
+      c,
+      `SELECT TABLE_SCHEMA, TABLE_NAME
+       FROM ${sfIdent(db)}.INFORMATION_SCHEMA.VIEWS
        WHERE TABLE_SCHEMA NOT IN ('INFORMATION_SCHEMA')
-       ORDER BY TABLE_SCHEMA, TABLE_NAME`)).map(s=>Ce(String(s.TABLE_SCHEMA??""),String(s.TABLE_NAME??""))):[]},async listFunctions(e,r){const t=I(e);if(!r)return{functions:[],procedures:[]};const n=await J(t,`SELECT FUNCTION_SCHEMA AS SCHEMA, FUNCTION_NAME AS NAME
-       FROM ${N(r)}.INFORMATION_SCHEMA.FUNCTIONS
+       ORDER BY TABLE_SCHEMA, TABLE_NAME`
+    );
+    return rows.map((r) => displayName(String(r.TABLE_SCHEMA ?? ""), String(r.TABLE_NAME ?? "")));
+  },
+  async listFunctions(name, db) {
+    const c = getClient(name);
+    if (!db) return { functions: [], procedures: [] };
+    const fns = await show(
+      c,
+      `SELECT FUNCTION_SCHEMA AS SCHEMA, FUNCTION_NAME AS NAME
+       FROM ${sfIdent(db)}.INFORMATION_SCHEMA.FUNCTIONS
        WHERE FUNCTION_SCHEMA NOT IN ('INFORMATION_SCHEMA')
-       ORDER BY SCHEMA, NAME`),s=await J(t,`SELECT PROCEDURE_SCHEMA AS SCHEMA, PROCEDURE_NAME AS NAME
-       FROM ${N(r)}.INFORMATION_SCHEMA.PROCEDURES
+       ORDER BY SCHEMA, NAME`
+    );
+    const procs = await show(
+      c,
+      `SELECT PROCEDURE_SCHEMA AS SCHEMA, PROCEDURE_NAME AS NAME
+       FROM ${sfIdent(db)}.INFORMATION_SCHEMA.PROCEDURES
        WHERE PROCEDURE_SCHEMA NOT IN ('INFORMATION_SCHEMA')
-       ORDER BY SCHEMA, NAME`);return{functions:n.map(a=>Ce(String(a.SCHEMA??""),String(a.NAME??""))),procedures:s.map(a=>Ce(String(a.SCHEMA??""),String(a.NAME??"")))}},async getTableColumns(e,r,t){const n=I(e),{schema:s,tname:a}=oe(t),o=Ie(s),c=Ie(a);return(await J(n,`SELECT C.COLUMN_NAME, C.DATA_TYPE, C.CHARACTER_MAXIMUM_LENGTH,
+       ORDER BY SCHEMA, NAME`
+    );
+    return {
+      functions: fns.map((r) => displayName(String(r.SCHEMA ?? ""), String(r.NAME ?? ""))),
+      procedures: procs.map((r) => displayName(String(r.SCHEMA ?? ""), String(r.NAME ?? "")))
+    };
+  },
+  async getTableColumns(name, db, table) {
+    const c = getClient(name);
+    const { schema, tname } = splitFqn(table);
+    const metaSchema = sfMetaName(schema);
+    const metaTable = sfMetaName(tname);
+    const rows = await show(
+      c,
+      `SELECT C.COLUMN_NAME, C.DATA_TYPE, C.CHARACTER_MAXIMUM_LENGTH,
               C.NUMERIC_PRECISION, C.NUMERIC_SCALE,
               C.IS_NULLABLE, C.COLUMN_DEFAULT, C.COMMENT,
               C.IS_IDENTITY,
               C.COLLATION_NAME,
               CASE WHEN PK.COLUMN_NAME IS NOT NULL THEN 'YES' ELSE 'NO' END AS IS_PK
-       FROM ${N(r)}.INFORMATION_SCHEMA.COLUMNS C
+       FROM ${sfIdent(db)}.INFORMATION_SCHEMA.COLUMNS C
        LEFT JOIN (
          SELECT KCU.COLUMN_NAME, KCU.TABLE_NAME, KCU.TABLE_SCHEMA
-         FROM ${N(r)}.INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC
-         JOIN ${N(r)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE KCU
+         FROM ${sfIdent(db)}.INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC
+         JOIN ${sfIdent(db)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE KCU
            ON TC.CONSTRAINT_NAME = KCU.CONSTRAINT_NAME
           AND TC.TABLE_SCHEMA = KCU.TABLE_SCHEMA
           AND TC.TABLE_NAME = KCU.TABLE_NAME
          WHERE TC.CONSTRAINT_TYPE = 'PRIMARY KEY'
-           AND TC.TABLE_NAME = ${z(c)}
-           AND TC.TABLE_SCHEMA = ${z(o)}
+           AND TC.TABLE_NAME = ${sfLit(metaTable)}
+           AND TC.TABLE_SCHEMA = ${sfLit(metaSchema)}
        ) PK ON PK.COLUMN_NAME = C.COLUMN_NAME
-       WHERE C.TABLE_SCHEMA = ${z(o)} AND C.TABLE_NAME = ${z(c)}
-       ORDER BY C.ORDINAL_POSITION`)).map(u=>{const l=String(u.DATA_TYPE??"");let E=l;const f=u.CHARACTER_MAXIMUM_LENGTH,p=u.NUMERIC_PRECISION,m=u.NUMERIC_SCALE;return/^TEXT|VARCHAR|CHAR|STRING/i.test(l)&&f?E=`${l}(${f})`:/^NUMBER|DECIMAL|NUMERIC/i.test(l)&&p!=null&&(E=m!=null?`${l}(${p},${m})`:`${l}(${p})`),{name:String(u.COLUMN_NAME??""),type:E,nullable:String(u.IS_NULLABLE??"").toUpperCase()==="YES",pk:String(u.IS_PK??"").toUpperCase()==="YES",comment:u.COMMENT?String(u.COMMENT):"",defaultValue:u.COLUMN_DEFAULT==null?null:String(u.COLUMN_DEFAULT),autoIncrement:String(u.IS_IDENTITY??"").toUpperCase()==="YES",collation:u.COLLATION_NAME?String(u.COLLATION_NAME):null}})},async getTableIndexes(e,r,t){var u,l;const n=I(e),{schema:s,tname:a}=oe(t),o=Ie(s),c=Ie(a),i=[];try{const E=await J(n,`SELECT TC.CONSTRAINT_NAME, TC.CONSTRAINT_TYPE,
+       WHERE C.TABLE_SCHEMA = ${sfLit(metaSchema)} AND C.TABLE_NAME = ${sfLit(metaTable)}
+       ORDER BY C.ORDINAL_POSITION`
+    );
+    return rows.map((row) => {
+      const dt = String(row.DATA_TYPE ?? "");
+      let typeStr = dt;
+      const cmlen = row.CHARACTER_MAXIMUM_LENGTH;
+      const np = row.NUMERIC_PRECISION;
+      const ns = row.NUMERIC_SCALE;
+      if (/^TEXT|VARCHAR|CHAR|STRING/i.test(dt) && cmlen) {
+        typeStr = `${dt}(${cmlen})`;
+      } else if (/^NUMBER|DECIMAL|NUMERIC/i.test(dt) && np != null) {
+        typeStr = ns != null ? `${dt}(${np},${ns})` : `${dt}(${np})`;
+      }
+      return {
+        name: String(row.COLUMN_NAME ?? ""),
+        type: typeStr,
+        nullable: String(row.IS_NULLABLE ?? "").toUpperCase() === "YES",
+        pk: String(row.IS_PK ?? "").toUpperCase() === "YES",
+        comment: row.COMMENT ? String(row.COMMENT) : "",
+        defaultValue: row.COLUMN_DEFAULT == null ? null : String(row.COLUMN_DEFAULT),
+        autoIncrement: String(row.IS_IDENTITY ?? "").toUpperCase() === "YES",
+        collation: row.COLLATION_NAME ? String(row.COLLATION_NAME) : null
+      };
+    });
+  },
+  async getTableIndexes(name, db, table) {
+    var _a, _b;
+    const c = getClient(name);
+    const { schema, tname } = splitFqn(table);
+    const metaSchema = sfMetaName(schema);
+    const metaTable = sfMetaName(tname);
+    const out = [];
+    try {
+      const rows = await show(
+        c,
+        `SELECT TC.CONSTRAINT_NAME, TC.CONSTRAINT_TYPE,
                 LISTAGG(KCU.COLUMN_NAME, ',') WITHIN GROUP (ORDER BY KCU.ORDINAL_POSITION) AS COLS
-         FROM ${N(r)}.INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC
-         JOIN ${N(r)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE KCU
+         FROM ${sfIdent(db)}.INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC
+         JOIN ${sfIdent(db)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE KCU
            ON TC.CONSTRAINT_NAME = KCU.CONSTRAINT_NAME
           AND TC.TABLE_SCHEMA = KCU.TABLE_SCHEMA
           AND TC.TABLE_NAME = KCU.TABLE_NAME
-         WHERE TC.TABLE_SCHEMA = ${z(o)} AND TC.TABLE_NAME = ${z(c)}
+         WHERE TC.TABLE_SCHEMA = ${sfLit(metaSchema)} AND TC.TABLE_NAME = ${sfLit(metaTable)}
            AND TC.CONSTRAINT_TYPE IN ('PRIMARY KEY','UNIQUE')
-         GROUP BY TC.CONSTRAINT_NAME, TC.CONSTRAINT_TYPE`);for(const f of E){const p=String(f.COLS??"").split(",").filter(Boolean);i.push({name:String(f.CONSTRAINT_NAME??""),type:String(f.CONSTRAINT_TYPE??"")==="PRIMARY KEY"?"PRIMARY":"UNIQUE",method:"CONSTRAINT",columns:p,unique:!0,comment:"约束（Snowflake 不强制实现）"})}}catch{}try{const E=await J(n,`SELECT CLUSTERING_KEY
-         FROM ${N(r)}.INFORMATION_SCHEMA.TABLES
-         WHERE TABLE_SCHEMA = ${z(o)} AND TABLE_NAME = ${z(c)}
-           AND CLUSTERING_KEY IS NOT NULL`),f=((u=E[0])==null?void 0:u.CLUSTERING_KEY)??((l=E[0])==null?void 0:l.clustering_key);if(f){const p=/\(([^)]+)\)/.exec(String(f)),m=p?p[1].split(",").map(S=>S.trim().replace(/^"|"$/g,"")):[];i.push({name:"CLUSTERING_KEY",type:"CLUSTERING",method:"LINEAR",columns:m,unique:!1,comment:String(f)})}}catch{}return i},async getTableForeignKeys(e,r,t){const n=I(e),{schema:s,tname:a}=oe(t),o=Ie(s),c=Ie(a);try{return(await J(n,`SELECT RC.CONSTRAINT_NAME AS NAME,
+         GROUP BY TC.CONSTRAINT_NAME, TC.CONSTRAINT_TYPE`
+      );
+      for (const r of rows) {
+        const cols = String(r.COLS ?? "").split(",").filter(Boolean);
+        out.push({
+          name: String(r.CONSTRAINT_NAME ?? ""),
+          type: String(r.CONSTRAINT_TYPE ?? "") === "PRIMARY KEY" ? "PRIMARY" : "UNIQUE",
+          method: "CONSTRAINT",
+          columns: cols,
+          unique: true,
+          comment: "约束（Snowflake 不强制实现）"
+        });
+      }
+    } catch {
+    }
+    try {
+      const rows = await show(
+        c,
+        `SELECT CLUSTERING_KEY
+         FROM ${sfIdent(db)}.INFORMATION_SCHEMA.TABLES
+         WHERE TABLE_SCHEMA = ${sfLit(metaSchema)} AND TABLE_NAME = ${sfLit(metaTable)}
+           AND CLUSTERING_KEY IS NOT NULL`
+      );
+      const ck = ((_a = rows[0]) == null ? void 0 : _a.CLUSTERING_KEY) ?? ((_b = rows[0]) == null ? void 0 : _b.clustering_key);
+      if (ck) {
+        const m = /\(([^)]+)\)/.exec(String(ck));
+        const cols = m ? m[1].split(",").map((s) => s.trim().replace(/^"|"$/g, "")) : [];
+        out.push({
+          name: "CLUSTERING_KEY",
+          type: "CLUSTERING",
+          method: "LINEAR",
+          columns: cols,
+          unique: false,
+          comment: String(ck)
+        });
+      }
+    } catch {
+    }
+    return out;
+  },
+  async getTableForeignKeys(name, db, table) {
+    const c = getClient(name);
+    const { schema, tname } = splitFqn(table);
+    const metaSchema = sfMetaName(schema);
+    const metaTable = sfMetaName(tname);
+    try {
+      const rows = await show(
+        c,
+        `SELECT RC.CONSTRAINT_NAME AS NAME,
                 LISTAGG(KCU.COLUMN_NAME, ',') WITHIN GROUP (ORDER BY KCU.ORDINAL_POSITION) AS LOCAL_COLS,
                 RKCU.TABLE_SCHEMA AS REF_SCHEMA,
                 RKCU.TABLE_NAME AS REF_TABLE,
                 LISTAGG(RKCU.COLUMN_NAME, ',') WITHIN GROUP (ORDER BY KCU.ORDINAL_POSITION) AS REF_COLS,
                 RC.UPDATE_RULE,
                 RC.DELETE_RULE
-         FROM ${N(r)}.INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS RC
-         JOIN ${N(r)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE KCU
+         FROM ${sfIdent(db)}.INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS RC
+         JOIN ${sfIdent(db)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE KCU
            ON RC.CONSTRAINT_NAME = KCU.CONSTRAINT_NAME
           AND RC.CONSTRAINT_SCHEMA = KCU.CONSTRAINT_SCHEMA
-         JOIN ${N(r)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE RKCU
+         JOIN ${sfIdent(db)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE RKCU
            ON RC.UNIQUE_CONSTRAINT_NAME = RKCU.CONSTRAINT_NAME
           AND RC.UNIQUE_CONSTRAINT_SCHEMA = RKCU.CONSTRAINT_SCHEMA
           AND KCU.ORDINAL_POSITION = RKCU.ORDINAL_POSITION
-         WHERE KCU.TABLE_SCHEMA = ${z(o)} AND KCU.TABLE_NAME = ${z(c)}
-         GROUP BY RC.CONSTRAINT_NAME, RKCU.TABLE_SCHEMA, RKCU.TABLE_NAME, RC.UPDATE_RULE, RC.DELETE_RULE`)).map(u=>({name:String(u.NAME??""),columns:String(u.LOCAL_COLS??"").split(",").filter(Boolean),referencedSchema:u.REF_SCHEMA?String(u.REF_SCHEMA):void 0,referencedTable:String(u.REF_TABLE??""),referencedColumns:String(u.REF_COLS??"").split(",").filter(Boolean),onUpdate:u.UPDATE_RULE?String(u.UPDATE_RULE):void 0,onDelete:u.DELETE_RULE?String(u.DELETE_RULE):void 0}))}catch{return[]}},async getTableData(e,r,t,n,s){var E,f;const a=I(e),o=Math.min(Math.max(1,s|0),1e6),c=Math.max(0,(n-1)*o),i=await M(a,`SELECT COUNT(*) AS C FROM ${fe(r,t)}`),u=Number(((E=i.rows[0])==null?void 0:E.C)??((f=i.rows[0])==null?void 0:f.c)??0);return{rows:(await M(a,`SELECT * FROM ${fe(r,t)} LIMIT ${o} OFFSET ${c}`)).rows,total:u}},async getAllTableData(e,r,t){const n=I(e);return(await M(n,`SELECT * FROM ${fe(r,t)}`)).rows},async execute(e,r,t){const n=I(e);try{if(t)try{await M(n,`USE DATABASE ${N(t)}`)}catch{}const s=await M(n,r);return s.columns.length>0||s.rows.length>0?{rows:s.rows,columns:s.columns}:{affectedRows:s.affectedRows??0}}catch(s){return{error:(s==null?void 0:s.message)??String(s)}}},async executeScript(e,r,t){const n=I(e);if(t)try{await M(n,`USE DATABASE ${N(t)}`)}catch{}const s=ge(r),a=[];let o=0,c=0;for(const i of s)try{const u=await M(n,i);u.columns.length>0||u.rows.length>0?a.push({sql:i,ok:!0,rowCount:u.rows.length}):a.push({sql:i,ok:!0,affectedRows:u.affectedRows??0}),o++}catch(u){a.push({sql:i,ok:!1,error:u==null?void 0:u.message}),c++}return{results:a,totalOk:o,totalFail:c}},async executeCancellable(e,r,t,n){const s=I(e),a={connName:e,statementId:null,aborted:!1};lt.set(n,a);try{if(t)try{await M(s,`USE DATABASE ${N(t)}`)}catch{}const o=await new Promise((c,i)=>{var l,E;const u=s.execute({sqlText:r,complete:(f,p,m)=>{var d,A,T,y;if(f){i(f);return}const S=[];try{for(const _ of((d=p.getColumns)==null?void 0:d.call(p))??[])S.push(String(((A=_.getName)==null?void 0:A.call(_))??_.name??""))}catch{}c({rows:Array.isArray(m)?m.map(_=>V(_)):[],columns:S,affectedRows:typeof p.getNumUpdatedRows=="function"?Number(p.getNumUpdatedRows()??0):void 0,statementId:((T=p.getStatementId)==null?void 0:T.call(p))??((y=p.getQueryId)==null?void 0:y.call(p))??void 0})}});try{a.statementId=((l=u.getStatementId)==null?void 0:l.call(u))??((E=u.getQueryId)==null?void 0:E.call(u))??null}catch{}});return a.statementId=a.statementId??o.statementId??null,a.aborted?{error:"查询已被取消"}:o.columns.length>0||o.rows.length>0?{rows:o.rows,columns:o.columns}:{affectedRows:o.affectedRows??0}}catch(o){return a.aborted?{error:"查询已被取消"}:{error:(o==null?void 0:o.message)??String(o)}}finally{lt.delete(n)}},async cancelQuery(e,r){const t=lt.get(r);if(!t)return{ok:!1,error:"查询已结束或不存在"};if(t.aborted=!0,!t.statementId)return{ok:!0};try{const n=I(e);return await M(n,`SELECT SYSTEM$CANCEL_QUERY(${z(t.statementId)})`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async getCreateTableDDL(e,r,t){var o,c;const n=I(e),{schema:s,tname:a}=oe(t);try{const i=await M(n,`SELECT GET_DDL('TABLE', ${z(`${r}.${s}.${a}`)}, TRUE) AS DDL`);return String(((o=i.rows[0])==null?void 0:o.DDL)??((c=i.rows[0])==null?void 0:c.ddl)??"")}catch(i){throw new Error(`GET_DDL 失败: ${(i==null?void 0:i.message)??i}`)}},async getObjectDDL(e,r,t,n){var u,l;const s=I(e),{schema:a,tname:o}=oe(n),c=(t||"").toUpperCase(),i=c==="TABLE"?"TABLE":c==="VIEW"?"VIEW":c==="MATERIALIZED_VIEW"?"MATERIALIZED VIEW":c==="TRIGGER"?"STREAM":c==="SEQUENCE"?"SEQUENCE":c==="FUNCTION"?"FUNCTION":c==="PROCEDURE"?"PROCEDURE":c==="SYNONYM"?"SYNONYM":"";if(!i)return`-- Snowflake 不支持对象类型: ${t}`;try{const E=await M(s,`SELECT GET_DDL('${i}', ${z(`${r}.${a}.${o}`)}) AS DDL`);return String(((u=E.rows[0])==null?void 0:u.DDL)??((l=E.rows[0])==null?void 0:l.ddl)??"")}catch(E){return`-- 获取 DDL 失败: ${(E==null?void 0:E.message)??E}`}},async createDatabase(e,r,t,n){try{return await M(I(e),`CREATE DATABASE ${N(r)}`),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async dropDatabase(e,r){try{return await M(I(e),`DROP DATABASE ${N(r)}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropTable(e,r,t){try{return await M(I(e),`DROP TABLE ${fe(r,t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async truncateTable(e,r,t){try{return await M(I(e),`TRUNCATE TABLE ${fe(r,t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async dumpDatabase(e,r,t){var o,c;const n={includeStructure:!0,includeData:!0,addDropTable:!1,...t??{}},s=I(e),a=[];if(a.push("-- Navicat Snowflake 导出"),a.push(`-- Database: ${r}`),a.push(`-- Generated: ${new Date().toISOString()}`),a.push(""),a.push(`USE DATABASE ${N(r)};`),a.push(""),n.includeStructure)try{const i=await M(s,`SELECT GET_DDL('DATABASE', ${z(r)}, TRUE) AS DDL`),u=String(((o=i.rows[0])==null?void 0:o.DDL)??((c=i.rows[0])==null?void 0:c.ddl)??"");u&&(a.push("-- ===== 整库 DDL（GET_DDL） ====="),a.push(u),a.push(""))}catch{const i=await We.listTables(e,r);for(const u of i)try{const l=await We.getCreateTableDDL(e,r,u.name);n.addDropTable&&a.push(`DROP TABLE IF EXISTS ${fe(r,u.name)};`),a.push(l+(l.trim().endsWith(";")?"":";")),a.push("")}catch(l){a.push(`-- ! 获取 ${u.name} DDL 失败: ${(l==null?void 0:l.message)??l}`)}}if(n.includeData){const i=await We.listTables(e,r);for(const u of i)try{const l=await We.getAllTableData(e,r,u.name);if(l.length===0){a.push(`-- (空表 ${u.name})`),a.push("");continue}const E=Object.keys(l[0]),f=fe(r,u.name),p=E.map(N).join(",");for(let m=0;m<l.length;m+=200){const d=l.slice(m,m+200).map(A=>"("+E.map(T=>Re(A[T])).join(",")+")").join(`,
-`);a.push(`INSERT INTO ${f} (${p}) VALUES
-${d};`)}a.push("")}catch(l){a.push(`-- ! 导出 ${u.name} 数据失败: ${(l==null?void 0:l.message)??l}`)}}return a.join(`
-`)},async bulkInsert(e,r,t,n,s,a){if(s.length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"列名为空"};try{const o=I(e),c=fe(r,t);if(a==="replace")try{await M(o,`TRUNCATE TABLE ${c}`)}catch(E){return{ok:!1,affectedRows:0,error:`TRUNCATE 失败: ${(E==null?void 0:E.message)??E}`}}const i=n.map(N).join(",");if(a==="update"){const f=(await We.getTableColumns(e,r,t)).filter(y=>y.pk).map(y=>y.name);if(f.length===0)return{ok:!1,affectedRows:0,error:"update 模式需要表有 PRIMARY KEY；请在表上声明主键或改用 append / replace"};const p=n.filter(y=>!f.includes(y)).map(y=>`${N(y)} = src.${N(y)}`).join(", "),m=f.map(y=>`tgt.${N(y)} = src.${N(y)}`).join(" AND "),S=i,d=n.map(y=>`src.${N(y)}`).join(", ");let A=0;const T=200;for(let y=0;y<s.length;y+=T){const _=s.slice(y,y+T),w=_.map(()=>`SELECT ${n.map(()=>"?").join(", ")}`).join(" UNION ALL "),k=_.flatMap(Oe=>n.map(st=>Be(Oe[st]))),v=`MERGE INTO ${c} tgt
-             USING (${w}) AS src(${n.map(N).join(", ")})
-             ON ${m}
-             ${p?`WHEN MATCHED THEN UPDATE SET ${p}`:""}
-             WHEN NOT MATCHED THEN INSERT (${S}) VALUES (${d})`,he=await M(o,v,k);A+=he.affectedRows??_.length}return{ok:!0,affectedRows:A}}if(a==="copy"){const f=(await We.getTableColumns(e,r,t)).filter(p=>p.pk).map(p=>p.name);if(f.length>0){const p=f.map(d=>`tgt.${N(d)} = src.${N(d)}`).join(" AND ");let m=0;const S=200;for(let d=0;d<s.length;d+=S){const A=s.slice(d,d+S),T=A.map(()=>`SELECT ${n.map(()=>"?").join(", ")}`).join(" UNION ALL "),y=A.flatMap(k=>n.map(v=>Be(k[v]))),_=`MERGE INTO ${c} tgt
-               USING (${T}) AS src(${n.map(N).join(", ")})
-               ON ${p}
-               WHEN NOT MATCHED THEN INSERT (${i}) VALUES (${n.map(k=>`src.${N(k)}`).join(", ")})`,w=await M(o,_,y);m+=w.affectedRows??A.length}return{ok:!0,affectedRows:m}}}let u=0;const l=200;for(let E=0;E<s.length;E+=l){const f=s.slice(E,E+l),p="("+n.map(()=>"?").join(",")+")",m=f.map(()=>p).join(","),S=`INSERT INTO ${c} (${i}) VALUES ${m}`,d=f.flatMap(T=>n.map(y=>Be(T[y]))),A=await M(o,S,d);u+=A.affectedRows??f.length}return{ok:!0,affectedRows:u}}catch(o){return{ok:!1,affectedRows:0,error:(o==null?void 0:o.message)??String(o)}}},async updateRow(e,r,t,n,s,a){if(Object.keys(a).length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const o=I(e),c=Object.keys(a),i=c.map(p=>`${N(p)} = ?`).join(", "),u=n.map(p=>`${N(p)} = ?`).join(" AND "),l=`UPDATE ${fe(r,t)} SET ${i} WHERE ${u}`,E=[...c.map(p=>Be(a[p])),...n.map(p=>Be(s[p]))];return{ok:!0,affectedRows:(await M(o,l,E)).affectedRows??0}}catch(o){return{ok:!1,affectedRows:0,error:(o==null?void 0:o.message)??String(o)}}},async deleteRows(e,r,t,n,s){if(s.length===0)return{ok:!0,affectedRows:0};if(n.length===0)return{ok:!1,affectedRows:0,error:"表没有主键，无法精确定位行"};try{const a=I(e),o=n.map(u=>`${N(u)} = ?`).join(" AND "),c=`DELETE FROM ${fe(r,t)} WHERE ${o}`;let i=0;for(const u of s){const l=n.map(f=>Be(u[f])),E=await M(a,c,l);i+=E.affectedRows??0}return{ok:!0,affectedRows:i}}catch(a){return{ok:!1,affectedRows:0,error:(a==null?void 0:a.message)??String(a)}}},async insertRow(e,r,t,n){try{const s=I(e),a=Object.keys(n).filter(E=>n[E]!==void 0);if(a.length===0)return{ok:!1,affectedRows:0,error:"没有要插入的字段"};const o=a.map(N).join(","),c=a.map(()=>"?").join(","),i=`INSERT INTO ${fe(r,t)} (${o}) VALUES (${c})`,u=a.map(E=>Be(n[E]));return{ok:!0,affectedRows:(await M(s,i,u)).affectedRows??1}}catch(s){return{ok:!1,affectedRows:0,error:(s==null?void 0:s.message)??String(s)}}},async alterDatabase(){return{ok:!1,error:"Snowflake 没有库级字符集 / 排序规则修改"}},async duplicateTable(e,r,t,n,s){const a=I(e);try{const o=fe(r,t),c=fe(r,n);return s?await M(a,`CREATE TABLE ${c} CLONE ${o}`):await M(a,`CREATE TABLE ${c} LIKE ${o}`),{ok:!0}}catch(o){return{ok:!1,error:(o==null?void 0:o.message)??String(o)}}},async renameTable(e,r,t,n){try{const s=oe(t),a=n.includes(".")?oe(n):{schema:s.schema,tname:n};return await M(I(e),`ALTER TABLE ${fe(r,t)} RENAME TO ${N(r)}.${N(a.schema)}.${N(a.tname)}`),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async maintainTable(e,r,t,n){var l,E;const s=I(e),a=fe(r,t),{schema:o,tname:c}=oe(t),i=Ie(o),u=Ie(c);try{if(n==="analyze"){const f=await M(s,`SELECT * FROM ${N(r)}.INFORMATION_SCHEMA.TABLES
-                                          WHERE TABLE_SCHEMA = ${z(i)}
-                                            AND TABLE_NAME = ${z(u)}`);return{ok:!0,output:JSON.stringify(f.rows,null,2)}}if(n==="optimize")try{return await M(s,`ALTER TABLE ${a} RECLUSTER`),{ok:!0,output:"RECLUSTER 已发起（异步执行）"}}catch{return{ok:!0,output:"Snowflake 自动优化存储；该表无聚簇键，跳过"}}if(n==="check")try{const f=await M(s,`SELECT SYSTEM$CLUSTERING_INFORMATION(${z(`${r}.${o}.${c}`)}) AS INFO`);return{ok:!0,output:String(((l=f.rows[0])==null?void 0:l.INFO)??((E=f.rows[0])==null?void 0:E.info)??"{}")}}catch(f){return{ok:!0,output:`无聚簇信息: ${(f==null?void 0:f.message)??f}`}}return n==="repair"?{ok:!1,output:"",error:"Snowflake 是托管服务，不需要 REPAIR"}:{ok:!1,output:"",error:"未知操作"}}catch(f){return{ok:!1,output:"",error:(f==null?void 0:f.message)??String(f)}}},async searchInDatabase(e,r,t,n){const s={searchObjectNames:!0,searchData:!0,caseSensitive:!1,...n??{}},a=[],o=[];if(!t)return{objects:a,rows:o};const c=I(e),i=s.caseSensitive?"LIKE":"ILIKE",u=`'%${t.replace(/'/g,"''")}%'`;if(s.searchObjectNames)try{const l=await J(c,`SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE
-           FROM ${N(r)}.INFORMATION_SCHEMA.TABLES
-           WHERE TABLE_NAME ${i} ${u}`);for(const f of l){const p=Ce(String(f.TABLE_SCHEMA??""),String(f.TABLE_NAME??"")),m=String(f.TABLE_TYPE??"").toUpperCase().includes("VIEW")?"view":"table";a.push({type:m,name:p,table:p})}const E=await J(c,`SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
-           FROM ${N(r)}.INFORMATION_SCHEMA.COLUMNS
-           WHERE COLUMN_NAME ${i} ${u}`);for(const f of E){const p=Ce(String(f.TABLE_SCHEMA??""),String(f.TABLE_NAME??""));a.push({type:"column",name:String(f.COLUMN_NAME??""),table:p,column:String(f.COLUMN_NAME??"")})}}catch{}if(s.searchData)try{const l=await J(c,`SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
-           FROM ${N(r)}.INFORMATION_SCHEMA.COLUMNS
+         WHERE KCU.TABLE_SCHEMA = ${sfLit(metaSchema)} AND KCU.TABLE_NAME = ${sfLit(metaTable)}
+         GROUP BY RC.CONSTRAINT_NAME, RKCU.TABLE_SCHEMA, RKCU.TABLE_NAME, RC.UPDATE_RULE, RC.DELETE_RULE`
+      );
+      return rows.map((r) => ({
+        name: String(r.NAME ?? ""),
+        columns: String(r.LOCAL_COLS ?? "").split(",").filter(Boolean),
+        referencedSchema: r.REF_SCHEMA ? String(r.REF_SCHEMA) : void 0,
+        referencedTable: String(r.REF_TABLE ?? ""),
+        referencedColumns: String(r.REF_COLS ?? "").split(",").filter(Boolean),
+        onUpdate: r.UPDATE_RULE ? String(r.UPDATE_RULE) : void 0,
+        onDelete: r.DELETE_RULE ? String(r.DELETE_RULE) : void 0
+      }));
+    } catch {
+      return [];
+    }
+  },
+  // ===== 数据查阅 =====
+  async getTableData(name, db, table, page, pageSize) {
+    var _a, _b;
+    const c = getClient(name);
+    const safe = Math.min(Math.max(1, pageSize | 0), 1e6);
+    const offset = Math.max(0, (page - 1) * safe);
+    const cnt = await execSql(c, `SELECT COUNT(*) AS C FROM ${sfFqn(db, table)}`);
+    const total = Number(((_a = cnt.rows[0]) == null ? void 0 : _a.C) ?? ((_b = cnt.rows[0]) == null ? void 0 : _b.c) ?? 0);
+    const data = await execSql(c, `SELECT * FROM ${sfFqn(db, table)} LIMIT ${safe} OFFSET ${offset}`);
+    return { rows: data.rows, total };
+  },
+  async getAllTableData(name, db, table) {
+    const c = getClient(name);
+    const r = await execSql(c, `SELECT * FROM ${sfFqn(db, table)}`);
+    return r.rows;
+  },
+  // ===== 执行 / 脚本 / 取消 =====
+  async execute(name, sql2, db) {
+    const c = getClient(name);
+    try {
+      if (db) {
+        try {
+          await execSql(c, `USE DATABASE ${sfIdent(db)}`);
+        } catch {
+        }
+      }
+      const r = await execSql(c, sql2);
+      if (r.columns.length > 0 || r.rows.length > 0) {
+        return { rows: r.rows, columns: r.columns };
+      }
+      return { affectedRows: r.affectedRows ?? 0 };
+    } catch (e) {
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async executeScript(name, sql2, db) {
+    const c = getClient(name);
+    if (db) {
+      try {
+        await execSql(c, `USE DATABASE ${sfIdent(db)}`);
+      } catch {
+      }
+    }
+    const stmts = splitSQLStatements(sql2);
+    const results = [];
+    let totalOk = 0, totalFail = 0;
+    for (const stmt of stmts) {
+      try {
+        const r = await execSql(c, stmt);
+        if (r.columns.length > 0 || r.rows.length > 0) {
+          results.push({ sql: stmt, ok: true, rowCount: r.rows.length });
+        } else {
+          results.push({ sql: stmt, ok: true, affectedRows: r.affectedRows ?? 0 });
+        }
+        totalOk++;
+      } catch (e) {
+        results.push({ sql: stmt, ok: false, error: e == null ? void 0 : e.message });
+        totalFail++;
+      }
+    }
+    return { results, totalOk, totalFail };
+  },
+  async executeCancellable(name, sql2, db, queryId) {
+    const c = getClient(name);
+    const slot = { connName: name, statementId: null, aborted: false };
+    runningQueries.set(queryId, slot);
+    try {
+      if (db) {
+        try {
+          await execSql(c, `USE DATABASE ${sfIdent(db)}`);
+        } catch {
+        }
+      }
+      const r = await new Promise((resolve, reject) => {
+        var _a, _b;
+        const stmt = c.execute({
+          sqlText: sql2,
+          complete: (err, _stmt, rows) => {
+            var _a2, _b2, _c, _d;
+            if (err) {
+              reject(err);
+              return;
+            }
+            const cols = [];
+            try {
+              for (const cc of ((_a2 = _stmt.getColumns) == null ? void 0 : _a2.call(_stmt)) ?? []) cols.push(String(((_b2 = cc.getName) == null ? void 0 : _b2.call(cc)) ?? cc.name ?? ""));
+            } catch {
+            }
+            resolve({
+              rows: Array.isArray(rows) ? rows.map((r2) => serializeRow(r2)) : [],
+              columns: cols,
+              affectedRows: typeof _stmt.getNumUpdatedRows === "function" ? Number(_stmt.getNumUpdatedRows() ?? 0) : void 0,
+              statementId: ((_c = _stmt.getStatementId) == null ? void 0 : _c.call(_stmt)) ?? ((_d = _stmt.getQueryId) == null ? void 0 : _d.call(_stmt)) ?? void 0
+            });
+          }
+        });
+        try {
+          slot.statementId = ((_a = stmt.getStatementId) == null ? void 0 : _a.call(stmt)) ?? ((_b = stmt.getQueryId) == null ? void 0 : _b.call(stmt)) ?? null;
+        } catch {
+        }
+      });
+      slot.statementId = slot.statementId ?? r.statementId ?? null;
+      if (slot.aborted) {
+        return { error: "查询已被取消" };
+      }
+      if (r.columns.length > 0 || r.rows.length > 0) {
+        return { rows: r.rows, columns: r.columns };
+      }
+      return { affectedRows: r.affectedRows ?? 0 };
+    } catch (e) {
+      if (slot.aborted) return { error: "查询已被取消" };
+      return { error: (e == null ? void 0 : e.message) ?? String(e) };
+    } finally {
+      runningQueries.delete(queryId);
+    }
+  },
+  async cancelQuery(name, queryId) {
+    const slot = runningQueries.get(queryId);
+    if (!slot) return { ok: false, error: "查询已结束或不存在" };
+    slot.aborted = true;
+    if (!slot.statementId) {
+      return { ok: true };
+    }
+    try {
+      const c = getClient(name);
+      await execSql(c, `SELECT SYSTEM$CANCEL_QUERY(${sfLit(slot.statementId)})`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== DDL =====
+  async getCreateTableDDL(name, db, table) {
+    var _a, _b;
+    const c = getClient(name);
+    const { schema, tname } = splitFqn(table);
+    try {
+      const r = await execSql(
+        c,
+        `SELECT GET_DDL('TABLE', ${sfLit(`${db}.${schema}.${tname}`)}, TRUE) AS DDL`
+      );
+      return String(((_a = r.rows[0]) == null ? void 0 : _a.DDL) ?? ((_b = r.rows[0]) == null ? void 0 : _b.ddl) ?? "");
+    } catch (e) {
+      throw new Error(`GET_DDL 失败: ${(e == null ? void 0 : e.message) ?? e}`);
+    }
+  },
+  async getObjectDDL(name, db, kind, objName) {
+    var _a, _b;
+    const c = getClient(name);
+    const { schema, tname } = splitFqn(objName);
+    const k = (kind || "").toUpperCase();
+    const sfKind = k === "TABLE" ? "TABLE" : k === "VIEW" ? "VIEW" : k === "MATERIALIZED_VIEW" ? "MATERIALIZED VIEW" : k === "TRIGGER" ? "STREAM" : k === "SEQUENCE" ? "SEQUENCE" : k === "FUNCTION" ? "FUNCTION" : k === "PROCEDURE" ? "PROCEDURE" : k === "SYNONYM" ? "SYNONYM" : "";
+    if (!sfKind) return `-- Snowflake 不支持对象类型: ${kind}`;
+    try {
+      const r = await execSql(
+        c,
+        `SELECT GET_DDL('${sfKind}', ${sfLit(`${db}.${schema}.${tname}`)}) AS DDL`
+      );
+      return String(((_a = r.rows[0]) == null ? void 0 : _a.DDL) ?? ((_b = r.rows[0]) == null ? void 0 : _b.ddl) ?? "");
+    } catch (e) {
+      return `-- 获取 DDL 失败: ${(e == null ? void 0 : e.message) ?? e}`;
+    }
+  },
+  // ===== 库 / 表 / 数据 修改 =====
+  async createDatabase(name, db, _charset, _collation) {
+    try {
+      await execSql(getClient(name), `CREATE DATABASE ${sfIdent(db)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropDatabase(name, db) {
+    try {
+      await execSql(getClient(name), `DROP DATABASE ${sfIdent(db)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropTable(name, db, table) {
+    try {
+      await execSql(getClient(name), `DROP TABLE ${sfFqn(db, table)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async truncateTable(name, db, table) {
+    try {
+      await execSql(getClient(name), `TRUNCATE TABLE ${sfFqn(db, table)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dumpDatabase(name, db, options) {
+    var _a, _b;
+    const opts = { includeStructure: true, includeData: true, addDropTable: false, ...options ?? {} };
+    const c = getClient(name);
+    const lines = [];
+    lines.push(`-- Navicat Snowflake 导出`);
+    lines.push(`-- Database: ${db}`);
+    lines.push(`-- Generated: ${(/* @__PURE__ */ new Date()).toISOString()}`);
+    lines.push("");
+    lines.push(`USE DATABASE ${sfIdent(db)};`);
+    lines.push("");
+    if (opts.includeStructure) {
+      try {
+        const r = await execSql(c, `SELECT GET_DDL('DATABASE', ${sfLit(db)}, TRUE) AS DDL`);
+        const ddl = String(((_a = r.rows[0]) == null ? void 0 : _a.DDL) ?? ((_b = r.rows[0]) == null ? void 0 : _b.ddl) ?? "");
+        if (ddl) {
+          lines.push(`-- ===== 整库 DDL（GET_DDL） =====`);
+          lines.push(ddl);
+          lines.push("");
+        }
+      } catch {
+        const tables = await SnowflakeDriver.listTables(name, db);
+        for (const t of tables) {
+          try {
+            const ddl = await SnowflakeDriver.getCreateTableDDL(name, db, t.name);
+            if (opts.addDropTable) lines.push(`DROP TABLE IF EXISTS ${sfFqn(db, t.name)};`);
+            lines.push(ddl + (ddl.trim().endsWith(";") ? "" : ";"));
+            lines.push("");
+          } catch (e) {
+            lines.push(`-- ! 获取 ${t.name} DDL 失败: ${(e == null ? void 0 : e.message) ?? e}`);
+          }
+        }
+      }
+    }
+    if (opts.includeData) {
+      const tables = await SnowflakeDriver.listTables(name, db);
+      for (const t of tables) {
+        try {
+          const rows = await SnowflakeDriver.getAllTableData(name, db, t.name);
+          if (rows.length === 0) {
+            lines.push(`-- (空表 ${t.name})`);
+            lines.push("");
+            continue;
+          }
+          const cols = Object.keys(rows[0]);
+          const fqn2 = sfFqn(db, t.name);
+          const colList = cols.map(sfIdent).join(",");
+          for (let i = 0; i < rows.length; i += 200) {
+            const chunk = rows.slice(i, i + 200);
+            const values = chunk.map((r) => "(" + cols.map((cl) => escapeSqlValue(r[cl])).join(",") + ")").join(",\n");
+            lines.push(`INSERT INTO ${fqn2} (${colList}) VALUES
+${values};`);
+          }
+          lines.push("");
+        } catch (e) {
+          lines.push(`-- ! 导出 ${t.name} 数据失败: ${(e == null ? void 0 : e.message) ?? e}`);
+        }
+      }
+    }
+    return lines.join("\n");
+  },
+  async bulkInsert(name, db, table, columns, rows, mode) {
+    if (rows.length === 0) return { ok: true, affectedRows: 0 };
+    if (columns.length === 0) return { ok: false, affectedRows: 0, error: "列名为空" };
+    try {
+      const c = getClient(name);
+      const fqn2 = sfFqn(db, table);
+      if (mode === "replace") {
+        try {
+          await execSql(c, `TRUNCATE TABLE ${fqn2}`);
+        } catch (e) {
+          return { ok: false, affectedRows: 0, error: `TRUNCATE 失败: ${(e == null ? void 0 : e.message) ?? e}` };
+        }
+      }
+      const colList = columns.map(sfIdent).join(",");
+      if (mode === "update") {
+        const cols = await SnowflakeDriver.getTableColumns(name, db, table);
+        const pkCols = cols.filter((cm) => cm.pk).map((cm) => cm.name);
+        if (pkCols.length === 0) {
+          return { ok: false, affectedRows: 0, error: "update 模式需要表有 PRIMARY KEY；请在表上声明主键或改用 append / replace" };
+        }
+        const updateSets = columns.filter((cn) => !pkCols.includes(cn)).map((cn) => `${sfIdent(cn)} = src.${sfIdent(cn)}`).join(", ");
+        const onClause = pkCols.map((cn) => `tgt.${sfIdent(cn)} = src.${sfIdent(cn)}`).join(" AND ");
+        const insertCols = colList;
+        const insertValues = columns.map((cn) => `src.${sfIdent(cn)}`).join(", ");
+        let total2 = 0;
+        const chunkSize2 = 200;
+        for (let i = 0; i < rows.length; i += chunkSize2) {
+          const chunk = rows.slice(i, i + chunkSize2);
+          const srcSelects = chunk.map(
+            () => `SELECT ${columns.map(() => "?").join(", ")}`
+          ).join(" UNION ALL ");
+          const flatBinds = chunk.flatMap((r2) => columns.map((cn) => normVal(r2[cn])));
+          const sql2 = `MERGE INTO ${fqn2} tgt
+             USING (${srcSelects}) AS src(${columns.map(sfIdent).join(", ")})
+             ON ${onClause}
+             ${updateSets ? `WHEN MATCHED THEN UPDATE SET ${updateSets}` : ""}
+             WHEN NOT MATCHED THEN INSERT (${insertCols}) VALUES (${insertValues})`;
+          const r = await execSql(c, sql2, flatBinds);
+          total2 += r.affectedRows ?? chunk.length;
+        }
+        return { ok: true, affectedRows: total2 };
+      }
+      if (mode === "copy") {
+        const cols = await SnowflakeDriver.getTableColumns(name, db, table);
+        const pkCols = cols.filter((cm) => cm.pk).map((cm) => cm.name);
+        if (pkCols.length > 0) {
+          const onClause = pkCols.map((cn) => `tgt.${sfIdent(cn)} = src.${sfIdent(cn)}`).join(" AND ");
+          let total2 = 0;
+          const chunkSize2 = 200;
+          for (let i = 0; i < rows.length; i += chunkSize2) {
+            const chunk = rows.slice(i, i + chunkSize2);
+            const srcSelects = chunk.map(
+              () => `SELECT ${columns.map(() => "?").join(", ")}`
+            ).join(" UNION ALL ");
+            const flatBinds = chunk.flatMap((r2) => columns.map((cn) => normVal(r2[cn])));
+            const sql2 = `MERGE INTO ${fqn2} tgt
+               USING (${srcSelects}) AS src(${columns.map(sfIdent).join(", ")})
+               ON ${onClause}
+               WHEN NOT MATCHED THEN INSERT (${colList}) VALUES (${columns.map((cn) => `src.${sfIdent(cn)}`).join(", ")})`;
+            const r = await execSql(c, sql2, flatBinds);
+            total2 += r.affectedRows ?? chunk.length;
+          }
+          return { ok: true, affectedRows: total2 };
+        }
+      }
+      let total = 0;
+      const chunkSize = 200;
+      for (let i = 0; i < rows.length; i += chunkSize) {
+        const chunk = rows.slice(i, i + chunkSize);
+        const placeholderRow = "(" + columns.map(() => "?").join(",") + ")";
+        const placeholders = chunk.map(() => placeholderRow).join(",");
+        const sql2 = `INSERT INTO ${fqn2} (${colList}) VALUES ${placeholders}`;
+        const flatBinds = chunk.flatMap((r2) => columns.map((cn) => normVal(r2[cn])));
+        const r = await execSql(c, sql2, flatBinds);
+        total += r.affectedRows ?? chunk.length;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async updateRow(name, db, table, pkColumns, pkValues, changes) {
+    if (Object.keys(changes).length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const c = getClient(name);
+      const setCols = Object.keys(changes);
+      const setPart = setCols.map((col) => `${sfIdent(col)} = ?`).join(", ");
+      const wherePart = pkColumns.map((col) => `${sfIdent(col)} = ?`).join(" AND ");
+      const sql2 = `UPDATE ${sfFqn(db, table)} SET ${setPart} WHERE ${wherePart}`;
+      const binds = [
+        ...setCols.map((col) => normVal(changes[col])),
+        ...pkColumns.map((col) => normVal(pkValues[col]))
+      ];
+      const r = await execSql(c, sql2, binds);
+      return { ok: true, affectedRows: r.affectedRows ?? 0 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async deleteRows(name, db, table, pkColumns, pkValuesList) {
+    if (pkValuesList.length === 0) return { ok: true, affectedRows: 0 };
+    if (pkColumns.length === 0) return { ok: false, affectedRows: 0, error: "表没有主键，无法精确定位行" };
+    try {
+      const c = getClient(name);
+      const wherePart = pkColumns.map((col) => `${sfIdent(col)} = ?`).join(" AND ");
+      const sql2 = `DELETE FROM ${sfFqn(db, table)} WHERE ${wherePart}`;
+      let total = 0;
+      for (const pkv of pkValuesList) {
+        const binds = pkColumns.map((col) => normVal(pkv[col]));
+        const r = await execSql(c, sql2, binds);
+        total += r.affectedRows ?? 0;
+      }
+      return { ok: true, affectedRows: total };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async insertRow(name, db, table, row) {
+    try {
+      const c = getClient(name);
+      const cols = Object.keys(row).filter((k) => row[k] !== void 0);
+      if (cols.length === 0) return { ok: false, affectedRows: 0, error: "没有要插入的字段" };
+      const colList = cols.map(sfIdent).join(",");
+      const placeholders = cols.map(() => "?").join(",");
+      const sql2 = `INSERT INTO ${sfFqn(db, table)} (${colList}) VALUES (${placeholders})`;
+      const binds = cols.map((col) => normVal(row[col]));
+      const r = await execSql(c, sql2, binds);
+      return { ok: true, affectedRows: r.affectedRows ?? 1 };
+    } catch (e) {
+      return { ok: false, affectedRows: 0, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async alterDatabase() {
+    return { ok: false, error: "Snowflake 没有库级字符集 / 排序规则修改" };
+  },
+  async duplicateTable(name, db, srcTable, newTable, includeData) {
+    const c = getClient(name);
+    try {
+      const fqnSrc = sfFqn(db, srcTable);
+      const fqnDst = sfFqn(db, newTable);
+      if (includeData) {
+        await execSql(c, `CREATE TABLE ${fqnDst} CLONE ${fqnSrc}`);
+      } else {
+        await execSql(c, `CREATE TABLE ${fqnDst} LIKE ${fqnSrc}`);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async renameTable(name, db, oldName, newName) {
+    try {
+      const oldP = splitFqn(oldName);
+      const newP = newName.includes(".") ? splitFqn(newName) : { schema: oldP.schema, tname: newName };
+      await execSql(
+        getClient(name),
+        `ALTER TABLE ${sfFqn(db, oldName)} RENAME TO ${sfIdent(db)}.${sfIdent(newP.schema)}.${sfIdent(newP.tname)}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async maintainTable(name, db, table, op) {
+    var _a, _b;
+    const c = getClient(name);
+    const fqn2 = sfFqn(db, table);
+    const { schema, tname } = splitFqn(table);
+    const metaSchema = sfMetaName(schema);
+    const metaTable = sfMetaName(tname);
+    try {
+      if (op === "analyze") {
+        const stats = await execSql(c, `SELECT * FROM ${sfIdent(db)}.INFORMATION_SCHEMA.TABLES
+                                          WHERE TABLE_SCHEMA = ${sfLit(metaSchema)}
+                                            AND TABLE_NAME = ${sfLit(metaTable)}`);
+        return { ok: true, output: JSON.stringify(stats.rows, null, 2) };
+      }
+      if (op === "optimize") {
+        try {
+          await execSql(c, `ALTER TABLE ${fqn2} RECLUSTER`);
+          return { ok: true, output: `RECLUSTER 已发起（异步执行）` };
+        } catch {
+          return { ok: true, output: "Snowflake 自动优化存储；该表无聚簇键，跳过" };
+        }
+      }
+      if (op === "check") {
+        try {
+          const r = await execSql(c, `SELECT SYSTEM$CLUSTERING_INFORMATION(${sfLit(`${db}.${schema}.${tname}`)}) AS INFO`);
+          return { ok: true, output: String(((_a = r.rows[0]) == null ? void 0 : _a.INFO) ?? ((_b = r.rows[0]) == null ? void 0 : _b.info) ?? "{}") };
+        } catch (e) {
+          return { ok: true, output: `无聚簇信息: ${(e == null ? void 0 : e.message) ?? e}` };
+        }
+      }
+      if (op === "repair") {
+        return { ok: false, output: "", error: "Snowflake 是托管服务，不需要 REPAIR" };
+      }
+      return { ok: false, output: "", error: "未知操作" };
+    } catch (e) {
+      return { ok: false, output: "", error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async searchInDatabase(name, db, keyword, options) {
+    const opts = { searchObjectNames: true, searchData: true, caseSensitive: false, ...options ?? {} };
+    const objects = [];
+    const rows = [];
+    if (!keyword) return { objects, rows };
+    const c = getClient(name);
+    const op = opts.caseSensitive ? "LIKE" : "ILIKE";
+    const literal = `'%${keyword.replace(/'/g, "''")}%'`;
+    if (opts.searchObjectNames) {
+      try {
+        const t = await show(
+          c,
+          `SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE
+           FROM ${sfIdent(db)}.INFORMATION_SCHEMA.TABLES
+           WHERE TABLE_NAME ${op} ${literal}`
+        );
+        for (const r of t) {
+          const nm = displayName(String(r.TABLE_SCHEMA ?? ""), String(r.TABLE_NAME ?? ""));
+          const type = String(r.TABLE_TYPE ?? "").toUpperCase().includes("VIEW") ? "view" : "table";
+          objects.push({ type, name: nm, table: nm });
+        }
+        const cols = await show(
+          c,
+          `SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
+           FROM ${sfIdent(db)}.INFORMATION_SCHEMA.COLUMNS
+           WHERE COLUMN_NAME ${op} ${literal}`
+        );
+        for (const r of cols) {
+          const nm = displayName(String(r.TABLE_SCHEMA ?? ""), String(r.TABLE_NAME ?? ""));
+          objects.push({ type: "column", name: String(r.COLUMN_NAME ?? ""), table: nm, column: String(r.COLUMN_NAME ?? "") });
+        }
+      } catch {
+      }
+    }
+    if (opts.searchData) {
+      try {
+        const colInfo = await show(
+          c,
+          `SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
+           FROM ${sfIdent(db)}.INFORMATION_SCHEMA.COLUMNS
            WHERE DATA_TYPE IN ('TEXT','VARCHAR','CHAR','STRING')
              AND TABLE_SCHEMA NOT IN ('INFORMATION_SCHEMA')
-           ORDER BY TABLE_SCHEMA, TABLE_NAME`),E=new Map;for(const f of l){const p=`${f.TABLE_SCHEMA}.${f.TABLE_NAME}`,m=E.get(p)??[];m.push(String(f.COLUMN_NAME??"")),E.set(p,m)}for(const[f,p]of E){if(o.length>=500)break;const[m,S]=f.split("."),d=`${N(r)}.${N(m)}.${N(S)}`,A=p.map(T=>`${N(T)} ${i} ${u}`).join(" OR ");try{const T=await M(c,`SELECT * FROM ${d} WHERE ${A} LIMIT 50`);for(const y of T.rows){for(const _ of p){const w=y[_]??y[_.toUpperCase()];if(typeof w=="string"){const k=s.caseSensitive?w:w.toLowerCase(),v=s.caseSensitive?t:t.toLowerCase();if(k.includes(v)&&(o.push({table:Ce(m,S),column:_,value:w.slice(0,200)}),o.length>=500))break}}if(o.length>=500)break}}catch{}}}catch{}return{objects:a,rows:o}},async listSequences(e,r){const t=I(e);if(!r)return[];try{return(await J(t,`SELECT SEQUENCE_SCHEMA, SEQUENCE_NAME, MINIMUM_VALUE, MAXIMUM_VALUE, INCREMENT, CYCLE_OPTION, NEXT_VALUE, COMMENT
-         FROM ${N(r)}.INFORMATION_SCHEMA.SEQUENCES
+           ORDER BY TABLE_SCHEMA, TABLE_NAME`
+        );
+        const byTable = /* @__PURE__ */ new Map();
+        for (const r of colInfo) {
+          const key = `${r.TABLE_SCHEMA}.${r.TABLE_NAME}`;
+          const arr = byTable.get(key) ?? [];
+          arr.push(String(r.COLUMN_NAME ?? ""));
+          byTable.set(key, arr);
+        }
+        for (const [key, cols] of byTable) {
+          if (rows.length >= 500) break;
+          const [schema, tname] = key.split(".");
+          const fqn2 = `${sfIdent(db)}.${sfIdent(schema)}.${sfIdent(tname)}`;
+          const orCols = cols.map((cn) => `${sfIdent(cn)} ${op} ${literal}`).join(" OR ");
+          try {
+            const r = await execSql(c, `SELECT * FROM ${fqn2} WHERE ${orCols} LIMIT 50`);
+            for (const data of r.rows) {
+              for (const cn of cols) {
+                const v = data[cn] ?? data[cn.toUpperCase()];
+                if (typeof v === "string") {
+                  const hay = opts.caseSensitive ? v : v.toLowerCase();
+                  const needle = opts.caseSensitive ? keyword : keyword.toLowerCase();
+                  if (hay.includes(needle)) {
+                    rows.push({
+                      table: displayName(schema, tname),
+                      column: cn,
+                      value: v.slice(0, 200)
+                    });
+                    if (rows.length >= 500) break;
+                  }
+                }
+              }
+              if (rows.length >= 500) break;
+            }
+          } catch {
+          }
+        }
+      } catch {
+      }
+    }
+    return { objects, rows };
+  },
+  // ===== 序列 =====
+  async listSequences(name, db) {
+    const c = getClient(name);
+    if (!db) return [];
+    try {
+      const rows = await show(
+        c,
+        `SELECT SEQUENCE_SCHEMA, SEQUENCE_NAME, MINIMUM_VALUE, MAXIMUM_VALUE, INCREMENT, CYCLE_OPTION, NEXT_VALUE, COMMENT
+         FROM ${sfIdent(db)}.INFORMATION_SCHEMA.SEQUENCES
          WHERE SEQUENCE_SCHEMA NOT IN ('INFORMATION_SCHEMA')
-         ORDER BY SEQUENCE_SCHEMA, SEQUENCE_NAME`)).map(s=>({name:Ce(String(s.SEQUENCE_SCHEMA??""),String(s.SEQUENCE_NAME??"")),lastValue:s.NEXT_VALUE!=null?Number(s.NEXT_VALUE):null,minValue:s.MINIMUM_VALUE!=null?Number(s.MINIMUM_VALUE):null,maxValue:s.MAXIMUM_VALUE!=null?Number(s.MAXIMUM_VALUE):null,incrementBy:s.INCREMENT!=null?Number(s.INCREMENT):1,cycleFlag:String(s.CYCLE_OPTION??"").toUpperCase()==="YES",cacheSize:0,comment:s.COMMENT?String(s.COMMENT):""}))}catch{return[]}},async createSequence(e,r,t,n){try{const s=[`CREATE SEQUENCE ${N(r)}.${N(oe(t).schema)}.${N(oe(t).tname)}`];return(n==null?void 0:n.startWith)!=null&&s.push(`START = ${Number(n.startWith)}`),(n==null?void 0:n.incrementBy)!=null&&s.push(`INCREMENT = ${Number(n.incrementBy)}`),await M(I(e),s.join(" ")),{ok:!0}}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}},async dropSequence(e,r,t){try{return await M(I(e),`DROP SEQUENCE ${N(r)}.${N(oe(t).schema)}.${N(oe(t).tname)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listTriggers(e,r,t){if(!r)return[];try{return(await J(I(e),`SHOW STREAMS IN DATABASE ${N(r)}`)).map(s=>({name:String(s.name??s.NAME??""),table:String(s.table_name??s.TABLE_NAME??""),timing:"AFTER",event:String(s.mode??s.MODE??"CHANGES"),body:String(s.comment??s.COMMENT??""),enabled:!0}))}catch{return[]}},async setTriggerEnabled(){return{ok:!1,error:"Snowflake STREAM 不支持启用 / 禁用；DROP 后重建即可"}},async dropTrigger(e,r,t){try{const{schema:n,tname:s}=oe(t);return await M(I(e),`DROP STREAM ${N(r)}.${N(n)}.${N(s)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listMaterializedViews(e,r){if(!r)return[];const t=I(e);try{return(await J(t,`SHOW MATERIALIZED VIEWS IN DATABASE ${N(r)}`)).map(s=>({name:Ce(String(s.schema_name??s.SCHEMA_NAME??""),String(s.name??s.NAME??"")),refreshMode:String(s.refresh_mode??s.REFRESH_MODE??"AUTO"),refreshMethod:"AUTO",lastRefresh:String(s.refreshed_on??s.REFRESHED_ON??""),query:String(s.text??s.TEXT??""),comment:String(s.comment??s.COMMENT??"")}))}catch{return[]}},async refreshMaterializedView(){return{ok:!1,error:"Snowflake 物化视图为后台自动刷新，不支持手动 REFRESH"}},async dropMaterializedView(e,r,t){try{const{schema:n,tname:s}=oe(t);return await M(I(e),`DROP MATERIALIZED VIEW ${N(r)}.${N(n)}.${N(s)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listSynonyms(){return[]},async listPartitions(e,r,t){return[]},async listSessions(e){const r=I(e);try{return(await J(r,`SELECT QUERY_ID, USER_NAME, SESSION_ID, WAREHOUSE_NAME, EXECUTION_STATUS,
+         ORDER BY SEQUENCE_SCHEMA, SEQUENCE_NAME`
+      );
+      return rows.map((r) => ({
+        name: displayName(String(r.SEQUENCE_SCHEMA ?? ""), String(r.SEQUENCE_NAME ?? "")),
+        lastValue: r.NEXT_VALUE != null ? Number(r.NEXT_VALUE) : null,
+        minValue: r.MINIMUM_VALUE != null ? Number(r.MINIMUM_VALUE) : null,
+        maxValue: r.MAXIMUM_VALUE != null ? Number(r.MAXIMUM_VALUE) : null,
+        incrementBy: r.INCREMENT != null ? Number(r.INCREMENT) : 1,
+        cycleFlag: String(r.CYCLE_OPTION ?? "").toUpperCase() === "YES",
+        cacheSize: 0,
+        comment: r.COMMENT ? String(r.COMMENT) : ""
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async createSequence(name, db, seq, opts) {
+    try {
+      const parts = [`CREATE SEQUENCE ${sfIdent(db)}.${sfIdent(splitFqn(seq).schema)}.${sfIdent(splitFqn(seq).tname)}`];
+      if ((opts == null ? void 0 : opts.startWith) != null) parts.push(`START = ${Number(opts.startWith)}`);
+      if ((opts == null ? void 0 : opts.incrementBy) != null) parts.push(`INCREMENT = ${Number(opts.incrementBy)}`);
+      await execSql(getClient(name), parts.join(" "));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropSequence(name, db, seq) {
+    try {
+      await execSql(
+        getClient(name),
+        `DROP SEQUENCE ${sfIdent(db)}.${sfIdent(splitFqn(seq).schema)}.${sfIdent(splitFqn(seq).tname)}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 触发器（Snowflake 没有传统触发器；Stream + Task 是替代品） =====
+  async listTriggers(name, db, _table) {
+    if (!db) return [];
+    try {
+      const rows = await show(getClient(name), `SHOW STREAMS IN DATABASE ${sfIdent(db)}`);
+      return rows.map((r) => ({
+        name: String(r.name ?? r.NAME ?? ""),
+        table: String(r.table_name ?? r.TABLE_NAME ?? ""),
+        timing: "AFTER",
+        event: String(r.mode ?? r.MODE ?? "CHANGES"),
+        body: String(r.comment ?? r.COMMENT ?? ""),
+        enabled: true
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async setTriggerEnabled() {
+    return { ok: false, error: "Snowflake STREAM 不支持启用 / 禁用；DROP 后重建即可" };
+  },
+  async dropTrigger(name, db, trigger) {
+    try {
+      const { schema, tname } = splitFqn(trigger);
+      await execSql(
+        getClient(name),
+        `DROP STREAM ${sfIdent(db)}.${sfIdent(schema)}.${sfIdent(tname)}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 物化视图 =====
+  async listMaterializedViews(name, db) {
+    if (!db) return [];
+    const c = getClient(name);
+    try {
+      const rows = await show(c, `SHOW MATERIALIZED VIEWS IN DATABASE ${sfIdent(db)}`);
+      return rows.map((r) => ({
+        name: displayName(String(r.schema_name ?? r.SCHEMA_NAME ?? ""), String(r.name ?? r.NAME ?? "")),
+        refreshMode: String(r.refresh_mode ?? r.REFRESH_MODE ?? "AUTO"),
+        refreshMethod: "AUTO",
+        lastRefresh: String(r.refreshed_on ?? r.REFRESHED_ON ?? ""),
+        query: String(r.text ?? r.TEXT ?? ""),
+        comment: String(r.comment ?? r.COMMENT ?? "")
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async refreshMaterializedView() {
+    return { ok: false, error: "Snowflake 物化视图为后台自动刷新，不支持手动 REFRESH" };
+  },
+  async dropMaterializedView(name, db, mv) {
+    try {
+      const { schema, tname } = splitFqn(mv);
+      await execSql(
+        getClient(name),
+        `DROP MATERIALIZED VIEW ${sfIdent(db)}.${sfIdent(schema)}.${sfIdent(tname)}`
+      );
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listSynonyms() {
+    return [];
+  },
+  async listPartitions(_name, _db, _table) {
+    return [];
+  },
+  // ===== 监控：会话 / 查询 =====
+  async listSessions(name) {
+    const c = getClient(name);
+    try {
+      const rows = await show(
+        c,
+        `SELECT QUERY_ID, USER_NAME, SESSION_ID, WAREHOUSE_NAME, EXECUTION_STATUS,
                 START_TIME, TOTAL_ELAPSED_TIME, QUERY_TEXT
          FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY(RESULT_LIMIT => 200))
          WHERE EXECUTION_STATUS IN ('RUNNING','QUEUED','RESUMING_WAREHOUSE','BLOCKED')
-         ORDER BY START_TIME DESC`)).map(n=>({id:String(n.QUERY_ID??n.query_id??""),user:String(n.USER_NAME??n.user_name??""),host:String(n.WAREHOUSE_NAME??n.warehouse_name??""),db:"",command:"query",state:String(n.EXECUTION_STATUS??n.execution_status??""),durationSec:Math.round(Number(n.TOTAL_ELAPSED_TIME??n.total_elapsed_time??0)/1e3),sql:String(n.QUERY_TEXT??n.query_text??"").slice(0,500)}))}catch{return[]}},async killSession(e,r){try{return await M(I(e),`SELECT SYSTEM$CANCEL_QUERY(${z(r)})`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async serverStats(e){const r=I(e),t=[],n=[];try{const a=(await M(r,`SELECT CURRENT_ACCOUNT() AS ACCOUNT,
+         ORDER BY START_TIME DESC`
+      );
+      return rows.map((r) => ({
+        id: String(r.QUERY_ID ?? r.query_id ?? ""),
+        user: String(r.USER_NAME ?? r.user_name ?? ""),
+        host: String(r.WAREHOUSE_NAME ?? r.warehouse_name ?? ""),
+        db: "",
+        command: "query",
+        state: String(r.EXECUTION_STATUS ?? r.execution_status ?? ""),
+        durationSec: Math.round(Number(r.TOTAL_ELAPSED_TIME ?? r.total_elapsed_time ?? 0) / 1e3),
+        sql: String(r.QUERY_TEXT ?? r.query_text ?? "").slice(0, 500)
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async killSession(name, sessionId) {
+    try {
+      await execSql(getClient(name), `SELECT SYSTEM$CANCEL_QUERY(${sfLit(sessionId)})`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  // ===== 服务端统计 =====
+  async serverStats(name) {
+    const c = getClient(name);
+    const variables = [];
+    const status = [];
+    try {
+      const ctx = await execSql(
+        c,
+        `SELECT CURRENT_ACCOUNT() AS ACCOUNT,
                 CURRENT_USER() AS USER,
                 CURRENT_ROLE() AS ROLE,
                 CURRENT_WAREHOUSE() AS WAREHOUSE,
                 CURRENT_DATABASE() AS DATABASE,
                 CURRENT_SCHEMA() AS SCHEMA,
                 CURRENT_REGION() AS REGION,
-                CURRENT_VERSION() AS VERSION`)).rows[0]??{};for(const o of["ACCOUNT","USER","ROLE","WAREHOUSE","DATABASE","SCHEMA","REGION","VERSION"])t.push({name:o,value:String(a[o]??a[o.toLowerCase()]??""),group:"Context"})}catch{}try{const s=await J(r,"SHOW PARAMETERS IN ACCOUNT");for(const a of s){const o=String(a.key??a.KEY??""),c=String(a.value??a.VALUE??"");o&&t.push({name:o,value:c,group:"Parameter"})}}catch{}try{const s=await J(r,"SHOW WAREHOUSES");for(const a of s){const o=String(a.name??a.NAME??""),c=String(a.state??a.STATE??""),i=String(a.size??a.SIZE??""),u=String(a.running??a.RUNNING??"0"),l=String(a.queued??a.QUEUED??"0");n.push({name:`warehouse.${o}.state`,value:c,group:"Warehouse"}),n.push({name:`warehouse.${o}.size`,value:i,group:"Warehouse"}),n.push({name:`warehouse.${o}.running`,value:u,group:"Warehouse"}),n.push({name:`warehouse.${o}.queued`,value:l,group:"Warehouse"})}}catch{}return{variables:t,status:n}},async listUsers(e){const r=I(e);try{return(await J(r,"SHOW USERS")).map(n=>({user:String(n.name??n.NAME??""),host:"",plugin:String(n.default_role??n.DEFAULT_ROLE??""),expires:String(n.expires_at_time??n.EXPIRES_AT_TIME??""),locked:String(n.disabled??n.DISABLED??"false").toLowerCase()==="true",superuser:String(n.default_role??n.DEFAULT_ROLE??"").toUpperCase()==="ACCOUNTADMIN",comment:String(n.comment??n.COMMENT??"")}))}catch{return[]}},async createUser(e,r){try{const t=[`CREATE USER ${N(r.user)}`];if(r.password&&t.push(`PASSWORD = ${z(r.password)}`),r.defaultDb&&t.push(`DEFAULT_NAMESPACE = ${z(r.defaultDb)}`),r.superuser?t.push("DEFAULT_ROLE = ACCOUNTADMIN"):r.plugin&&t.push(`DEFAULT_ROLE = ${N(r.plugin)}`),await M(I(e),t.join(" ")),r.superuser)try{await M(I(e),`GRANT ROLE ACCOUNTADMIN TO USER ${N(r.user)}`)}catch{}return{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async dropUser(e,r){try{return await M(I(e),`DROP USER ${N(r)}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async setUserPassword(e,r,t){try{return await M(I(e),`ALTER USER ${N(r)} SET PASSWORD = ${z(t)}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async setUserLocked(e,r,t){try{return await M(I(e),`ALTER USER ${N(r)} SET DISABLED = ${t?"TRUE":"FALSE"}`),{ok:!0}}catch(n){return{ok:!1,error:(n==null?void 0:n.message)??String(n)}}},async listUserGrants(e,r){const t=I(e);try{const n=[],s=await J(t,`SHOW GRANTS TO USER ${N(r)}`);for(const a of s){const o=String(a.role??a.ROLE??"");o&&n.push(`ROLE ${o}`)}for(const a of s.map(o=>String(o.role??o.ROLE??"")).filter(Boolean))try{const o=await J(t,`SHOW GRANTS TO ROLE ${N(a)}`);for(const c of o){const i=String(c.privilege??c.PRIVILEGE??""),u=String(c.granted_on??c.GRANTED_ON??""),l=String(c.name??c.NAME??"");i&&n.push(`${i} ON ${u} ${l} (via ${a})`)}}catch{}return n}catch{return[]}},async grantPrivileges(e,r){try{const t=I(e),n=`nv_${r.user}`;try{await M(t,`CREATE ROLE IF NOT EXISTS ${N(n)}`)}catch{}const s=r.privileges==="ALL"?"ALL PRIVILEGES":r.privileges.map(c=>c.toUpperCase()).join(", ");let a;if(r.table){const{schema:c,tname:i}=oe(r.table);a=`TABLE ${N(r.db||"PUBLIC")}.${N(c)}.${N(i)}`}else r.db?a=`DATABASE ${N(r.db)}`:a="ACCOUNT";const o=r.withGrantOption?" WITH GRANT OPTION":"";await M(t,`GRANT ${s} ON ${a} TO ROLE ${N(n)}${o}`);try{await M(t,`GRANT ROLE ${N(n)} TO USER ${N(r.user)}`)}catch{}return{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}},async revokePrivileges(e,r){try{const t=I(e),n=`nv_${r.user}`,s=r.privileges==="ALL"?"ALL PRIVILEGES":r.privileges.map(o=>o.toUpperCase()).join(", ");let a;if(r.table){const{schema:o,tname:c}=oe(r.table);a=`TABLE ${N(r.db||"PUBLIC")}.${N(o)}.${N(c)}`}else r.db?a=`DATABASE ${N(r.db)}`:a="ACCOUNT";return await M(t,`REVOKE ${s} ON ${a} FROM ROLE ${N(n)}`),{ok:!0}}catch(t){return{ok:!1,error:(t==null?void 0:t.message)??String(t)}}}};function Be(e){if(e===void 0||e===null)return null;if(typeof e=="boolean")return e;if(typeof e=="bigint"){const r=Number(e);return Number.isSafeInteger(r)?r:e.toString()}if(e instanceof Date)return e.toISOString();if(typeof e=="object")try{return JSON.stringify(e)}catch{return String(e)}return e}async function bs(){for(const[e,r]of Array.from(tt.entries())){try{await bt(r.client)}catch{}tt.delete(e)}lt.clear()}const nt=new Map;let pr=null;function cn(e){switch(e){case"MySQL":return Pn;case"MariaDB":return Fn;case"PostgreSQL":return Hn;case"SQLite":return At;case"SQL Server":return rn;case"MongoDB":return sn;case"Redis":return as;case"Oracle":return is;case"ClickHouse":return Es;case"Cassandra":return ms;case"Elasticsearch":return Dt;case"Snowflake":return We;default:throw new Error(`不支持的数据库类型: ${e}`)}}function B(e){const r=nt.get(e);if(!r)throw new Error(`连接 "${e}" 未打开`);return r}Ln(async({connName:e,reason:r})=>{const t=nt.get(e);if(t){try{await t.close(e)}catch{}nt.delete(e)}pr&&await pr({type:"ssh-disconnected",name:e,reason:r})});async function ks(e){var t;if(!e.ssh||!e.ssh.enabled||e.type==="SQLite"||e.type==="Snowflake")return e;const r=await en(e.name,e.ssh,e.host,e.port);return{...e,host:r.host,port:r.port,ssl:(t=e.ssl)!=null&&t.enabled?{...e.ssl,servername:e.ssl.servername||e.host}:e.ssl}}async function Us(e){var s,a;const r=cn(e.type);let t=e,n=!1;try{if((s=e.ssh)!=null&&s.enabled&&e.type!=="SQLite"&&e.type!=="Snowflake"){const o=await en(`__test__:${e.name||e.host}`,e.ssh,e.host,e.port);t={...e,host:o.host,port:o.port,ssl:(a=e.ssl)!=null&&a.enabled?{...e.ssl,servername:e.ssl.servername||e.host}:e.ssl},n=!0}return await r.test(t)}catch(o){return{ok:!1,error:(o==null?void 0:o.message)??String(o)}}finally{if(n)try{await Nt(`__test__:${e.name||e.host}`)}catch{}}}async function Bs(e){try{return await Bn(e.ssh),{ok:!0}}catch(r){return{ok:!1,error:(r==null?void 0:r.message)??String(r)}}}async function vs(e){const r=cn(e.type);let t;try{t=await ks(e)}catch(s){return{ok:!1,error:(s==null?void 0:s.message)??String(s)}}const n=await r.open(t);if(n.ok)nt.set(e.name,r);else try{await Nt(e.name)}catch{}return n}async function Ps(e){const r=nt.get(e);r&&(await r.close(e),nt.delete(e));try{await Nt(e)}catch{}}const qs=e=>B(e).listDatabases(e),Fs=(e,r)=>B(e).listTables(e,r),xs=(e,r)=>B(e).listViews(e,r),Hs=(e,r)=>B(e).listFunctions(e,r),Ws=(e,r,t)=>B(e).getTableColumns(e,r,t),js=(e,r,t)=>{const n=B(e);return n.getTableIndexes?n.getTableIndexes(e,r,t):Promise.resolve([])},Gs=(e,r,t)=>{const n=B(e);return n.getTableForeignKeys?n.getTableForeignKeys(e,r,t):Promise.resolve([])},Ys=(e,r,t,n,s)=>B(e).getTableData(e,r,t,n,s),Vs=(e,r,t)=>B(e).getAllTableData(e,r,t),Ks=(e,r,t)=>B(e).execute(e,r,t),Qs=(e,r,t)=>B(e).executeScript(e,r,t),Js=(e,r,t,n)=>{const s=B(e);return s.executeCancellable?s.executeCancellable(e,r,t,n):s.execute(e,r,t)},zs=(e,r)=>{const t=B(e);return t.cancelQuery?t.cancelQuery(e,r):Promise.resolve({ok:!1,error:"当前驱动不支持服务端取消查询"})},Xs=(e,r,t)=>B(e).getCreateTableDDL(e,r,t),Zs=(e,r,t,n)=>B(e).createDatabase(e,r,t,n),ea=(e,r)=>B(e).dropDatabase(e,r),ta=(e,r,t)=>B(e).dropTable(e,r,t),ra=(e,r,t)=>B(e).truncateTable(e,r,t),na=(e,r,t)=>B(e).dumpDatabase(e,r,t),sa=(e,r,t,n,s,a="append")=>B(e).bulkInsert(e,r,t,n,s,a),aa=(e,r,t,n,s,a)=>B(e).updateRow(e,r,t,n,s,a),oa=(e,r,t,n,s)=>B(e).deleteRows(e,r,t,n,s),ca=(e,r,t,n)=>B(e).insertRow(e,r,t,n),ia=(e,r,t,n)=>B(e).alterDatabase(e,r,t,n),ua=(e,r,t,n,s)=>B(e).duplicateTable(e,r,t,n,s),la=(e,r,t,n)=>B(e).renameTable(e,r,t,n),Ea=(e,r,t,n)=>B(e).maintainTable(e,r,t,n),fa=(e,r,t,n)=>B(e).searchInDatabase(e,r,t,n);function we(e,r){return(t,...n)=>{const s=B(t),a=s[e];return typeof a!="function"?r():a.call(s,t,...n)}}const pa=we("listSequences",()=>Promise.resolve([])),ma=we("createSequence",()=>Promise.resolve({ok:!1,error:"当前驱动不支持序列"})),da=we("dropSequence",()=>Promise.resolve({ok:!1,error:"当前驱动不支持序列"})),Sa=we("listTriggers",()=>Promise.resolve([])),Aa=we("setTriggerEnabled",()=>Promise.resolve({ok:!1,error:"当前驱动不支持触发器开关"})),Ta=we("dropTrigger",()=>Promise.resolve({ok:!1,error:"当前驱动不支持删除触发器"})),ya=we("listMaterializedViews",()=>Promise.resolve([])),ha=we("refreshMaterializedView",()=>Promise.resolve({ok:!1,error:"当前驱动不支持物化视图刷新"})),Ra=we("dropMaterializedView",()=>Promise.resolve({ok:!1,error:"当前驱动不支持删除物化视图"})),Na=we("listSynonyms",()=>Promise.resolve([])),wa=we("listPartitions",()=>Promise.resolve([])),ga=e=>{const r=B(e);return r.listSessions?r.listSessions(e):Promise.resolve([])},Oa=(e,r)=>{const t=B(e);return t.killSession?t.killSession(e,r):Promise.resolve({ok:!1,error:"当前驱动不支持杀会话"})},mt=e=>Promise.resolve({ok:!1,error:`当前驱动不支持${e}`}),_a=e=>{const r=B(e);return r.serverStats?r.serverStats(e):Promise.resolve({variables:[],status:[]})},Ca=(e,r)=>{const t=B(e);return t.listUsers?t.listUsers(e,r):Promise.resolve([])},La=(e,r)=>{const t=B(e);return t.createUser?t.createUser(e,r):mt("创建账号")},$a=(e,r,t)=>{const n=B(e);return n.dropUser?n.dropUser(e,r,t):mt("删除账号")},Ia=(e,r,t,n)=>{const s=B(e);return s.setUserPassword?s.setUserPassword(e,r,t,n):mt("修改密码")},Ma=(e,r,t,n)=>{const s=B(e);return s.setUserLocked?s.setUserLocked(e,r,t,n):mt("锁定 / 解锁账号")},Da=(e,r,t)=>{const n=B(e);return n.listUserGrants?n.listUserGrants(e,r,t):Promise.resolve([])},ba=(e,r)=>{const t=B(e);return t.grantPrivileges?t.grantPrivileges(e,r):mt("授权")},ka=(e,r)=>{const t=B(e);return t.revokePrivileges?t.revokePrivileges(e,r):mt("撤权")},Ua=(e,r,t,n)=>{const s=B(e);if(!s.getObjectDDL)throw new Error("当前驱动不支持通用 DDL 反查");return s.getObjectDDL(e,r,t,n)};async function un(){await Promise.all([qn(),xn(),Wn(),Qn(),Jn(),ns(),cs(),us(),fs(),ds(),Ms(),bs(),vn()]),nt.clear()}function Ba(e){pr=e}const va="userdata",Pa=".secret";function Pt(){let e;h.app.isPackaged?e=h.app.getPath("userData"):e=process.cwd();const r=ye.join(e,va);return Te.existsSync(r)||Te.mkdirSync(r,{recursive:!0}),r}async function Hr(e,r){const t=ye.join(Pt(),e);try{const n=await sr.readFile(t,"utf-8");return n.trim()?JSON.parse(n):r}catch(n){return(n==null?void 0:n.code)==="ENOENT"||console.error(`[storage] read ${e} failed:`,(n==null?void 0:n.message)??n),r}}async function Wr(e,r){const t=ye.join(Pt(),e),n=t+".tmp";await sr.writeFile(n,JSON.stringify(r,null,2),"utf-8"),await sr.rename(n,t)}let Lt=null;function ln(){if(Lt)return Lt;const e=ye.join(Pt(),Pa);let r;if(Te.existsSync(e))try{if(r=Te.readFileSync(e),r.length<64)throw new Error("密钥文件长度不足")}catch{try{Te.renameSync(e,e+".broken")}catch{}r=jr(e)}else r=jr(e);const t=r.subarray(0,32),n=r.subarray(32,64),s=`${Ar.hostname()}|${Ar.userInfo().username}`;return Lt=ft.createHmac("sha256",t).update(s).update(n).digest(),Lt}function jr(e){const r=Buffer.concat([ft.randomBytes(32),ft.randomBytes(32)]);Te.writeFileSync(e,r,{mode:384});try{Te.chmodSync(e,384)}catch{}return r}function qa(e){const r=ln(),t=ft.randomBytes(12),n=ft.createCipheriv("aes-256-gcm",r,t),s=Buffer.concat([n.update(e,"utf-8"),n.final()]),a=n.getAuthTag();return"aes:"+Buffer.concat([t,a,s]).toString("base64")}function Fa(e){try{const r=ln(),t=Buffer.from(e.slice(4),"base64");if(t.length<29)return null;const n=t.subarray(0,12),s=t.subarray(12,28),a=t.subarray(28),o=ft.createDecipheriv("aes-256-gcm",r,n);return o.setAuthTag(s),Buffer.concat([o.update(a),o.final()]).toString("utf-8")}catch{return null}}function xa(e){if(!e)return"";try{if(h.safeStorage.isEncryptionAvailable())return"enc:"+h.safeStorage.encryptString(e).toString("base64")}catch{}return qa(e)}function Ha(e){if(!e)return"";if(e.startsWith("enc:"))try{return h.safeStorage.isEncryptionAvailable()?h.safeStorage.decryptString(Buffer.from(e.slice(4),"base64")):""}catch{return""}if(e.startsWith("aes:"))return Fa(e)??"";if(e.startsWith("b64:"))try{return Buffer.from(e.slice(4),"base64").toString("utf-8")}catch{return""}return e}function Gr(e,r,t){const n=r==="encrypt"?xa:Ha;return e.map(s=>{const a=JSON.parse(JSON.stringify(s??{}));for(const o of t){const c=o.split(".");let i=a;for(let l=0;l<c.length-1;l++){if(i==null||typeof i!="object"){i=null;break}i=i[c[l]]}const u=c[c.length-1];i&&typeof i=="object"&&typeof i[u]=="string"&&i[u]&&(i[u]=n(i[u]))}return a})}function Wa(){return Pt()}const ja=!!process.env.VITE_DEV_SERVER_URL,En=new Set,ot=new Map;function Ga(e){const t=String(e||"export").replace(/[<>:"/\\|?*\x00-\x1F]/g,"_").replace(/[. ]+$/g,"").slice(0,180)||"export";return/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(t)?`_${t}`:t}function Yr(e,r){const t=ye.resolve(e);if(!En.has(t))throw new Error("导出目录未经过用户选择授权");const n=Ga(r),s=ye.resolve(t,n),a=ye.relative(t,s);if(a.startsWith("..")||ye.isAbsolute(a))throw new Error("导出文件路径越界");return{dir:t,filePath:s}}function Ya(e,r){return new Promise((t,n)=>{e.write(r,s=>s?n(s):t())})}function Vr(e){if(typeof e=="string")return e;if(e instanceof Uint8Array||Array.isArray(e))return Buffer.from(e);if(e&&typeof e=="object"&&Array.isArray(e.data))return Buffer.from(e.data);throw new Error("不支持的写入数据类型")}function Va(){h.ipcMain.handle("db:test",async(r,t)=>Us(t)),h.ipcMain.handle("db:testSsh",async(r,t)=>Bs(t)),h.ipcMain.handle("db:open",async(r,t)=>vs(t)),h.ipcMain.handle("db:close",async(r,t)=>(await Ps(t),{ok:!0})),h.ipcMain.handle("db:listDatabases",async(r,t)=>qs(t)),h.ipcMain.handle("db:listTables",async(r,t,n)=>Fs(t,n)),h.ipcMain.handle("db:listViews",async(r,t,n)=>xs(t,n)),h.ipcMain.handle("db:listFunctions",async(r,t,n)=>Hs(t,n)),h.ipcMain.handle("db:getTableColumns",async(r,t,n,s)=>Ws(t,n,s)),h.ipcMain.handle("db:getTableIndexes",async(r,t,n,s)=>js(t,n,s)),h.ipcMain.handle("db:getTableForeignKeys",async(r,t,n,s)=>Gs(t,n,s)),h.ipcMain.handle("db:getTableData",async(r,t,n,s,a,o)=>Ys(t,n,s,a,o)),h.ipcMain.handle("db:getAllTableData",async(r,t,n,s)=>Vs(t,n,s)),h.ipcMain.handle("db:execute",async(r,t,n,s)=>Ks(t,n,s)),h.ipcMain.handle("db:executeScript",async(r,t,n,s)=>Qs(t,n,s)),h.ipcMain.handle("db:executeCancellable",async(r,t,n,s,a)=>Js(t,n,s,a)),h.ipcMain.handle("db:cancelQuery",async(r,t,n)=>zs(t,n)),h.ipcMain.handle("db:getCreateTableDDL",async(r,t,n,s)=>Xs(t,n,s)),h.ipcMain.handle("db:createDatabase",async(r,t,n,s,a)=>Zs(t,n,s,a)),h.ipcMain.handle("db:dropDatabase",async(r,t,n)=>ea(t,n)),h.ipcMain.handle("db:dropTable",async(r,t,n,s)=>ta(t,n,s)),h.ipcMain.handle("db:truncateTable",async(r,t,n,s)=>ra(t,n,s)),h.ipcMain.handle("db:dumpDatabase",async(r,t,n,s)=>na(t,n,s)),h.ipcMain.handle("db:bulkInsert",async(r,t,n,s,a,o,c)=>sa(t,n,s,a,o,c)),h.ipcMain.handle("db:updateRow",async(r,t,n,s,a,o,c)=>aa(t,n,s,a,o,c)),h.ipcMain.handle("db:deleteRows",async(r,t,n,s,a,o)=>oa(t,n,s,a,o)),h.ipcMain.handle("db:insertRow",async(r,t,n,s,a)=>ca(t,n,s,a)),h.ipcMain.handle("db:alterDatabase",async(r,t,n,s,a)=>ia(t,n,s,a)),h.ipcMain.handle("db:duplicateTable",async(r,t,n,s,a,o)=>ua(t,n,s,a,o)),h.ipcMain.handle("db:renameTable",async(r,t,n,s,a)=>la(t,n,s,a)),h.ipcMain.handle("db:maintainTable",async(r,t,n,s,a)=>Ea(t,n,s,a)),h.ipcMain.handle("db:searchInDatabase",async(r,t,n,s,a)=>fa(t,n,s,a)),h.ipcMain.handle("db:listSequences",async(r,t,n)=>pa(t,n)),h.ipcMain.handle("db:createSequence",async(r,t,n,s,a)=>ma(t,n,s,a)),h.ipcMain.handle("db:dropSequence",async(r,t,n,s)=>da(t,n,s)),h.ipcMain.handle("db:listTriggers",async(r,t,n,s)=>Sa(t,n,s)),h.ipcMain.handle("db:setTriggerEnabled",async(r,t,n,s,a)=>Aa(t,n,s,a)),h.ipcMain.handle("db:dropTrigger",async(r,t,n,s)=>Ta(t,n,s)),h.ipcMain.handle("db:listMaterializedViews",async(r,t,n)=>ya(t,n)),h.ipcMain.handle("db:refreshMaterializedView",async(r,t,n,s,a)=>ha(t,n,s,a)),h.ipcMain.handle("db:dropMaterializedView",async(r,t,n,s)=>Ra(t,n,s)),h.ipcMain.handle("db:listSynonyms",async(r,t,n)=>Na(t,n)),h.ipcMain.handle("db:listPartitions",async(r,t,n,s)=>wa(t,n,s)),h.ipcMain.handle("db:listSessions",async(r,t)=>ga(t)),h.ipcMain.handle("db:killSession",async(r,t,n)=>Oa(t,n)),h.ipcMain.handle("db:getObjectDDL",async(r,t,n,s,a)=>Ua(t,n,s,a)),h.ipcMain.handle("db:serverStats",async(r,t)=>_a(t)),h.ipcMain.handle("db:listUsers",async(r,t,n)=>Ca(t,n)),h.ipcMain.handle("db:createUser",async(r,t,n)=>La(t,n)),h.ipcMain.handle("db:dropUser",async(r,t,n,s)=>$a(t,n,s)),h.ipcMain.handle("db:setUserPassword",async(r,t,n,s,a)=>Ia(t,n,s,a)),h.ipcMain.handle("db:setUserLocked",async(r,t,n,s,a)=>Ma(t,n,s,a)),h.ipcMain.handle("db:listUserGrants",async(r,t,n,s)=>Da(t,n,s)),h.ipcMain.handle("db:grantPrivileges",async(r,t,n)=>ba(t,n)),h.ipcMain.handle("db:revokePrivileges",async(r,t,n)=>ka(t,n));const e={settings:{file:"settings.json"},queries:{file:"queries.json"},preferences:{file:"preferences.json"}};h.ipcMain.handle("storage:read",async(r,t)=>{const n=e[t];if(!n)throw new Error(`unknown storage key: ${t}`);return Hr(n.file,null)}),h.ipcMain.handle("storage:write",async(r,t,n)=>{const s=e[t];if(!s)throw new Error(`unknown storage key: ${t}`);return await Wr(s.file,n),{ok:!0}}),h.ipcMain.handle("storage:readConnections",async()=>{const r=await Hr("connections.json",[]);return Gr(r??[],"decrypt",["password","ssh.password","ssh.privateKeyText","ssh.passphrase","ssl.key","ssl.cert","ssl.ca"])}),h.ipcMain.handle("storage:writeConnections",async(r,t)=>{const n=Gr(t??[],"encrypt",["password","ssh.password","ssh.privateKeyText","ssh.passphrase","ssl.key","ssl.cert","ssl.ca"]);return await Wr("connections.json",n),{ok:!0}}),h.ipcMain.handle("storage:userDataPath",async()=>Wa()),h.ipcMain.handle("file:chooseExportDirectory",async r=>{const t=h.BrowserWindow.fromWebContents(r.sender),n={title:"选择导出文件夹",properties:["openDirectory","createDirectory"]},s=t?await h.dialog.showOpenDialog(t,n):await h.dialog.showOpenDialog(n);if(s.canceled||s.filePaths.length===0)return null;const a=ye.resolve(s.filePaths[0]);return En.add(a),a}),h.ipcMain.handle("file:chooseOpenFile",async(r,t)=>{const n=h.BrowserWindow.fromWebContents(r.sender),s={title:(t==null?void 0:t.title)??"选择文件",properties:["openFile"],filters:t==null?void 0:t.filters},a=n?await h.dialog.showOpenDialog(n,s):await h.dialog.showOpenDialog(s);return a.canceled||a.filePaths.length===0?null:ye.resolve(a.filePaths[0])}),h.ipcMain.handle("file:writeExportFile",async(r,t,n,s)=>{const{dir:a,filePath:o}=Yr(t,n);return await Te.promises.mkdir(a,{recursive:!0}),await Te.promises.writeFile(o,Vr(s)),{ok:!0,path:o}}),h.ipcMain.handle("file:startExportFile",async(r,t,n)=>{const{dir:s,filePath:a}=Yr(t,n);await Te.promises.mkdir(s,{recursive:!0});const o=`${Date.now()}-${Math.random().toString(36).slice(2)}`,c=Te.createWriteStream(a,{flags:"w"});return ot.set(o,{stream:c,filePath:a}),{id:o,path:a}}),h.ipcMain.handle("file:appendExportFile",async(r,t,n)=>{const s=ot.get(t);if(!s)throw new Error("导出文件流不存在或已关闭");return await Ya(s.stream,Vr(n)),{ok:!0}}),h.ipcMain.handle("file:finishExportFile",async(r,t)=>{const n=ot.get(t);return n?(ot.delete(t),await new Promise((s,a)=>{const o=c=>a(c);n.stream.once("error",o),n.stream.end(()=>{n.stream.off("error",o),s()})}),{ok:!0,path:n.filePath}):{ok:!0}}),h.ipcMain.handle("file:abortExportFile",async(r,t)=>{const n=ot.get(t);if(!n)return{ok:!0};ot.delete(t),n.stream.destroy();try{await Te.promises.unlink(n.filePath)}catch{}return{ok:!0}})}function Kr(){const e=new h.BrowserWindow({width:1480,height:920,minWidth:1100,minHeight:720,title:"Navicat Premium 16",backgroundColor:"#f3f5f8",show:!1,webPreferences:{preload:ye.join(__dirname,"preload.js"),contextIsolation:!0,nodeIntegration:!1}});h.Menu.setApplicationMenu(null),e.once("ready-to-show",()=>e.show()),ja&&process.env.VITE_DEV_SERVER_URL?(e.loadURL(process.env.VITE_DEV_SERVER_URL),e.webContents.openDevTools({mode:"detach"})):e.loadFile(ye.join(__dirname,"../dist/index.html"))}h.app.whenReady().then(()=>{Va(),Ba(e=>{for(const r of h.BrowserWindow.getAllWindows())r.isDestroyed()||r.webContents.send("db:connection-event",e)}),Kr(),h.app.on("activate",()=>{h.BrowserWindow.getAllWindows().length===0&&Kr()})});h.app.on("window-all-closed",async()=>{await un(),process.platform!=="darwin"&&h.app.quit()});h.app.on("before-quit",async()=>{await un()});
+                CURRENT_VERSION() AS VERSION`
+      );
+      const row = ctx.rows[0] ?? {};
+      for (const k of ["ACCOUNT", "USER", "ROLE", "WAREHOUSE", "DATABASE", "SCHEMA", "REGION", "VERSION"]) {
+        variables.push({ name: k, value: String(row[k] ?? row[k.toLowerCase()] ?? ""), group: "Context" });
+      }
+    } catch {
+    }
+    try {
+      const params = await show(c, `SHOW PARAMETERS IN ACCOUNT`);
+      for (const r of params) {
+        const k = String(r.key ?? r.KEY ?? "");
+        const v = String(r.value ?? r.VALUE ?? "");
+        if (k) variables.push({ name: k, value: v, group: "Parameter" });
+      }
+    } catch {
+    }
+    try {
+      const wh = await show(c, `SHOW WAREHOUSES`);
+      for (const r of wh) {
+        const n = String(r.name ?? r.NAME ?? "");
+        const st = String(r.state ?? r.STATE ?? "");
+        const sz = String(r.size ?? r.SIZE ?? "");
+        const running = String(r.running ?? r.RUNNING ?? "0");
+        const queued = String(r.queued ?? r.QUEUED ?? "0");
+        status.push({ name: `warehouse.${n}.state`, value: st, group: "Warehouse" });
+        status.push({ name: `warehouse.${n}.size`, value: sz, group: "Warehouse" });
+        status.push({ name: `warehouse.${n}.running`, value: running, group: "Warehouse" });
+        status.push({ name: `warehouse.${n}.queued`, value: queued, group: "Warehouse" });
+      }
+    } catch {
+    }
+    return { variables, status };
+  },
+  // ===== 用户 / 角色管理 =====
+  async listUsers(name) {
+    const c = getClient(name);
+    try {
+      const rows = await show(c, `SHOW USERS`);
+      return rows.map((r) => ({
+        user: String(r.name ?? r.NAME ?? ""),
+        host: "",
+        plugin: String(r.default_role ?? r.DEFAULT_ROLE ?? ""),
+        expires: String(r.expires_at_time ?? r.EXPIRES_AT_TIME ?? ""),
+        locked: String(r.disabled ?? r.DISABLED ?? "false").toLowerCase() === "true",
+        superuser: String(r.default_role ?? r.DEFAULT_ROLE ?? "").toUpperCase() === "ACCOUNTADMIN",
+        comment: String(r.comment ?? r.COMMENT ?? "")
+      }));
+    } catch {
+      return [];
+    }
+  },
+  async createUser(name, opts) {
+    try {
+      const parts = [`CREATE USER ${sfIdent(opts.user)}`];
+      if (opts.password) parts.push(`PASSWORD = ${sfLit(opts.password)}`);
+      if (opts.defaultDb) parts.push(`DEFAULT_NAMESPACE = ${sfLit(opts.defaultDb)}`);
+      if (opts.superuser) parts.push(`DEFAULT_ROLE = ACCOUNTADMIN`);
+      else if (opts.plugin) parts.push(`DEFAULT_ROLE = ${sfIdent(opts.plugin)}`);
+      await execSql(getClient(name), parts.join(" "));
+      if (opts.superuser) {
+        try {
+          await execSql(getClient(name), `GRANT ROLE ACCOUNTADMIN TO USER ${sfIdent(opts.user)}`);
+        } catch {
+        }
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async dropUser(name, user) {
+    try {
+      await execSql(getClient(name), `DROP USER ${sfIdent(user)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserPassword(name, user, password) {
+    try {
+      await execSql(getClient(name), `ALTER USER ${sfIdent(user)} SET PASSWORD = ${sfLit(password)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async setUserLocked(name, user, locked) {
+    try {
+      await execSql(getClient(name), `ALTER USER ${sfIdent(user)} SET DISABLED = ${locked ? "TRUE" : "FALSE"}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async listUserGrants(name, user) {
+    const c = getClient(name);
+    try {
+      const grants = [];
+      const userRoles = await show(c, `SHOW GRANTS TO USER ${sfIdent(user)}`);
+      for (const r of userRoles) {
+        const role = String(r.role ?? r.ROLE ?? "");
+        if (role) grants.push(`ROLE ${role}`);
+      }
+      for (const role of userRoles.map((r) => String(r.role ?? r.ROLE ?? "")).filter(Boolean)) {
+        try {
+          const roleGrants = await show(c, `SHOW GRANTS TO ROLE ${sfIdent(role)}`);
+          for (const g of roleGrants) {
+            const priv = String(g.privilege ?? g.PRIVILEGE ?? "");
+            const objType = String(g.granted_on ?? g.GRANTED_ON ?? "");
+            const objName = String(g.name ?? g.NAME ?? "");
+            if (priv) grants.push(`${priv} ON ${objType} ${objName} (via ${role})`);
+          }
+        } catch {
+        }
+      }
+      return grants;
+    } catch {
+      return [];
+    }
+  },
+  async grantPrivileges(name, change) {
+    try {
+      const c = getClient(name);
+      const roleName = `nv_${change.user}`;
+      try {
+        await execSql(c, `CREATE ROLE IF NOT EXISTS ${sfIdent(roleName)}`);
+      } catch {
+      }
+      const privs = change.privileges === "ALL" ? "ALL PRIVILEGES" : change.privileges.map((p) => p.toUpperCase()).join(", ");
+      let target;
+      if (change.table) {
+        const { schema, tname } = splitFqn(change.table);
+        target = `TABLE ${sfIdent(change.db || "PUBLIC")}.${sfIdent(schema)}.${sfIdent(tname)}`;
+      } else if (change.db) {
+        target = `DATABASE ${sfIdent(change.db)}`;
+      } else {
+        target = "ACCOUNT";
+      }
+      const wgo = change.withGrantOption ? " WITH GRANT OPTION" : "";
+      await execSql(c, `GRANT ${privs} ON ${target} TO ROLE ${sfIdent(roleName)}${wgo}`);
+      try {
+        await execSql(c, `GRANT ROLE ${sfIdent(roleName)} TO USER ${sfIdent(change.user)}`);
+      } catch {
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  },
+  async revokePrivileges(name, change) {
+    try {
+      const c = getClient(name);
+      const roleName = `nv_${change.user}`;
+      const privs = change.privileges === "ALL" ? "ALL PRIVILEGES" : change.privileges.map((p) => p.toUpperCase()).join(", ");
+      let target;
+      if (change.table) {
+        const { schema, tname } = splitFqn(change.table);
+        target = `TABLE ${sfIdent(change.db || "PUBLIC")}.${sfIdent(schema)}.${sfIdent(tname)}`;
+      } else if (change.db) {
+        target = `DATABASE ${sfIdent(change.db)}`;
+      } else {
+        target = "ACCOUNT";
+      }
+      await execSql(c, `REVOKE ${privs} ON ${target} FROM ROLE ${sfIdent(roleName)}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e == null ? void 0 : e.message) ?? String(e) };
+    }
+  }
+};
+function normVal(v) {
+  if (v === void 0) return null;
+  if (v === null) return null;
+  if (typeof v === "boolean") return v;
+  if (typeof v === "bigint") {
+    const n = Number(v);
+    return Number.isSafeInteger(n) ? n : v.toString();
+  }
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "object") {
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return String(v);
+    }
+  }
+  return v;
+}
+async function closeAllSnowflake() {
+  for (const [n, h] of Array.from(conns.entries())) {
+    try {
+      await destroyAsync(h.client);
+    } catch {
+    }
+    conns.delete(n);
+  }
+  runningQueries.clear();
+}
+const connDriver = /* @__PURE__ */ new Map();
+function pickDriver(type) {
+  switch (type) {
+    case "MySQL":
+      return MysqlDriver;
+    case "MariaDB":
+      return MariaDbDriver;
+    case "PostgreSQL":
+      return PostgresDriver;
+    case "SQLite":
+      return SqliteDriver;
+    case "SQL Server":
+      return MssqlDriver;
+    case "MongoDB":
+      return MongoDriver;
+    case "Redis":
+      return RedisDriver;
+    case "Oracle":
+      return OracleDriver;
+    case "ClickHouse":
+      return ClickHouseDriver;
+    case "Cassandra":
+      return CassandraDriver;
+    case "Elasticsearch":
+      return ElasticsearchDriver;
+    case "Snowflake":
+      return SnowflakeDriver;
+    default:
+      throw new Error(`不支持的数据库类型: ${type}`);
+  }
+}
+function driverOf(name) {
+  const d = connDriver.get(name);
+  if (!d) throw new Error(`连接 "${name}" 未打开`);
+  return d;
+}
+async function applyTunnel(cfg) {
+  if (!cfg.ssh || !cfg.ssh.enabled) return cfg;
+  if (cfg.type === "SQLite" || cfg.type === "Snowflake") return cfg;
+  const local = await ensureTunnel(cfg.name, cfg.ssh, cfg.host, cfg.port);
+  return { ...cfg, host: local.host, port: local.port };
+}
+async function testConnection(cfg) {
+  var _a;
+  const drv = pickDriver(cfg.type);
+  let effective = cfg;
+  let usedTunnel = false;
+  try {
+    if (((_a = cfg.ssh) == null ? void 0 : _a.enabled) && cfg.type !== "SQLite" && cfg.type !== "Snowflake") {
+      const local = await ensureTunnel(`__test__:${cfg.name || cfg.host}`, cfg.ssh, cfg.host, cfg.port);
+      effective = { ...cfg, host: local.host, port: local.port };
+      usedTunnel = true;
+    }
+    return await drv.test(effective);
+  } finally {
+    if (usedTunnel) {
+      try {
+        await closeTunnel(`__test__:${cfg.name || cfg.host}`);
+      } catch {
+      }
+    }
+  }
+}
+async function openConnection(cfg) {
+  const drv = pickDriver(cfg.type);
+  let effective;
+  try {
+    effective = await applyTunnel(cfg);
+  } catch (e) {
+    return { ok: false, error: `SSH 隧道建立失败: ${(e == null ? void 0 : e.message) ?? e}` };
+  }
+  const r = await drv.open(effective);
+  if (r.ok) connDriver.set(cfg.name, drv);
+  else {
+    try {
+      await closeTunnel(cfg.name);
+    } catch {
+    }
+  }
+  return r;
+}
+async function closeConnection(name) {
+  const drv = connDriver.get(name);
+  if (drv) {
+    await drv.close(name);
+    connDriver.delete(name);
+  }
+  try {
+    await closeTunnel(name);
+  } catch {
+  }
+}
+const listDatabases = (n) => driverOf(n).listDatabases(n);
+const listTables = (n, db) => driverOf(n).listTables(n, db);
+const listViews = (n, db) => driverOf(n).listViews(n, db);
+const listFunctions = (n, db) => driverOf(n).listFunctions(n, db);
+const getTableColumns = (n, db, t) => driverOf(n).getTableColumns(n, db, t);
+const getTableIndexes = (n, db, t) => {
+  const drv = driverOf(n);
+  return drv.getTableIndexes ? drv.getTableIndexes(n, db, t) : Promise.resolve([]);
+};
+const getTableForeignKeys = (n, db, t) => {
+  const drv = driverOf(n);
+  return drv.getTableForeignKeys ? drv.getTableForeignKeys(n, db, t) : Promise.resolve([]);
+};
+const getTableData = (n, db, t, page, pageSize) => driverOf(n).getTableData(n, db, t, page, pageSize);
+const getAllTableData = (n, db, t) => driverOf(n).getAllTableData(n, db, t);
+const executeSQL = (n, sql2, db) => driverOf(n).execute(n, sql2, db);
+const executeSqlScript = (n, sql2, db) => driverOf(n).executeScript(n, sql2, db);
+const executeCancellable = (n, sql2, db, queryId) => {
+  const d = driverOf(n);
+  if (d.executeCancellable) return d.executeCancellable(n, sql2, db, queryId);
+  return d.execute(n, sql2, db);
+};
+const cancelQuery = (n, queryId) => {
+  const d = driverOf(n);
+  if (d.cancelQuery) return d.cancelQuery(n, queryId);
+  return Promise.resolve({ ok: false, error: "当前驱动不支持服务端取消查询" });
+};
+const getCreateTableDDL = (n, db, t) => driverOf(n).getCreateTableDDL(n, db, t);
+const createDatabase = (n, db, charset, collation) => driverOf(n).createDatabase(n, db, charset, collation);
+const dropDatabase = (n, db) => driverOf(n).dropDatabase(n, db);
+const dropTable = (n, db, t) => driverOf(n).dropTable(n, db, t);
+const truncateTable = (n, db, t) => driverOf(n).truncateTable(n, db, t);
+const dumpDatabase = (n, db, options) => driverOf(n).dumpDatabase(n, db, options);
+const bulkInsert = (n, db, t, cols, rows, mode = "append") => driverOf(n).bulkInsert(n, db, t, cols, rows, mode);
+const updateRow = (n, db, t, pkCols, pkVals, changes) => driverOf(n).updateRow(n, db, t, pkCols, pkVals, changes);
+const deleteRows = (n, db, t, pkCols, pkValsList) => driverOf(n).deleteRows(n, db, t, pkCols, pkValsList);
+const insertRow = (n, db, t, row) => driverOf(n).insertRow(n, db, t, row);
+const alterDatabase = (n, db, charset, collation) => driverOf(n).alterDatabase(n, db, charset, collation);
+const duplicateTable = (n, db, src, dst, withData) => driverOf(n).duplicateTable(n, db, src, dst, withData);
+const renameTable = (n, db, oldName, newName) => driverOf(n).renameTable(n, db, oldName, newName);
+const maintainTable = (n, db, t, op) => driverOf(n).maintainTable(n, db, t, op);
+const searchInDatabase = (n, db, keyword, options) => driverOf(n).searchInDatabase(n, db, keyword, options);
+function maybe(m, fallback) {
+  return (n, ...args) => {
+    const d = driverOf(n);
+    const fn = d[m];
+    if (typeof fn !== "function") return fallback();
+    return fn.call(d, n, ...args);
+  };
+}
+const listSequences = maybe("listSequences", () => Promise.resolve([]));
+const createSequence = maybe("createSequence", () => Promise.resolve({ ok: false, error: "当前驱动不支持序列" }));
+const dropSequence = maybe("dropSequence", () => Promise.resolve({ ok: false, error: "当前驱动不支持序列" }));
+const listTriggers = maybe("listTriggers", () => Promise.resolve([]));
+const setTriggerEnabled = maybe("setTriggerEnabled", () => Promise.resolve({ ok: false, error: "当前驱动不支持触发器开关" }));
+const dropTrigger = maybe("dropTrigger", () => Promise.resolve({ ok: false, error: "当前驱动不支持删除触发器" }));
+const listMaterializedViews = maybe("listMaterializedViews", () => Promise.resolve([]));
+const refreshMaterializedView = maybe("refreshMaterializedView", () => Promise.resolve({ ok: false, error: "当前驱动不支持物化视图刷新" }));
+const dropMaterializedView = maybe("dropMaterializedView", () => Promise.resolve({ ok: false, error: "当前驱动不支持删除物化视图" }));
+const listSynonyms = maybe("listSynonyms", () => Promise.resolve([]));
+const listPartitions = maybe("listPartitions", () => Promise.resolve([]));
+const listSessions = (n) => {
+  const d = driverOf(n);
+  return d.listSessions ? d.listSessions(n) : Promise.resolve([]);
+};
+const killSession = (n, sessionId) => {
+  const d = driverOf(n);
+  return d.killSession ? d.killSession(n, sessionId) : Promise.resolve({ ok: false, error: "当前驱动不支持杀会话" });
+};
+const NOT_IMPLEMENTED = (op) => Promise.resolve({ ok: false, error: `当前驱动不支持${op}` });
+const serverStats = (n) => {
+  const d = driverOf(n);
+  return d.serverStats ? d.serverStats(n) : Promise.resolve({ variables: [], status: [] });
+};
+const listUsers = (n, db) => {
+  const d = driverOf(n);
+  return d.listUsers ? d.listUsers(n, db) : Promise.resolve([]);
+};
+const createUser = (n, opts) => {
+  const d = driverOf(n);
+  return d.createUser ? d.createUser(n, opts) : NOT_IMPLEMENTED("创建账号");
+};
+const dropUser = (n, user, host) => {
+  const d = driverOf(n);
+  return d.dropUser ? d.dropUser(n, user, host) : NOT_IMPLEMENTED("删除账号");
+};
+const setUserPassword = (n, user, password, host) => {
+  const d = driverOf(n);
+  return d.setUserPassword ? d.setUserPassword(n, user, password, host) : NOT_IMPLEMENTED("修改密码");
+};
+const setUserLocked = (n, user, locked, host) => {
+  const d = driverOf(n);
+  return d.setUserLocked ? d.setUserLocked(n, user, locked, host) : NOT_IMPLEMENTED("锁定 / 解锁账号");
+};
+const listUserGrants = (n, user, host) => {
+  const d = driverOf(n);
+  return d.listUserGrants ? d.listUserGrants(n, user, host) : Promise.resolve([]);
+};
+const grantPrivileges = (n, change) => {
+  const d = driverOf(n);
+  return d.grantPrivileges ? d.grantPrivileges(n, change) : NOT_IMPLEMENTED("授权");
+};
+const revokePrivileges = (n, change) => {
+  const d = driverOf(n);
+  return d.revokePrivileges ? d.revokePrivileges(n, change) : NOT_IMPLEMENTED("撤权");
+};
+const getObjectDDL = (n, db, kind, objName) => {
+  const d = driverOf(n);
+  if (!d.getObjectDDL) throw new Error("当前驱动不支持通用 DDL 反查");
+  return d.getObjectDDL(n, db, kind, objName);
+};
+async function closeAll() {
+  await Promise.all([
+    closeAllMysql(),
+    closeAllMariaDb(),
+    closeAllPostgres(),
+    closeAllSqlite(),
+    closeAllMssql(),
+    closeAllMongo(),
+    closeAllRedis(),
+    closeAllOracle(),
+    closeAllClickHouse(),
+    closeAllCassandra(),
+    closeAllElasticsearch(),
+    closeAllSnowflake(),
+    closeAllTunnels()
+  ]);
+  connDriver.clear();
+}
+const DIRNAME = "userdata";
+const SECRET_FILE = ".secret";
+function userDataDir() {
+  let root;
+  if (electron.app.isPackaged) {
+    root = electron.app.getPath("userData");
+  } else {
+    root = process.cwd();
+  }
+  const dir = path.join(root, DIRNAME);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+async function readJSON(filename, fallback) {
+  const file = path.join(userDataDir(), filename);
+  try {
+    const text = await fs$1.readFile(file, "utf-8");
+    if (!text.trim()) return fallback;
+    return JSON.parse(text);
+  } catch (e) {
+    if ((e == null ? void 0 : e.code) === "ENOENT") return fallback;
+    console.error(`[storage] read ${filename} failed:`, (e == null ? void 0 : e.message) ?? e);
+    return fallback;
+  }
+}
+async function writeJSON(filename, data) {
+  const file = path.join(userDataDir(), filename);
+  const tmp = file + ".tmp";
+  await fs$1.writeFile(tmp, JSON.stringify(data, null, 2), "utf-8");
+  await fs$1.rename(tmp, file);
+}
+let cachedKey = null;
+function loadOrCreateLocalKey() {
+  if (cachedKey) return cachedKey;
+  const file = path.join(userDataDir(), SECRET_FILE);
+  let saltAndKey;
+  if (fs.existsSync(file)) {
+    try {
+      saltAndKey = fs.readFileSync(file);
+      if (saltAndKey.length < 64) throw new Error("密钥文件长度不足");
+    } catch (e) {
+      try {
+        fs.renameSync(file, file + ".broken");
+      } catch {
+      }
+      saltAndKey = generateAndPersistSecret(file);
+    }
+  } else {
+    saltAndKey = generateAndPersistSecret(file);
+  }
+  const salt = saltAndKey.subarray(0, 32);
+  const raw = saltAndKey.subarray(32, 64);
+  const id = `${os.hostname()}|${os.userInfo().username}`;
+  cachedKey = crypto.createHmac("sha256", salt).update(id).update(raw).digest();
+  return cachedKey;
+}
+function generateAndPersistSecret(file) {
+  const buf = Buffer.concat([crypto.randomBytes(32), crypto.randomBytes(32)]);
+  fs.writeFileSync(file, buf, { mode: 384 });
+  try {
+    fs.chmodSync(file, 384);
+  } catch {
+  }
+  return buf;
+}
+function aesEncrypt(plaintext) {
+  const key = loadOrCreateLocalKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const enc = Buffer.concat([cipher.update(plaintext, "utf-8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return "aes:" + Buffer.concat([iv, tag, enc]).toString("base64");
+}
+function aesDecrypt(stored) {
+  try {
+    const key = loadOrCreateLocalKey();
+    const buf = Buffer.from(stored.slice(4), "base64");
+    if (buf.length < 12 + 16 + 1) return null;
+    const iv = buf.subarray(0, 12);
+    const tag = buf.subarray(12, 28);
+    const ct = buf.subarray(28);
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const dec = Buffer.concat([decipher.update(ct), decipher.final()]);
+    return dec.toString("utf-8");
+  } catch {
+    return null;
+  }
+}
+function encryptText(text) {
+  if (!text) return "";
+  try {
+    if (electron.safeStorage.isEncryptionAvailable()) {
+      return "enc:" + electron.safeStorage.encryptString(text).toString("base64");
+    }
+  } catch {
+  }
+  return aesEncrypt(text);
+}
+function decryptText(stored) {
+  if (!stored) return "";
+  if (stored.startsWith("enc:")) {
+    try {
+      if (!electron.safeStorage.isEncryptionAvailable()) return "";
+      return electron.safeStorage.decryptString(Buffer.from(stored.slice(4), "base64"));
+    } catch {
+      return "";
+    }
+  }
+  if (stored.startsWith("aes:")) {
+    return aesDecrypt(stored) ?? "";
+  }
+  if (stored.startsWith("b64:")) {
+    try {
+      return Buffer.from(stored.slice(4), "base64").toString("utf-8");
+    } catch {
+      return "";
+    }
+  }
+  return stored;
+}
+function transformList(list, direction, fields) {
+  const fn = direction === "encrypt" ? encryptText : decryptText;
+  return list.map((item) => {
+    const next = JSON.parse(JSON.stringify(item ?? {}));
+    for (const path2 of fields) {
+      const parts = path2.split(".");
+      let cur = next;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (cur == null || typeof cur !== "object") {
+          cur = null;
+          break;
+        }
+        cur = cur[parts[i]];
+      }
+      const last = parts[parts.length - 1];
+      if (cur && typeof cur === "object" && typeof cur[last] === "string" && cur[last]) {
+        cur[last] = fn(cur[last]);
+      }
+    }
+    return next;
+  });
+}
+function getUserDataDir() {
+  return userDataDir();
+}
+const isDev = !!process.env.VITE_DEV_SERVER_URL;
+const allowedExportDirs = /* @__PURE__ */ new Set();
+const exportStreams = /* @__PURE__ */ new Map();
+function sanitizeExportFilename(filename) {
+  const cleaned = String(filename || "export").replace(/[<>:"/\\|?*\x00-\x1F]/g, "_").replace(/[. ]+$/g, "").slice(0, 180);
+  const safe = cleaned || "export";
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(safe) ? `_${safe}` : safe;
+}
+function resolveExportTarget(directory, filename) {
+  const dir = path.resolve(directory);
+  if (!allowedExportDirs.has(dir)) {
+    throw new Error("导出目录未经过用户选择授权");
+  }
+  const safeName = sanitizeExportFilename(filename);
+  const filePath = path.resolve(dir, safeName);
+  const rel = path.relative(dir, filePath);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error("导出文件路径越界");
+  }
+  return { dir, filePath };
+}
+function writeStreamChunk(stream, chunk) {
+  return new Promise((resolve, reject) => {
+    stream.write(chunk, (err) => err ? reject(err) : resolve());
+  });
+}
+function toFileBuffer(data) {
+  if (typeof data === "string") return data;
+  if (data instanceof Uint8Array) return Buffer.from(data);
+  if (Array.isArray(data)) return Buffer.from(data);
+  if (data && typeof data === "object" && Array.isArray(data.data)) {
+    return Buffer.from(data.data);
+  }
+  throw new Error("不支持的写入数据类型");
+}
+function registerIpc() {
+  electron.ipcMain.handle("db:test", async (_e, cfg) => testConnection(cfg));
+  electron.ipcMain.handle("db:open", async (_e, cfg) => openConnection(cfg));
+  electron.ipcMain.handle("db:close", async (_e, name) => {
+    await closeConnection(name);
+    return { ok: true };
+  });
+  electron.ipcMain.handle("db:listDatabases", async (_e, name) => listDatabases(name));
+  electron.ipcMain.handle("db:listTables", async (_e, name, dbName) => listTables(name, dbName));
+  electron.ipcMain.handle("db:listViews", async (_e, name, dbName) => listViews(name, dbName));
+  electron.ipcMain.handle("db:listFunctions", async (_e, name, dbName) => listFunctions(name, dbName));
+  electron.ipcMain.handle("db:getTableColumns", async (_e, name, dbName, table) => getTableColumns(name, dbName, table));
+  electron.ipcMain.handle("db:getTableIndexes", async (_e, name, dbName, table) => getTableIndexes(name, dbName, table));
+  electron.ipcMain.handle("db:getTableForeignKeys", async (_e, name, dbName, table) => getTableForeignKeys(name, dbName, table));
+  electron.ipcMain.handle("db:getTableData", async (_e, name, dbName, table, page, pageSize) => getTableData(name, dbName, table, page, pageSize));
+  electron.ipcMain.handle("db:getAllTableData", async (_e, name, dbName, table) => getAllTableData(name, dbName, table));
+  electron.ipcMain.handle("db:execute", async (_e, name, sql2, dbName) => executeSQL(name, sql2, dbName));
+  electron.ipcMain.handle("db:executeScript", async (_e, name, sql2, dbName) => executeSqlScript(name, sql2, dbName));
+  electron.ipcMain.handle("db:executeCancellable", async (_e, name, sql2, dbName, queryId) => executeCancellable(name, sql2, dbName, queryId));
+  electron.ipcMain.handle("db:cancelQuery", async (_e, name, queryId) => cancelQuery(name, queryId));
+  electron.ipcMain.handle("db:getCreateTableDDL", async (_e, name, dbName, table) => getCreateTableDDL(name, dbName, table));
+  electron.ipcMain.handle("db:createDatabase", async (_e, name, dbName, charset, collation) => createDatabase(name, dbName, charset, collation));
+  electron.ipcMain.handle("db:dropDatabase", async (_e, name, dbName) => dropDatabase(name, dbName));
+  electron.ipcMain.handle("db:dropTable", async (_e, name, dbName, table) => dropTable(name, dbName, table));
+  electron.ipcMain.handle("db:truncateTable", async (_e, name, dbName, table) => truncateTable(name, dbName, table));
+  electron.ipcMain.handle("db:dumpDatabase", async (_e, name, dbName, options) => dumpDatabase(name, dbName, options));
+  electron.ipcMain.handle("db:bulkInsert", async (_e, name, dbName, table, columns, rows, mode) => bulkInsert(name, dbName, table, columns, rows, mode));
+  electron.ipcMain.handle("db:updateRow", async (_e, name, dbName, table, pkCols, pkVals, changes) => updateRow(name, dbName, table, pkCols, pkVals, changes));
+  electron.ipcMain.handle("db:deleteRows", async (_e, name, dbName, table, pkCols, pkValsList) => deleteRows(name, dbName, table, pkCols, pkValsList));
+  electron.ipcMain.handle("db:insertRow", async (_e, name, dbName, table, row) => insertRow(name, dbName, table, row));
+  electron.ipcMain.handle("db:alterDatabase", async (_e, name, dbName, charset, collation) => alterDatabase(name, dbName, charset, collation));
+  electron.ipcMain.handle("db:duplicateTable", async (_e, name, dbName, src, dst, withData) => duplicateTable(name, dbName, src, dst, withData));
+  electron.ipcMain.handle("db:renameTable", async (_e, name, dbName, oldName, newName) => renameTable(name, dbName, oldName, newName));
+  electron.ipcMain.handle("db:maintainTable", async (_e, name, dbName, table, op) => maintainTable(name, dbName, table, op));
+  electron.ipcMain.handle("db:searchInDatabase", async (_e, name, dbName, keyword, options) => searchInDatabase(name, dbName, keyword, options));
+  electron.ipcMain.handle("db:listSequences", async (_e, name, dbName) => listSequences(name, dbName));
+  electron.ipcMain.handle("db:createSequence", async (_e, name, dbName, seq, opts) => createSequence(name, dbName, seq, opts));
+  electron.ipcMain.handle("db:dropSequence", async (_e, name, dbName, seq) => dropSequence(name, dbName, seq));
+  electron.ipcMain.handle("db:listTriggers", async (_e, name, dbName, table) => listTriggers(name, dbName, table));
+  electron.ipcMain.handle("db:setTriggerEnabled", async (_e, name, dbName, trg, enabled) => setTriggerEnabled(name, dbName, trg, enabled));
+  electron.ipcMain.handle("db:dropTrigger", async (_e, name, dbName, trg) => dropTrigger(name, dbName, trg));
+  electron.ipcMain.handle("db:listMaterializedViews", async (_e, name, dbName) => listMaterializedViews(name, dbName));
+  electron.ipcMain.handle("db:refreshMaterializedView", async (_e, name, dbName, mv, method) => refreshMaterializedView(name, dbName, mv, method));
+  electron.ipcMain.handle("db:dropMaterializedView", async (_e, name, dbName, mv) => dropMaterializedView(name, dbName, mv));
+  electron.ipcMain.handle("db:listSynonyms", async (_e, name, dbName) => listSynonyms(name, dbName));
+  electron.ipcMain.handle("db:listPartitions", async (_e, name, dbName, table) => listPartitions(name, dbName, table));
+  electron.ipcMain.handle("db:listSessions", async (_e, name) => listSessions(name));
+  electron.ipcMain.handle("db:killSession", async (_e, name, sessionId) => killSession(name, sessionId));
+  electron.ipcMain.handle("db:getObjectDDL", async (_e, name, dbName, kind, objName) => getObjectDDL(name, dbName, kind, objName));
+  electron.ipcMain.handle("db:serverStats", async (_e, name) => serverStats(name));
+  electron.ipcMain.handle("db:listUsers", async (_e, name, dbName) => listUsers(name, dbName));
+  electron.ipcMain.handle("db:createUser", async (_e, name, opts) => createUser(name, opts));
+  electron.ipcMain.handle("db:dropUser", async (_e, name, user, host) => dropUser(name, user, host));
+  electron.ipcMain.handle("db:setUserPassword", async (_e, name, user, password, host) => setUserPassword(name, user, password, host));
+  electron.ipcMain.handle("db:setUserLocked", async (_e, name, user, locked, host) => setUserLocked(name, user, locked, host));
+  electron.ipcMain.handle("db:listUserGrants", async (_e, name, user, host) => listUserGrants(name, user, host));
+  electron.ipcMain.handle("db:grantPrivileges", async (_e, name, change) => grantPrivileges(name, change));
+  electron.ipcMain.handle("db:revokePrivileges", async (_e, name, change) => revokePrivileges(name, change));
+  const FILES = {
+    settings: { file: "settings.json" },
+    queries: { file: "queries.json" },
+    preferences: { file: "preferences.json" }
+  };
+  electron.ipcMain.handle("storage:read", async (_e, key) => {
+    const conf = FILES[key];
+    if (!conf) throw new Error(`unknown storage key: ${key}`);
+    return readJSON(conf.file, null);
+  });
+  electron.ipcMain.handle("storage:write", async (_e, key, data) => {
+    const conf = FILES[key];
+    if (!conf) throw new Error(`unknown storage key: ${key}`);
+    await writeJSON(conf.file, data);
+    return { ok: true };
+  });
+  electron.ipcMain.handle("storage:readConnections", async () => {
+    const list = await readJSON("connections.json", []);
+    return transformList(
+      list ?? [],
+      "decrypt",
+      ["password", "ssh.password", "ssh.privateKey", "ssh.passphrase", "ssl.key"]
+    );
+  });
+  electron.ipcMain.handle("storage:writeConnections", async (_e, list) => {
+    const safe = transformList(
+      list ?? [],
+      "encrypt",
+      ["password", "ssh.password", "ssh.privateKey", "ssh.passphrase", "ssl.key"]
+    );
+    await writeJSON("connections.json", safe);
+    return { ok: true };
+  });
+  electron.ipcMain.handle("storage:userDataPath", async () => getUserDataDir());
+  electron.ipcMain.handle("file:chooseExportDirectory", async (event) => {
+    const win = electron.BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      title: "选择导出文件夹",
+      properties: ["openDirectory", "createDirectory"]
+    };
+    const r = win ? await electron.dialog.showOpenDialog(win, options) : await electron.dialog.showOpenDialog(options);
+    if (r.canceled || r.filePaths.length === 0) return null;
+    const dir = path.resolve(r.filePaths[0]);
+    allowedExportDirs.add(dir);
+    return dir;
+  });
+  electron.ipcMain.handle("file:writeExportFile", async (_event, directory, filename, data) => {
+    const { dir, filePath } = resolveExportTarget(directory, filename);
+    await fs.promises.mkdir(dir, { recursive: true });
+    await fs.promises.writeFile(filePath, toFileBuffer(data));
+    return { ok: true, path: filePath };
+  });
+  electron.ipcMain.handle("file:startExportFile", async (_event, directory, filename) => {
+    const { dir, filePath } = resolveExportTarget(directory, filename);
+    await fs.promises.mkdir(dir, { recursive: true });
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const stream = fs.createWriteStream(filePath, { flags: "w" });
+    exportStreams.set(id, { stream, filePath });
+    return { id, path: filePath };
+  });
+  electron.ipcMain.handle("file:appendExportFile", async (_event, id, chunk) => {
+    const entry = exportStreams.get(id);
+    if (!entry) throw new Error("导出文件流不存在或已关闭");
+    await writeStreamChunk(entry.stream, toFileBuffer(chunk));
+    return { ok: true };
+  });
+  electron.ipcMain.handle("file:finishExportFile", async (_event, id) => {
+    const entry = exportStreams.get(id);
+    if (!entry) return { ok: true };
+    exportStreams.delete(id);
+    await new Promise((resolve, reject) => {
+      const onError = (err) => reject(err);
+      entry.stream.once("error", onError);
+      entry.stream.end(() => {
+        entry.stream.off("error", onError);
+        resolve();
+      });
+    });
+    return { ok: true, path: entry.filePath };
+  });
+  electron.ipcMain.handle("file:abortExportFile", async (_event, id) => {
+    const entry = exportStreams.get(id);
+    if (!entry) return { ok: true };
+    exportStreams.delete(id);
+    entry.stream.destroy();
+    try {
+      await fs.promises.unlink(entry.filePath);
+    } catch {
+    }
+    return { ok: true };
+  });
+}
+function createWindow() {
+  const win = new electron.BrowserWindow({
+    width: 1480,
+    height: 920,
+    minWidth: 1100,
+    minHeight: 720,
+    title: "Navicat Premium 16",
+    backgroundColor: "#f3f5f8",
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  electron.Menu.setApplicationMenu(null);
+  win.once("ready-to-show", () => win.show());
+  if (isDev && process.env.VITE_DEV_SERVER_URL) {
+    win.loadURL(process.env.VITE_DEV_SERVER_URL);
+    win.webContents.openDevTools({ mode: "detach" });
+  } else {
+    win.loadFile(path.join(__dirname, "../dist/index.html"));
+  }
+}
+electron.app.whenReady().then(() => {
+  registerIpc();
+  createWindow();
+  electron.app.on("activate", () => {
+    if (electron.BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+electron.app.on("window-all-closed", async () => {
+  await closeAll();
+  if (process.platform !== "darwin") electron.app.quit();
+});
+electron.app.on("before-quit", async () => {
+  await closeAll();
+});

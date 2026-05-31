@@ -44,12 +44,10 @@ export interface ConnectionInfo {
     host: string;
     port: number;
     user: string;
-    timeoutSeconds?: number;
     password?: string;
-    privateKeyFile?: string;
-    privateKeyText?: string;
+    privateKey?: string;
     passphrase?: string;
-    authMethod?: 'password' | 'privateKeyFile' | 'privateKeyText';
+    authMethod?: 'password' | 'key';
   };
   /** HTTP/HTTPS 选项 */
   http?: {
@@ -87,7 +85,6 @@ interface ConnectionsState {
   /** 打开连接：调用主进程建池，然后拉数据库列表 */
   openConnection: (name: string) => Promise<void>;
   closeConnection: (name: string) => Promise<void>;
-  handleRemoteDisconnect: (name: string) => void;
 
   loadTables: (conn: string, db: string) => Promise<void>;
   loadViews: (conn: string, db: string) => Promise<void>;
@@ -110,43 +107,6 @@ function emptyCache(): DbCache {
     funcsByDb: {},
     columnsByTable: {},
     dataByTable: {}
-  };
-}
-
-function looksLikePem(v: unknown): v is string {
-  return typeof v === 'string' && /-----BEGIN [A-Z ]+-----/.test(v);
-}
-
-function normalizeSsh(raw: any): ConnectionInfo['ssh'] | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const legacyKey = typeof raw.privateKey === 'string' ? raw.privateKey : undefined;
-  let authMethod: NonNullable<ConnectionInfo['ssh']>['authMethod'] = 'password';
-  let privateKeyFile: string | undefined;
-  let privateKeyText: string | undefined;
-
-  if (raw.authMethod === 'privateKeyFile' || typeof raw.privateKeyFile === 'string') {
-    authMethod = 'privateKeyFile';
-    privateKeyFile = typeof raw.privateKeyFile === 'string' ? raw.privateKeyFile : undefined;
-  } else if (raw.authMethod === 'privateKeyText' || typeof raw.privateKeyText === 'string') {
-    authMethod = 'privateKeyText';
-    privateKeyText = typeof raw.privateKeyText === 'string' ? raw.privateKeyText : undefined;
-  } else if (raw.authMethod === 'key' || legacyKey) {
-    authMethod = looksLikePem(legacyKey) ? 'privateKeyText' : 'privateKeyFile';
-    if (authMethod === 'privateKeyText') privateKeyText = legacyKey;
-    else privateKeyFile = legacyKey;
-  }
-
-  return {
-    enabled: raw.enabled !== false,
-    host: String(raw.host ?? ''),
-    port: Number(raw.port ?? 22) || 22,
-    user: String(raw.user ?? ''),
-    timeoutSeconds: Number(raw.timeoutSeconds ?? 10) || 10,
-    password: typeof raw.password === 'string' ? raw.password : undefined,
-    privateKeyFile,
-    privateKeyText,
-    passphrase: typeof raw.passphrase === 'string' ? raw.passphrase : undefined,
-    authMethod
   };
 }
 
@@ -204,7 +164,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
           password: typeof r.password === 'string' ? r.password : '',
           database: typeof r.database === 'string' ? r.database : '',
           ssl: r.ssl && typeof r.ssl === 'object' ? r.ssl : undefined,
-          ssh: normalizeSsh(r.ssh),
+          ssh: r.ssh && typeof r.ssh === 'object' ? r.ssh : undefined,
           http: r.http && typeof r.http === 'object' ? r.http : undefined,
           status: 'disconnected' as const
         });
@@ -301,11 +261,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         }
       });
     } catch (e: any) {
-      const failedOpened = new Set(get().opened);
-      failedOpened.delete(name);
       set({
-        opened: failedOpened,
-        connections: get().connections.map((c) => c.name === name ? { ...c, status: 'disconnected' } : c),
         cache: {
           ...get().cache,
           [name]: { ...get().cache[name], state: 'error', error: e?.message ?? String(e) }
@@ -317,17 +273,6 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   closeConnection: async (name) => {
     try { await closeConnectionRemote(name); } catch { /* ignore */ }
     const nextOpened = new Set(get().opened);
-    nextOpened.delete(name);
-    set({
-      opened: nextOpened,
-      cache: { ...get().cache, [name]: emptyCache() },
-      connections: get().connections.map((c) => c.name === name ? { ...c, status: 'disconnected' } : c)
-    });
-  },
-
-  handleRemoteDisconnect: (name) => {
-    const nextOpened = new Set(get().opened);
-    if (!nextOpened.has(name)) return;
     nextOpened.delete(name);
     set({
       opened: nextOpened,

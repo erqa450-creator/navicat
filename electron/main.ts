@@ -51,7 +51,6 @@ function toFileBuffer(data: unknown): string | Buffer {
 
 function registerIpc() {
   ipcMain.handle('db:test', async (_e, cfg) => db.testConnection(cfg));
-  ipcMain.handle('db:testSsh', async (_e, cfg) => db.testSshConnection(cfg));
   ipcMain.handle('db:open', async (_e, cfg) => db.openConnection(cfg));
   ipcMain.handle('db:close', async (_e, name: string) => { await db.closeConnection(name); return { ok: true }; });
   ipcMain.handle('db:listDatabases', async (_e, name: string) => db.listDatabases(name));
@@ -153,14 +152,14 @@ function registerIpc() {
     const list = await storage.readJSON<any[]>('connections.json', []);
     return storage.transformList(
       list ?? [], 'decrypt',
-      ['password', 'ssh.password', 'ssh.privateKeyText', 'ssh.passphrase', 'ssl.key', 'ssl.cert', 'ssl.ca']
+      ['password', 'ssh.password', 'ssh.privateKey', 'ssh.passphrase', 'ssl.key']
     );
   });
 
   ipcMain.handle('storage:writeConnections', async (_e, list: any[]) => {
     const safe = storage.transformList(
       list ?? [], 'encrypt',
-      ['password', 'ssh.password', 'ssh.privateKeyText', 'ssh.passphrase', 'ssl.key', 'ssl.cert', 'ssl.ca']
+      ['password', 'ssh.password', 'ssh.privateKey', 'ssh.passphrase', 'ssl.key']
     );
     await storage.writeJSON('connections.json', safe);
     return { ok: true };
@@ -180,18 +179,6 @@ function registerIpc() {
     const dir = path.resolve(r.filePaths[0]);
     allowedExportDirs.add(dir);
     return dir;
-  });
-
-  ipcMain.handle('file:chooseOpenFile', async (event, options?: { title?: string; filters?: Array<{ name: string; extensions: string[] }> }) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    const dialogOptions: OpenDialogOptions = {
-      title: options?.title ?? '选择文件',
-      properties: ['openFile'],
-      filters: options?.filters
-    };
-    const r = win ? await dialog.showOpenDialog(win, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
-    if (r.canceled || r.filePaths.length === 0) return null;
-    return path.resolve(r.filePaths[0]);
   });
 
   ipcMain.handle('file:writeExportFile', async (_event, directory: string, filename: string, data: unknown) => {
@@ -271,13 +258,6 @@ function createWindow() {
 
 app.whenReady().then(() => {
   registerIpc();
-  db.setConnectionLifecycleListener((event) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('db:connection-event', event);
-      }
-    }
-  });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
