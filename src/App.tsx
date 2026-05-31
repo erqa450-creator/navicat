@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { message } from 'antd';
 import MenuBar from './components/MenuBar';
 import Toolbar from './components/Toolbar';
 import Sidebar from './components/Sidebar';
@@ -21,6 +22,7 @@ import ExportWizardDialog from './components/dialogs/ExportWizardDialog';
 import BackupDialog from './components/dialogs/BackupDialog';
 import PreferencesDialog from './components/dialogs/PreferencesDialog';
 import AboutDialog from './components/dialogs/AboutDialog';
+import { subscribeConnectionEvents } from './services/dbService';
 
 export type DialogKey =
   | 'new-connection'
@@ -49,6 +51,7 @@ const App: React.FC = () => {
   const { sizes, setSize, showSidebar, showInspector } = useSettings();
   const hydrateSettings = useSettings((s) => s.hydrate);
   const hydrateConnections = useConnections((s) => s.hydrate);
+  const handleRemoteDisconnect = useConnections((s) => s.handleRemoteDisconnect);
   const hydrateQueries = useSavedQueries((s) => s.hydrate);
   const hydratePrefs = usePreferences((s) => s.hydrate);
 
@@ -61,6 +64,17 @@ const App: React.FC = () => {
     const unbind = bindAutoThemeListener();
     return unbind;
   }, [hydrateSettings, hydrateConnections, hydrateQueries, hydratePrefs]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeConnectionEvents((event) => {
+      if (event.type !== 'ssh-disconnected') return;
+      handleRemoteDisconnect(event.name);
+      message.warning(event.reason);
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, [handleRemoteDisconnect]);
 
   const openDialog = (k: DialogKey, ctx?: DialogContext) => setDialog({ key: k, ctx });
   const closeDialog = () => setDialog({ key: null });

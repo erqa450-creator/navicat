@@ -28,6 +28,7 @@ vi.mock('../services/dbService', () => ({
 
 import { loadConnections } from '../services/storageService';
 import { useConnections } from './connections';
+import { openConnectionRemote } from '../services/dbService';
 
 beforeEach(() => {
   // 重置 store
@@ -92,14 +93,29 @@ describe('connections.hydrate normalization', () => {
       type: 'MySQL',
       host: 'h', port: 3306, user: 'u',
       ssl: { enabled: true, rejectUnauthorized: false },
-      ssh: { enabled: true, host: 'jump', port: 22, user: 'me', authMethod: 'password', password: 'p' },
+      ssh: { enabled: true, host: 'jump', port: 22, user: 'me', authMethod: 'privateKeyText', privateKeyText: '---pem---', timeoutSeconds: 15 },
       http: { https: true, pathPrefix: '/clickhouse' }
     }]);
     await useConnections.getState().hydrate();
     const c = useConnections.getState().connections[0];
     expect(c.ssl?.enabled).toBe(true);
     expect(c.ssh?.host).toBe('jump');
+    expect(c.ssh?.authMethod).toBe('privateKeyText');
+    expect(c.ssh?.timeoutSeconds).toBe(15);
     expect(c.http?.pathPrefix).toBe('/clickhouse');
+  });
+
+  it('migrates legacy ssh.key payloads into the new auth model', async () => {
+    (loadConnections as any).mockResolvedValue([{
+      name: 'legacy-key',
+      type: 'MySQL',
+      host: 'h', port: 3306, user: 'u',
+      ssh: { enabled: true, host: 'jump', port: 22, user: 'me', authMethod: 'key', privateKey: '/tmp/id_rsa' }
+    }]);
+    await useConnections.getState().hydrate();
+    const c = useConnections.getState().connections[0];
+    expect(c.ssh?.authMethod).toBe('privateKeyFile');
+    expect(c.ssh?.privateKeyFile).toBe('/tmp/id_rsa');
   });
 });
 
@@ -134,5 +150,31 @@ describe('connections.addConnection', () => {
     expect(() => useConnections.getState().addConnection({
       name: 'X', type: 'NotADb' as any, host: 'h', port: 1, user: 'u', password: '', status: 'disconnected'
     })).toThrow(/未识别的数据库类型/);
+  });
+
+  it('restores disconnected state when openConnection fails', async () => {
+    useConnections.getState().addConnection({
+      name: 'A', type: 'MySQL', host: 'h', port: 3306, user: 'u', password: '', status: 'disconnected'
+    });
+    (openConnectionRemote as any).mockRejectedValue(new Error('boom'));
+    await useConnections.getState().openConnection('A');
+    const state = useConnections.getState();
+    expect(state.opened.has('A')).toBe(false);
+    expect(state.connections[0].status).toBe('disconnected');
+    expect(state.cache.A.state).toBe('error');
+  });
+
+  it('marks the connection closed when the main process reports a remote disconnect', () => {
+    useConnections.setState({
+      connections: [{ name: 'A', type: 'MySQL', host: 'h', port: 3306, user: 'u', password: '', status: 'connected' }],
+      opened: new Set(['A']),
+      cache: { A: { state: 'loaded', databases: ['db'], tablesByDb: {}, viewsByDb: {}, funcsByDb: {}, columnsByTable: {}, dataByTable: {} } },
+      hydrated: true
+    });
+    useConnections.getState().handleRemoteDisconnect('A');
+    const state = useConnections.getState();
+    expect(state.opened.has('A')).toBe(false);
+    expect(state.connections[0].status).toBe('disconnected');
+    expect(state.cache.A.state).toBe('unloaded');
   });
 });

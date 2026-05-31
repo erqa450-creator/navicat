@@ -18,10 +18,18 @@ import { ClickHouseDriver, closeAllClickHouse } from './drivers/clickhouse';
 import { CassandraDriver, closeAllCassandra } from './drivers/cassandra';
 import { ElasticsearchDriver, closeAllElasticsearch } from './drivers/elasticsearch';
 import { SnowflakeDriver, closeAllSnowflake } from './drivers/snowflake';
-import { ensureTunnel, closeTunnel, closeAllTunnels } from './netHelpers';
+import {
+  ensureTunnel,
+  closeTunnel,
+  closeAllTunnels,
+  setUnexpectedTunnelCloseHandler,
+  testSshConnection as testSshConnectionImpl
+} from './netHelpers';
 
 /** 记录每个连接对应的驱动 */
 const connDriver = new Map<string, DbDriver>();
+type ConnectionLifecycleEvent = { type: 'ssh-disconnected'; name: string; reason: string };
+let connectionLifecycleListener: ((event: ConnectionLifecycleEvent) => void | Promise<void>) | null = null;
 
 function pickDriver(type: ConnectionConfig['type']): DbDriver {
   switch (type) {
@@ -63,6 +71,17 @@ function driverOf(name: string): DbDriver {
   return d;
 }
 
+setUnexpectedTunnelCloseHandler(async ({ connName, reason }) => {
+  const drv = connDriver.get(connName);
+  if (drv) {
+    try { await drv.close(connName); } catch { /* ignore */ }
+    connDriver.delete(connName);
+  }
+  if (connectionLifecycleListener) {
+    await connectionLifecycleListener({ type: 'ssh-disconnected', name: connName, reason });
+  }
+});
+
 // ==================== 公开 API ====================
 
 /**
@@ -75,7 +94,14 @@ async function applyTunnel(cfg: ConnectionConfig): Promise<ConnectionConfig> {
   // Snowflake 走的是 HTTPS 到云端，host 是 account 标识不是 TCP host，也忽略 SSH
   if (cfg.type === 'SQLite' || cfg.type === 'Snowflake') return cfg;
   const local = await ensureTunnel(cfg.name, cfg.ssh, cfg.host, cfg.port);
-  return { ...cfg, host: local.host, port: local.port };
+  return {
+    ...cfg,
+    host: local.host,
+    port: local.port,
+    ssl: cfg.ssl?.enabled
+      ? { ...cfg.ssl, servername: cfg.ssl.servername || cfg.host }
+      : cfg.ssl
+  };
 }
 
 export async function testConnection(cfg: ConnectionConfig) {
@@ -87,14 +113,32 @@ export async function testConnection(cfg: ConnectionConfig) {
   try {
     if (cfg.ssh?.enabled && cfg.type !== 'SQLite' && cfg.type !== 'Snowflake') {
       const local = await ensureTunnel(`__test__:${cfg.name || cfg.host}`, cfg.ssh, cfg.host, cfg.port);
-      effective = { ...cfg, host: local.host, port: local.port };
+      effective = {
+        ...cfg,
+        host: local.host,
+        port: local.port,
+        ssl: cfg.ssl?.enabled
+          ? { ...cfg.ssl, servername: cfg.ssl.servername || cfg.host }
+          : cfg.ssl
+      };
       usedTunnel = true;
     }
     return await drv.test(effective);
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? String(e) };
   } finally {
     if (usedTunnel) {
       try { await closeTunnel(`__test__:${cfg.name || cfg.host}`); } catch { /* ignore */ }
     }
+  }
+}
+
+export async function testSshConnection(cfg: { ssh: NonNullable<ConnectionConfig['ssh']> }) {
+  try {
+    await testSshConnectionImpl(cfg.ssh);
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? String(e) };
   }
 }
 
@@ -104,7 +148,7 @@ export async function openConnection(cfg: ConnectionConfig) {
   try {
     effective = await applyTunnel(cfg);
   } catch (e: any) {
-    return { ok: false, error: `SSH 隧道建立失败: ${e?.message ?? e}` };
+    return { ok: false, error: e?.message ?? String(e) };
   }
   const r = await drv.open(effective);
   if (r.ok) connDriver.set(cfg.name, drv);
@@ -283,4 +327,10 @@ export async function closeAll(): Promise<void> {
     closeAllTunnels()
   ]);
   connDriver.clear();
+}
+
+export function setConnectionLifecycleListener(
+  listener: ((event: ConnectionLifecycleEvent) => void | Promise<void>) | null
+): void {
+  connectionLifecycleListener = listener;
 }
