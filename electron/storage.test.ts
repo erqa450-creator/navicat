@@ -84,20 +84,22 @@ describe('storage.transformList', () => {
   it('encrypts then decrypts nested fields', async () => {
     const { transformList } = await import('./storage');
     const list = [
-      { name: 'A', password: 'p1', ssh: { password: 's1', privateKey: 'pk1' } },
+      { name: 'A', password: 'p1', ssh: { password: 's1', privateKeyText: 'pk1', passphrase: 'pp1' } },
       { name: 'B', password: '', ssh: { password: '' } }
     ];
-    const enc = transformList(list, 'encrypt', ['password', 'ssh.password', 'ssh.privateKey']);
-    // Plaintext should not be present in the encrypted output
-    expect(JSON.stringify(enc)).not.toContain('p1');
-    expect(JSON.stringify(enc)).not.toContain('s1');
+    const enc = transformList(list, 'encrypt', ['password', 'ssh.password', 'ssh.privateKeyText', 'ssh.passphrase']);
+    expect(enc[0].password).not.toBe('p1');
+    expect((enc[0].ssh as any).password).not.toBe('s1');
+    expect((enc[0].ssh as any).privateKeyText).not.toBe('pk1');
+    expect((enc[0].ssh as any).passphrase).not.toBe('pp1');
     // Empty strings stay empty
     expect((enc[1] as any).password).toBe('');
 
-    const dec = transformList(enc, 'decrypt', ['password', 'ssh.password', 'ssh.privateKey']);
+    const dec = transformList(enc, 'decrypt', ['password', 'ssh.password', 'ssh.privateKeyText', 'ssh.passphrase']);
     expect(dec[0].password).toBe('p1');
     expect((dec[0].ssh as any).password).toBe('s1');
-    expect((dec[0].ssh as any).privateKey).toBe('pk1');
+    expect((dec[0].ssh as any).privateKeyText).toBe('pk1');
+    expect((dec[0].ssh as any).passphrase).toBe('pp1');
   });
 
   it('skips missing fields gracefully', async () => {

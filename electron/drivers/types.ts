@@ -34,19 +34,25 @@ export interface SslOptions {
   servername?: string;
 }
 
+export type SshAuthMethod = 'password' | 'privateKeyFile' | 'privateKeyText';
+
 export interface SshTunnelOptions {
   enabled: boolean;
   host: string;
   port: number;
   user: string;
+  /** SSH 连接超时（秒），默认 10 秒 */
+  timeoutSeconds?: number;
+  /** 认证方式 */
+  authMethod?: SshAuthMethod;
   /** 密码登录的密码 */
   password?: string;
-  /** 私钥（PEM 内容或文件路径） */
-  privateKey?: string;
+  /** 私钥文件路径 */
+  privateKeyFile?: string;
+  /** 私钥文本内容 */
+  privateKeyText?: string;
   /** 私钥的口令（如有） */
   passphrase?: string;
-  /** 'password' | 'key' */
-  authMethod?: 'password' | 'key';
 }
 
 export interface HttpOptions {

@@ -167,10 +167,12 @@ export interface ConnConfig {
     host: string;
     port: number;
     user: string;
+    timeoutSeconds?: number;
     password?: string;
-    privateKey?: string;
+    privateKeyFile?: string;
+    privateKeyText?: string;
     passphrase?: string;
-    authMethod?: 'password' | 'key';
+    authMethod?: 'password' | 'privateKeyFile' | 'privateKeyText';
   };
   http?: {
     https?: boolean;
@@ -178,6 +180,13 @@ export interface ConnConfig {
     headers?: Record<string, string>;
   };
 }
+
+export type ConnectionEvent =
+  | {
+      type: 'ssh-disconnected';
+      name: string;
+      reason: string;
+    };
 
 export interface ScriptResult {
   results: { sql: string; ok: boolean; affectedRows?: number; rowCount?: number; error?: string }[];
@@ -191,8 +200,10 @@ declare global {
       version: string;
       db?: {
         test(cfg: Omit<ConnConfig, 'name'>): Promise<{ ok: boolean; error?: string }>;
+        testSsh(cfg: Pick<ConnConfig, 'ssh'> & { ssh: NonNullable<ConnConfig['ssh']> }): Promise<{ ok: boolean; error?: string }>;
         open(cfg: ConnConfig): Promise<{ ok: boolean; error?: string }>;
         close(name: string): Promise<{ ok: boolean }>;
+        onConnectionEvent?(listener: (event: ConnectionEvent) => void): () => void;
         listDatabases(name: string): Promise<string[]>;
         listTables(name: string, db: string): Promise<RemoteTableMeta[]>;
         listViews(name: string, db: string): Promise<string[]>;
@@ -259,6 +270,7 @@ declare global {
       };
       file?: {
         chooseExportDirectory(): Promise<string | null>;
+        chooseOpenFile(options?: { title?: string; filters?: Array<{ name: string; extensions: string[] }> }): Promise<string | null>;
         writeExportFile(directory: string, filename: string, data: string | Uint8Array): Promise<{ ok: boolean; path: string }>;
         startExportFile(directory: string, filename: string): Promise<{ id: string; path: string }>;
         appendExportFile(id: string, chunk: string | Uint8Array): Promise<{ ok: boolean }>;
@@ -282,6 +294,12 @@ export async function testConnection(cfg: Omit<ConnConfig, 'name'> & { name?: st
   return true;
 }
 
+export async function testSshConnection(cfg: Pick<ConnConfig, 'ssh'> & { ssh: NonNullable<ConnConfig['ssh']> }): Promise<boolean> {
+  const r = await api().testSsh(cfg as any);
+  if (!r.ok) throw new Error(r.error ?? 'SSH 连接失败');
+  return true;
+}
+
 export async function openConnectionRemote(cfg: ConnConfig): Promise<void> {
   const r = await api().open(cfg);
   if (!r.ok) throw new Error(r.error ?? '打开连接失败');
@@ -289,6 +307,11 @@ export async function openConnectionRemote(cfg: ConnConfig): Promise<void> {
 
 export async function closeConnectionRemote(name: string): Promise<void> {
   await api().close(name);
+}
+
+export function subscribeConnectionEvents(listener: (event: ConnectionEvent) => void): (() => void) | null {
+  const a = window.navicat?.db;
+  return a?.onConnectionEvent ? a.onConnectionEvent(listener) : null;
 }
 
 export async function listDatabases(connName: string): Promise<string[]> {
