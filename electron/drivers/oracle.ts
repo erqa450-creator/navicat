@@ -14,7 +14,7 @@
 import {
   ConnectionConfig, ColumnMeta, IndexMeta, ForeignKeyMeta, TableMeta, ScriptResult,
   SequenceMeta, TriggerMeta, MaterializedViewMeta, SynonymMeta, PartitionMeta, DbSessionInfo, DbUserInfo,
-  DbDriver, serializeRow, splitSQLStatements, escapeSqlValue
+  DbDriver, OracleConnectionRole, serializeRow, splitSQLStatements, escapeSqlValue
 } from './types';
 
 // 用 require 延迟加载，避免 oracledb 在某些环境下的本地依赖问题阻塞整个应用启动
@@ -48,8 +48,40 @@ function getPool(name: string): PoolEntry {
   return e;
 }
 
+function positiveInt(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
 /** 把用户填的 database 字段解析成 oracledb 可用的 connectString。 */
-function buildConfig(cfg: ConnectionConfig) {
+function oraclePrivilege(role: OracleConnectionRole | undefined, o: any): number | undefined {
+  switch (role) {
+    case 'SYSDBA': return o.SYSDBA;
+    case 'SYSOPER': return o.SYSOPER;
+    case 'SYSASM': return o.SYSASM;
+    case 'SYSBACKUP': return o.SYSBACKUP;
+    case 'SYSDG': return o.SYSDG;
+    case 'SYSKM': return o.SYSKM;
+    case 'SYSRAC': return o.SYSRAC;
+    default: return undefined;
+  }
+}
+
+export function validateOracleAdvancedOptions(cfg: ConnectionConfig, o: any) {
+  const advanced = cfg.advanced;
+  const charset = advanced?.clientCharset?.trim();
+
+  if (advanced?.osAuthentication && o?.thin) {
+    throw new Error('Oracle 操作系统验证需要 Oracle Thick 模式和本地 Oracle Client');
+  }
+
+  if (charset && charset !== 'auto' && charset.toUpperCase() !== 'AL32UTF8') {
+    throw new Error(`Oracle 客户端字符集暂仅支持自动/AL32UTF8，当前值为 ${charset}`);
+  }
+}
+
+export function resolveOracleConnectionOptions(cfg: ConnectionConfig, o: any) {
+  validateOracleAdvancedOptions(cfg, o);
   const dbField = (cfg.database || '').trim();
   let connectString: string;
   if (!dbField) {
@@ -64,10 +96,24 @@ function buildConfig(cfg: ConnectionConfig) {
     // 默认按 service name 解释
     connectString = `${cfg.host}:${cfg.port}/${dbField}`;
   }
+  const advanced = cfg.advanced;
   return {
-    user: cfg.user,
-    password: cfg.password,
-    connectString
+    ...(advanced?.osAuthentication ? {} : { user: cfg.user, password: cfg.password }),
+    connectString,
+    ...(advanced?.osAuthentication ? { externalAuth: true } : {}),
+    ...(oraclePrivilege(advanced?.role, o) ? { privilege: oraclePrivilege(advanced?.role, o) } : {})
+  };
+}
+
+export function resolveOraclePoolOptions(cfg: ConnectionConfig, o: any) {
+  const advanced = cfg.advanced;
+  return {
+    ...resolveOracleConnectionOptions(cfg, o),
+    poolMin: 1,
+    poolMax: advanced?.sessionLimitEnabled ? positiveInt(advanced.sessionLimit, 10) : 4,
+    poolIncrement: 1,
+    poolTimeout: 60,
+    ...(advanced?.keepAliveEnabled ? { poolPingInterval: positiveInt(advanced.keepAliveSeconds, 240) } : { poolPingInterval: 0 })
   };
 }
 
@@ -115,7 +161,8 @@ export const OracleDriver: DbDriver = {
   async test(cfg) {
     try {
       const o = getOracledb();
-      const conn = await o.getConnection(buildConfig(cfg));
+      validateOracleAdvancedOptions(cfg, o);
+      const conn = await o.getConnection(resolveOracleConnectionOptions(cfg, o));
       await conn.execute('SELECT 1 FROM DUAL');
       await conn.close();
       return { ok: true };
@@ -128,15 +175,14 @@ export const OracleDriver: DbDriver = {
     if (pools.has(cfg.name)) return { ok: true };
     try {
       const o = getOracledb();
-      const pool = await o.createPool({
-        ...buildConfig(cfg),
-        poolMin: 1, poolMax: 4, poolIncrement: 1,
-        poolTimeout: 60
-      });
+      validateOracleAdvancedOptions(cfg, o);
+      const pool = await o.createPool(resolveOraclePoolOptions(cfg, o));
       const c = await pool.getConnection();
       await c.execute('SELECT 1 FROM DUAL');
+      const schemaResult = await c.execute(`SELECT SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS CURRENT_SCHEMA FROM DUAL`);
       await c.close();
-      pools.set(cfg.name, { pool, defaultSchema: (cfg.user ?? '').toUpperCase() });
+      const defaultSchema = String((schemaResult?.rows?.[0] as any)?.CURRENT_SCHEMA ?? cfg.user ?? '').toUpperCase();
+      pools.set(cfg.name, { pool, defaultSchema });
       return { ok: true };
     } catch (e: any) {
       return { ok: false, error: fmtErr(e) };

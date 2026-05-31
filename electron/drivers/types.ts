@@ -12,6 +12,8 @@ export interface ConnectionConfig {
   password: string;
   /** SQLite: 数据库文件路径；MongoDB: 默认数据库；其他可选 */
   database?: string;
+  /** 驱动级高级连接选项 */
+  advanced?: ConnectionAdvancedOptions;
   /** SSL/TLS 选项 - 适用于支持 TLS 的网络数据库（MySQL/PG/MSSQL/Mongo/Redis/CH） */
   ssl?: SslOptions;
   /** SSH 隧道选项 - 启用后会先建立隧道，再用本地端口连接到远端数据库 */
@@ -62,6 +64,59 @@ export interface HttpOptions {
   pathPrefix?: string;
   /** 额外 HTTP 头 */
   headers?: Record<string, string>;
+}
+
+export type OracleConnectionRole =
+  | 'default'
+  | 'SYSDBA'
+  | 'SYSOPER'
+  | 'SYSASM'
+  | 'SYSBACKUP'
+  | 'SYSDG'
+  | 'SYSKM'
+  | 'SYSRAC';
+
+export interface ConnectionAdvancedOptions {
+  /** Navicat 本地设置位置，仅作连接元数据持久化 */
+  settingsLocation?: string;
+  /** 客户端字符集；'auto' 表示沿用驱动默认 */
+  clientCharset?: string;
+  /** 自动连接：应用启动后自动打开该连接 */
+  autoConnect?: boolean;
+  /** 是否启用 keepalive / ping 间隔 */
+  keepAliveEnabled?: boolean;
+  /** keepalive / ping 间隔秒数 */
+  keepAliveSeconds?: number;
+  /** 是否限制连接会话数 */
+  sessionLimitEnabled?: boolean;
+  /** 连接池 / 会话上限 */
+  sessionLimit?: number;
+  /** MySQL 客户端驱动程序；当前只有默认实现 */
+  clientDriver?: 'default';
+  /** MySQL 连接超时开关 */
+  connectTimeoutEnabled?: boolean;
+  /** MySQL 连接超时秒数 */
+  connectTimeoutSeconds?: number;
+  /** MySQL 读取超时开关 */
+  readTimeoutEnabled?: boolean;
+  /** MySQL 读取超时秒数 */
+  readTimeoutSeconds?: number;
+  /** MySQL 写入超时开关 */
+  writeTimeoutEnabled?: boolean;
+  /** MySQL 写入超时秒数 */
+  writeTimeoutSeconds?: number;
+  /** MySQL 压缩协议 */
+  compress?: boolean;
+  /** MySQL 命名管道 / 套接字 */
+  socketEnabled?: boolean;
+  /** 命名管道 / 套接字路径 */
+  socketPath?: string;
+  /** MySQL 兼容性选项；当前仅保留默认模式 */
+  compatibilityMode?: 'default';
+  /** Oracle 连接角色 */
+  role?: OracleConnectionRole;
+  /** Oracle 操作系统验证 */
+  osAuthentication?: boolean;
 }
 
 export interface ColumnMeta {

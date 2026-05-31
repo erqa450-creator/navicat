@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import type { PoolConfig } from 'pg';
 import {
   ConnectionConfig, ColumnMeta, IndexMeta, ForeignKeyMeta, TableMeta,
   SequenceMeta, TriggerMeta, MaterializedViewMeta, PartitionMeta,
@@ -41,18 +42,31 @@ function getPool(name: string): Pool {
 
 const dbPools = new Map<string, Pool>(); // key = `${connName}::${dbName}`
 
-function makePool(cfg: ConnectionConfig, dbName?: string): Pool {
+function positiveInt(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+export function resolvePostgresPoolConfig(cfg: ConnectionConfig, dbName?: string): PoolConfig {
   const ssl = buildTlsOptions(cfg.ssl, cfg.host);
-  return new Pool({
+  const advanced = cfg.advanced;
+  return {
     host: cfg.host,
     port: cfg.port,
     user: cfg.user,
     password: cfg.password,
     database: dbName ?? cfg.database ?? 'postgres',
-    max: 5,
+    max: advanced?.sessionLimitEnabled ? positiveInt(advanced.sessionLimit, 10) : 5,
     connectionTimeoutMillis: 5000,
+    keepAlive: advanced?.keepAliveEnabled === true,
+    keepAliveInitialDelayMillis: advanced?.keepAliveEnabled ? positiveInt(advanced.keepAliveSeconds, 240) * 1000 : 0,
+    ...(advanced?.clientCharset && advanced.clientCharset !== 'auto' ? { client_encoding: advanced.clientCharset } : {}),
     ssl: ssl ?? undefined
-  });
+  };
+}
+
+function makePool(cfg: ConnectionConfig, dbName?: string): Pool {
+  return new Pool(resolvePostgresPoolConfig(cfg, dbName));
 }
 
 const configs = new Map<string, ConnectionConfig>();

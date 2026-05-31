@@ -92,17 +92,33 @@ describe('connections.hydrate normalization', () => {
       name: 'A',
       type: 'MySQL',
       host: 'h', port: 3306, user: 'u',
+      advanced: { autoConnect: true, clientCharset: 'utf8mb4', connectTimeoutSeconds: 45, sessionLimitEnabled: true, sessionLimit: 12 },
       ssl: { enabled: true, rejectUnauthorized: false },
       ssh: { enabled: true, host: 'jump', port: 22, user: 'me', authMethod: 'privateKeyText', privateKeyText: '---pem---', timeoutSeconds: 15 },
       http: { https: true, pathPrefix: '/clickhouse' }
     }]);
     await useConnections.getState().hydrate();
     const c = useConnections.getState().connections[0];
+    expect(c.advanced?.autoConnect).toBe(true);
+    expect(c.advanced?.clientCharset).toBe('utf8mb4');
+    expect(c.advanced?.connectTimeoutSeconds).toBe(45);
+    expect(c.advanced?.sessionLimit).toBe(12);
     expect(c.ssl?.enabled).toBe(true);
     expect(c.ssh?.host).toBe('jump');
     expect(c.ssh?.authMethod).toBe('privateKeyText');
     expect(c.ssh?.timeoutSeconds).toBe(15);
     expect(c.http?.pathPrefix).toBe('/clickhouse');
+  });
+
+  it('auto-opens connections marked with autoConnect during hydrate', async () => {
+    (loadConnections as any).mockResolvedValue([
+      { name: 'auto', type: 'PostgreSQL', host: 'pg', port: 5432, user: 'u', advanced: { autoConnect: true } },
+      { name: 'manual', type: 'MySQL', host: 'mysql', port: 3306, user: 'u', advanced: { autoConnect: false } }
+    ]);
+    (openConnectionRemote as any).mockResolvedValue(undefined);
+    await useConnections.getState().hydrate();
+    expect(openConnectionRemote).toHaveBeenCalledTimes(1);
+    expect((openConnectionRemote as any).mock.calls[0][0].name).toBe('auto');
   });
 
   it('migrates legacy ssh.key payloads into the new auth model', async () => {

@@ -154,6 +154,28 @@ export interface ConnConfig {
   user: string;
   password: string;
   database?: string;
+  advanced?: {
+    settingsLocation?: string;
+    clientCharset?: string;
+    autoConnect?: boolean;
+    keepAliveEnabled?: boolean;
+    keepAliveSeconds?: number;
+    sessionLimitEnabled?: boolean;
+    sessionLimit?: number;
+    clientDriver?: 'default';
+    connectTimeoutEnabled?: boolean;
+    connectTimeoutSeconds?: number;
+    readTimeoutEnabled?: boolean;
+    readTimeoutSeconds?: number;
+    writeTimeoutEnabled?: boolean;
+    writeTimeoutSeconds?: number;
+    compress?: boolean;
+    socketEnabled?: boolean;
+    socketPath?: string;
+    compatibilityMode?: 'default';
+    role?: 'default' | 'SYSDBA' | 'SYSOPER' | 'SYSASM' | 'SYSBACKUP' | 'SYSDG' | 'SYSKM' | 'SYSRAC';
+    osAuthentication?: boolean;
+  };
   ssl?: {
     enabled: boolean;
     key?: string;

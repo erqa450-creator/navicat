@@ -29,6 +29,29 @@ export interface ConnectionInfo {
   password: string;
   /** 数据库名 / SQLite 文件路径 / Mongo 默认库 */
   database?: string;
+  /** 驱动级高级连接选项 */
+  advanced?: {
+    settingsLocation?: string;
+    clientCharset?: string;
+    autoConnect?: boolean;
+    keepAliveEnabled?: boolean;
+    keepAliveSeconds?: number;
+    sessionLimitEnabled?: boolean;
+    sessionLimit?: number;
+    clientDriver?: 'default';
+    connectTimeoutEnabled?: boolean;
+    connectTimeoutSeconds?: number;
+    readTimeoutEnabled?: boolean;
+    readTimeoutSeconds?: number;
+    writeTimeoutEnabled?: boolean;
+    writeTimeoutSeconds?: number;
+    compress?: boolean;
+    socketEnabled?: boolean;
+    socketPath?: string;
+    compatibilityMode?: 'default';
+    role?: 'default' | 'SYSDBA' | 'SYSOPER' | 'SYSASM' | 'SYSBACKUP' | 'SYSDG' | 'SYSKM' | 'SYSRAC';
+    osAuthentication?: boolean;
+  };
   /** SSL/TLS 选项 */
   ssl?: {
     enabled: boolean;
@@ -117,6 +140,37 @@ function looksLikePem(v: unknown): v is string {
   return typeof v === 'string' && /-----BEGIN [A-Z ]+-----/.test(v);
 }
 
+function toPositiveInt(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+function normalizeAdvanced(raw: any): ConnectionInfo['advanced'] | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  return {
+    settingsLocation: typeof raw.settingsLocation === 'string' ? raw.settingsLocation : '',
+    clientCharset: typeof raw.clientCharset === 'string' && raw.clientCharset.trim() ? raw.clientCharset : 'auto',
+    autoConnect: raw.autoConnect === true,
+    keepAliveEnabled: raw.keepAliveEnabled === true,
+    keepAliveSeconds: toPositiveInt(raw.keepAliveSeconds, 240),
+    sessionLimitEnabled: raw.sessionLimitEnabled === true,
+    sessionLimit: toPositiveInt(raw.sessionLimit, 10),
+    clientDriver: 'default',
+    connectTimeoutEnabled: raw.connectTimeoutEnabled !== false,
+    connectTimeoutSeconds: toPositiveInt(raw.connectTimeoutSeconds, 30),
+    readTimeoutEnabled: raw.readTimeoutEnabled === true,
+    readTimeoutSeconds: toPositiveInt(raw.readTimeoutSeconds, 30),
+    writeTimeoutEnabled: raw.writeTimeoutEnabled !== false,
+    writeTimeoutSeconds: toPositiveInt(raw.writeTimeoutSeconds, 30),
+    compress: raw.compress === true,
+    socketEnabled: raw.socketEnabled === true,
+    socketPath: typeof raw.socketPath === 'string' ? raw.socketPath : '',
+    compatibilityMode: 'default',
+    role: typeof raw.role === 'string' ? raw.role : 'default',
+    osAuthentication: raw.osAuthentication === true
+  };
+}
+
 function normalizeSsh(raw: any): ConnectionInfo['ssh'] | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const legacyKey = typeof raw.privateKey === 'string' ? raw.privateKey : undefined;
@@ -160,6 +214,7 @@ function toPersistable(list: ConnectionInfo[]): any[] {
     user: c.user,
     password: c.password ?? '',
     database: c.database ?? '',
+    advanced: c.advanced,
     ssl: c.ssl,
     ssh: c.ssh,
     http: c.http
@@ -203,6 +258,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
           user: String(r.user ?? 'root'),
           password: typeof r.password === 'string' ? r.password : '',
           database: typeof r.database === 'string' ? r.database : '',
+          advanced: normalizeAdvanced(r.advanced),
           ssl: r.ssl && typeof r.ssl === 'object' ? r.ssl : undefined,
           ssh: normalizeSsh(r.ssh),
           http: r.http && typeof r.http === 'object' ? r.http : undefined,
@@ -212,6 +268,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
       const cache: Record<string, DbCache> = {};
       for (const c of restored) cache[c.name] = emptyCache();
       set({ connections: restored, cache, hydrated: true });
+      const autoConnectTargets = restored.filter((c) => c.advanced?.autoConnect).map((c) => c.name);
+      await Promise.allSettled(autoConnectTargets.map((name) => get().openConnection(name)));
     } else {
       set({ hydrated: true });
     }
@@ -288,6 +346,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         user: conn.user,
         password: conn.password,
         database: conn.database,
+        advanced: conn.advanced,
         ssl: conn.ssl,
         ssh: conn.ssh,
         http: conn.http

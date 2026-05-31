@@ -24,6 +24,59 @@ interface Props { open: boolean; onClose: () => void; }
 
 type Step = 'pick' | 'config';
 type SshAuthMethod = 'password' | 'privateKeyFile' | 'privateKeyText';
+type AdvancedOptions = NonNullable<ConnectionInfo['advanced']>;
+
+const MYSQL_CHARSET_OPTIONS = ['auto', 'utf8mb4', 'utf8', 'latin1', 'gbk', 'binary'];
+const POSTGRES_CHARSET_OPTIONS = ['auto', 'UTF8', 'LATIN1', 'SQL_ASCII'];
+const ORACLE_CHARSET_OPTIONS = ['auto', 'AL32UTF8'];
+
+function defaultAdvancedOptions(runtimeType?: RuntimeType): AdvancedOptions {
+  const common: AdvancedOptions = {
+    settingsLocation: '',
+    clientCharset: 'auto',
+    autoConnect: false,
+    keepAliveEnabled: false,
+    keepAliveSeconds: 240,
+    sessionLimitEnabled: false,
+    sessionLimit: 10,
+    clientDriver: 'default',
+    connectTimeoutEnabled: true,
+    connectTimeoutSeconds: 30,
+    readTimeoutEnabled: false,
+    readTimeoutSeconds: 30,
+    writeTimeoutEnabled: true,
+    writeTimeoutSeconds: 30,
+    compress: false,
+    socketEnabled: false,
+    socketPath: '',
+    compatibilityMode: 'default',
+    role: 'default',
+    osAuthentication: false
+  };
+
+  if (runtimeType === 'PostgreSQL') {
+    return {
+      ...common,
+      connectTimeoutEnabled: false,
+      writeTimeoutEnabled: false
+    };
+  }
+
+  if (runtimeType === 'Oracle') {
+    return {
+      ...common,
+      connectTimeoutEnabled: false,
+      readTimeoutEnabled: false,
+      writeTimeoutEnabled: false
+    };
+  }
+
+  return common;
+}
+
+function supportsManagedAdvanced(runtimeType?: RuntimeType): runtimeType is 'MySQL' | 'PostgreSQL' | 'Oracle' {
+  return runtimeType === 'MySQL' || runtimeType === 'PostgreSQL' || runtimeType === 'Oracle';
+}
 
 const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
   const [step, setStep] = useState<Step>('pick');
@@ -40,6 +93,7 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
   const [testingDb, setTestingDb] = useState(false);
   const [testingSsh, setTestingSsh] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [advanced, setAdvanced] = useState<AdvancedOptions>(defaultAdvancedOptions('MySQL'));
 
   // SSL
   const [sslEnabled, setSslEnabled] = useState(false);
@@ -79,6 +133,8 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
       setUser('root');
       setPassword('');
       setDatabase('');
+      setSavePassword(true);
+      setAdvanced(defaultAdvancedOptions('MySQL'));
       setSslEnabled(false);
       setSslKey('');
       setSslCert('');
@@ -104,6 +160,8 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
   const dbType = findDbType(typeKey);
   const isHttpNative = dbType?.runtimeType === 'ClickHouse' || dbType?.runtimeType === 'Elasticsearch' || dbType?.runtimeType === 'Snowflake';
   const isSnowflake = dbType?.runtimeType === 'Snowflake';
+  const runtimeType = dbType?.runtimeType as RuntimeType | undefined;
+  const managedAdvanced = supportsManagedAdvanced(runtimeType);
   const sshUnsupportedReason = dbType?.runtimeType === 'SQLite'
     ? 'SQLite 不支持 SSH 隧道'
     : dbType?.runtimeType === 'Snowflake'
@@ -117,14 +175,31 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
   }, [dbType]);
 
   useEffect(() => {
+    if (!dbType?.runtimeType) return;
+    setAdvanced(defaultAdvancedOptions(dbType.runtimeType));
+  }, [dbType?.runtimeType]);
+
+  useEffect(() => {
     if (dbType && !connName) {
       setConnName(`${dbType.name}@${host}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dbType, host]);
 
+  const updateAdvanced = (patch: Partial<AdvancedOptions>) => {
+    setAdvanced((prev) => ({ ...prev, ...patch }));
+  };
+
+  const advancedForConnection = managedAdvanced
+    ? {
+        ...advanced,
+        settingsLocation: advanced.settingsLocation?.trim() ?? '',
+        socketPath: advanced.socketPath?.trim() ?? ''
+      }
+    : undefined;
+
   const buildConn = (overrideName?: string): Omit<ConnectionInfo, 'status'> => {
-    const t = dbType?.runtimeType as RuntimeType;
+    const t = runtimeType as RuntimeType;
     let httpHeaders: Record<string, string> | undefined;
     if (httpHeadersJson.trim()) {
       try { httpHeaders = JSON.parse(httpHeadersJson); }
@@ -139,6 +214,7 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
       user,
       password: savePassword ? password : '',
       database: database || undefined,
+      advanced: advancedForConnection,
       ssl: sslEnabled
         ? {
             enabled: true,
@@ -182,6 +258,34 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
     return null;
   };
 
+  const validateAdvancedFields = (): string | null => {
+    if (!managedAdvanced) return null;
+    if (advanced.autoConnect && password && !savePassword && !(runtimeType === 'Oracle' && advanced.osAuthentication)) {
+      return '启用自动连接时需要保存数据库密码，或改用操作系统验证';
+    }
+    if (advanced.keepAliveEnabled && (!Number.isFinite(advanced.keepAliveSeconds) || (advanced.keepAliveSeconds ?? 0) <= 0 || (advanced.keepAliveSeconds ?? 0) > 86400)) {
+      return '保持连接间隔必须在 1 ~ 86400 秒之间';
+    }
+    if (advanced.sessionLimitEnabled && (!Number.isFinite(advanced.sessionLimit) || (advanced.sessionLimit ?? 0) <= 0 || (advanced.sessionLimit ?? 0) > 1000)) {
+      return '限制连接会话必须在 1 ~ 1000 之间';
+    }
+    if (runtimeType === 'MySQL') {
+      if (advanced.connectTimeoutEnabled && (!Number.isFinite(advanced.connectTimeoutSeconds) || (advanced.connectTimeoutSeconds ?? 0) <= 0 || (advanced.connectTimeoutSeconds ?? 0) > 3600)) {
+        return '连接超时必须在 1 ~ 3600 秒之间';
+      }
+      if (advanced.readTimeoutEnabled && (!Number.isFinite(advanced.readTimeoutSeconds) || (advanced.readTimeoutSeconds ?? 0) <= 0 || (advanced.readTimeoutSeconds ?? 0) > 3600)) {
+        return '读取超时必须在 1 ~ 3600 秒之间';
+      }
+      if (advanced.writeTimeoutEnabled && (!Number.isFinite(advanced.writeTimeoutSeconds) || (advanced.writeTimeoutSeconds ?? 0) <= 0 || (advanced.writeTimeoutSeconds ?? 0) > 3600)) {
+        return '写入超时必须在 1 ~ 3600 秒之间';
+      }
+      if (advanced.socketEnabled && !advanced.socketPath?.trim()) {
+        return '命名管道、套接字路径不能为空';
+      }
+    }
+    return null;
+  };
+
   const validateForm = (): string | null => {
     if (!dbType?.runtimeType) return `数据库类型 "${dbType?.name ?? '未知'}" 暂不支持`;
     if (!host.trim()) return isSnowflake ? 'account 标识不能为空' : '主机地址不能为空';
@@ -192,6 +296,8 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
       const sshErr = validateSshFields();
       if (sshErr) return sshErr;
     }
+    const advancedErr = validateAdvancedFields();
+    if (advancedErr) return advancedErr;
     if (isHttpNative && httpHeadersJson.trim()) {
       try {
         const v = JSON.parse(httpHeadersJson);
@@ -217,6 +323,7 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
         user: c.user,
         password,
         database: c.database,
+        advanced: c.advanced,
         ssl: c.ssl,
         ssh: c.ssh,
         http: c.http
@@ -461,7 +568,12 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
                   </Form.Item>
 
                   <Form.Item label="密码">
-                    <Input.Password value={password} onChange={(e) => setPassword(e.target.value)} />
+                    <Input.Password
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={runtimeType === 'Oracle' && advanced.osAuthentication}
+                      placeholder={runtimeType === 'Oracle' && advanced.osAuthentication ? '启用操作系统验证时可留空' : undefined}
+                    />
                   </Form.Item>
 
                   <Form.Item label={isSnowflake ? '默认数据库 (DB 或 DB.SCHEMA)' : '默认数据库 / Schema (可选)'}>
@@ -482,19 +594,266 @@ const NewConnectionDialog: React.FC<Props> = ({ open, onClose }) => {
               key: 'advanced',
               label: '高级',
               children: (
-                <Form size="small" layout="vertical">
-                  <Alert
-                    type="info"
-                    showIcon
-                    message="高级选项位置"
-                    description={
-                      <span>
-                        编码 / 时区 / 保持连接间隔等驱动级选项已迁移到「偏好设置」与连接默认值。
-                        如需为特定连接覆盖，请在 SQL 编辑器内用 <code>SET</code> / <code>ALTER SESSION</code> 等语句执行。
-                      </span>
-                    }
-                  />
-                </Form>
+                managedAdvanced ? (
+                  <Form size="small" layout="vertical">
+                    <Form.Item label="设置位置">
+                      <Input
+                        value={advanced.settingsLocation}
+                        onChange={(e) => updateAdvanced({ settingsLocation: e.target.value })}
+                        placeholder="保存该连接本地设置的备注位置（可选）"
+                      />
+                    </Form.Item>
+
+                    {runtimeType === 'MySQL' && (
+                      <>
+                        <Form.Item label="客户端驱动程序">
+                          <Select
+                            value={advanced.clientDriver}
+                            onChange={(value) => updateAdvanced({ clientDriver: value as AdvancedOptions['clientDriver'] })}
+                            options={[{ value: 'default', label: '默认' }]}
+                          />
+                        </Form.Item>
+
+                        <Form.Item label="客户端字符集">
+                          <Select
+                            value={advanced.clientCharset}
+                            onChange={(value) => updateAdvanced({ clientCharset: value })}
+                            options={MYSQL_CHARSET_OPTIONS.map((value) => ({ value, label: value === 'auto' ? '自动' : value }))}
+                          />
+                        </Form.Item>
+
+                        <Form.Item label="保持连接间隔">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.keepAliveEnabled} onChange={(checked) => updateAdvanced({ keepAliveEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={86400}
+                              value={advanced.keepAliveSeconds}
+                              onChange={(value) => updateAdvanced({ keepAliveSeconds: Number(value) || 240 })}
+                              style={{ width: '100%' }}
+                              addonAfter="秒"
+                              disabled={!advanced.keepAliveEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="连接超时">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.connectTimeoutEnabled} onChange={(checked) => updateAdvanced({ connectTimeoutEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={3600}
+                              value={advanced.connectTimeoutSeconds}
+                              onChange={(value) => updateAdvanced({ connectTimeoutSeconds: Number(value) || 30 })}
+                              style={{ width: '100%' }}
+                              addonAfter="秒"
+                              disabled={!advanced.connectTimeoutEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="读取超时">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.readTimeoutEnabled} onChange={(checked) => updateAdvanced({ readTimeoutEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={3600}
+                              value={advanced.readTimeoutSeconds}
+                              onChange={(value) => updateAdvanced({ readTimeoutSeconds: Number(value) || 30 })}
+                              style={{ width: '100%' }}
+                              addonAfter="秒"
+                              disabled={!advanced.readTimeoutEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="写入超时">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.writeTimeoutEnabled} onChange={(checked) => updateAdvanced({ writeTimeoutEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={3600}
+                              value={advanced.writeTimeoutSeconds}
+                              onChange={(value) => updateAdvanced({ writeTimeoutSeconds: Number(value) || 30 })}
+                              style={{ width: '100%' }}
+                              addonAfter="秒"
+                              disabled={!advanced.writeTimeoutEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="使用压缩" valuePropName="checked">
+                          <Switch checked={advanced.compress} onChange={(checked) => updateAdvanced({ compress: checked })} />
+                        </Form.Item>
+
+                        <Form.Item label="自动连接" valuePropName="checked">
+                          <Switch checked={advanced.autoConnect} onChange={(checked) => updateAdvanced({ autoConnect: checked })} />
+                        </Form.Item>
+
+                        <Form.Item label="使用命名管道、套接字">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.socketEnabled} onChange={(checked) => updateAdvanced({ socketEnabled: checked })} />
+                            <Input
+                              value={advanced.socketPath}
+                              onChange={(e) => updateAdvanced({ socketPath: e.target.value })}
+                              placeholder="例如 /tmp/mysql.sock 或命名管道路径"
+                              disabled={!advanced.socketEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="限制连接会话">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.sessionLimitEnabled} onChange={(checked) => updateAdvanced({ sessionLimitEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={1000}
+                              value={advanced.sessionLimit}
+                              onChange={(value) => updateAdvanced({ sessionLimit: Number(value) || 10 })}
+                              style={{ width: '100%' }}
+                              disabled={!advanced.sessionLimitEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="兼容性">
+                          <Select
+                            value={advanced.compatibilityMode}
+                            onChange={(value) => updateAdvanced({ compatibilityMode: value as AdvancedOptions['compatibilityMode'] })}
+                            options={[{ value: 'default', label: '默认' }]}
+                          />
+                        </Form.Item>
+                      </>
+                    )}
+
+                    {runtimeType === 'PostgreSQL' && (
+                      <>
+                        <Form.Item label="客户端字符集">
+                          <Select
+                            value={advanced.clientCharset}
+                            onChange={(value) => updateAdvanced({ clientCharset: value })}
+                            options={POSTGRES_CHARSET_OPTIONS.map((value) => ({ value, label: value === 'auto' ? '自动' : value }))}
+                          />
+                        </Form.Item>
+
+                        <Form.Item label="保持连接间隔">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.keepAliveEnabled} onChange={(checked) => updateAdvanced({ keepAliveEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={86400}
+                              value={advanced.keepAliveSeconds}
+                              onChange={(value) => updateAdvanced({ keepAliveSeconds: Number(value) || 240 })}
+                              style={{ width: '100%' }}
+                              addonAfter="秒"
+                              disabled={!advanced.keepAliveEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="自动连接" valuePropName="checked">
+                          <Switch checked={advanced.autoConnect} onChange={(checked) => updateAdvanced({ autoConnect: checked })} />
+                        </Form.Item>
+
+                        <Form.Item label="限制连接会话">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.sessionLimitEnabled} onChange={(checked) => updateAdvanced({ sessionLimitEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={1000}
+                              value={advanced.sessionLimit}
+                              onChange={(value) => updateAdvanced({ sessionLimit: Number(value) || 10 })}
+                              style={{ width: '100%' }}
+                              disabled={!advanced.sessionLimitEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+                      </>
+                    )}
+
+                    {runtimeType === 'Oracle' && (
+                      <>
+                        <Form.Item label="角色">
+                          <Select
+                            value={advanced.role}
+                            onChange={(value) => updateAdvanced({ role: value as AdvancedOptions['role'] })}
+                            options={[
+                              { value: 'default', label: 'Default' },
+                              { value: 'SYSDBA', label: 'SYSDBA' },
+                              { value: 'SYSOPER', label: 'SYSOPER' },
+                              { value: 'SYSASM', label: 'SYSASM' },
+                              { value: 'SYSBACKUP', label: 'SYSBACKUP' },
+                              { value: 'SYSDG', label: 'SYSDG' },
+                              { value: 'SYSKM', label: 'SYSKM' },
+                              { value: 'SYSRAC', label: 'SYSRAC' }
+                            ]}
+                          />
+                        </Form.Item>
+
+                        <Form.Item label="客户端字符集">
+                          <Select
+                            value={advanced.clientCharset}
+                            onChange={(value) => updateAdvanced({ clientCharset: value })}
+                            options={ORACLE_CHARSET_OPTIONS.map((value) => ({ value, label: value === 'auto' ? '自动' : value }))}
+                          />
+                        </Form.Item>
+
+                        <Form.Item label="保持连接间隔">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.keepAliveEnabled} onChange={(checked) => updateAdvanced({ keepAliveEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={86400}
+                              value={advanced.keepAliveSeconds}
+                              onChange={(value) => updateAdvanced({ keepAliveSeconds: Number(value) || 240 })}
+                              style={{ width: '100%' }}
+                              addonAfter="秒"
+                              disabled={!advanced.keepAliveEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Form.Item label="操作系统验证" valuePropName="checked">
+                          <Switch checked={advanced.osAuthentication} onChange={(checked) => updateAdvanced({ osAuthentication: checked })} />
+                        </Form.Item>
+
+                        <Form.Item label="自动连接" valuePropName="checked">
+                          <Switch checked={advanced.autoConnect} onChange={(checked) => updateAdvanced({ autoConnect: checked })} />
+                        </Form.Item>
+
+                        <Form.Item label="限制连接会话">
+                          <Space.Compact style={{ width: '100%' }}>
+                            <Switch checked={advanced.sessionLimitEnabled} onChange={(checked) => updateAdvanced({ sessionLimitEnabled: checked })} />
+                            <InputNumber
+                              min={1}
+                              max={1000}
+                              value={advanced.sessionLimit}
+                              onChange={(value) => updateAdvanced({ sessionLimit: Number(value) || 10 })}
+                              style={{ width: '100%' }}
+                              disabled={!advanced.sessionLimitEnabled}
+                            />
+                          </Space.Compact>
+                        </Form.Item>
+
+                        <Alert
+                          type="info"
+                          showIcon
+                          message="Oracle 高级连接"
+                          description="角色、操作系统验证、连接池会话上限和连接 ping 间隔会直接用于 Oracle 驱动。当前驱动只支持自动/AL32UTF8 客户端字符集；启用操作系统验证时需要 Oracle Thick 模式和本地 Oracle Client。"
+                        />
+                      </>
+                    )}
+                  </Form>
+                ) : (
+                  <Form size="small" layout="vertical">
+                    <Alert
+                      type="info"
+                      showIcon
+                      message="当前数据库类型暂无专属高级选项"
+                      description="此页仅为 MySQL、PostgreSQL 和 Oracle 提供单独的高级连接参数。"
+                    />
+                  </Form>
+                )
               )
             },
             {

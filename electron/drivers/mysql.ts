@@ -8,6 +8,7 @@ import {
 import { buildTlsOptions } from '../netHelpers';
 
 const pools = new Map<string, Pool>();
+const configs = new Map<string, ConnectionConfig>();
 
 /** 正在执行的查询记录：queryId → 连接 + 它的 connectionId（用于 KILL QUERY） */
 const runningQueries = new Map<string, { conn: any; connId: number }>();
@@ -18,19 +19,71 @@ function getPool(name: string): Pool {
   return pool;
 }
 
+function positiveInt(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+export function resolveMysqlRuntimeOptions(cfg: ConnectionConfig) {
+  const advanced = cfg.advanced;
+  const connectTimeoutMs = advanced
+    ? (advanced.connectTimeoutEnabled === false ? undefined : positiveInt(advanced.connectTimeoutSeconds, 30) * 1000)
+    : 5000;
+  const readTimeoutMs = advanced?.readTimeoutEnabled ? positiveInt(advanced.readTimeoutSeconds, 30) * 1000 : undefined;
+  const writeTimeoutMs = advanced
+    ? (advanced.writeTimeoutEnabled === false ? undefined : positiveInt(advanced.writeTimeoutSeconds, 30) * 1000)
+    : undefined;
+  const ioTimeoutMs = readTimeoutMs && writeTimeoutMs
+    ? Math.min(readTimeoutMs, writeTimeoutMs)
+    : (readTimeoutMs ?? writeTimeoutMs);
+  const keepAliveEnabled = advanced?.keepAliveEnabled === true;
+  const keepAliveInitialDelay = keepAliveEnabled ? positiveInt(advanced.keepAliveSeconds, 240) * 1000 : 0;
+  const sessionLimit = advanced?.sessionLimitEnabled ? positiveInt(advanced.sessionLimit, 10) : 5;
+  const socketPath = advanced?.socketEnabled && advanced.socketPath?.trim() ? advanced.socketPath.trim() : undefined;
+  return {
+    charset: advanced?.clientCharset && advanced.clientCharset !== 'auto' ? advanced.clientCharset : undefined,
+    compress: advanced?.compress === true,
+    connectTimeoutMs,
+    ioTimeoutMs,
+    keepAliveEnabled,
+    keepAliveInitialDelay,
+    sessionLimit,
+    socketPath
+  };
+}
+
+function applyMysqlSocketTimeout(target: any, timeoutMs?: number) {
+  const stream = target?.stream;
+  if (!stream || typeof stream.setTimeout !== 'function') return;
+  stream.setTimeout(timeoutMs ?? 0);
+  if ((stream as any).__navicatMysqlTimeoutHookInstalled) return;
+  stream.on('timeout', () => {
+    const err = new Error('MySQL 连接读写超时');
+    try { stream.destroy(err); } catch { /* ignore */ }
+  });
+  (stream as any).__navicatMysqlTimeoutHookInstalled = true;
+}
+
 export const MysqlDriver: DbDriver = {
   type: 'MySQL',
 
   async test(cfg) {
     let conn;
     try {
+      const runtime = resolveMysqlRuntimeOptions(cfg);
       const ssl = buildTlsOptions(cfg.ssl, cfg.host);
       conn = await mysql.createConnection({
         host: cfg.host, port: cfg.port,
         user: cfg.user, password: cfg.password,
-        connectTimeout: 5000,
+        ...(runtime.socketPath ? { socketPath: runtime.socketPath } : {}),
+        ...(runtime.charset ? { charset: runtime.charset } : {}),
+        ...(typeof runtime.connectTimeoutMs === 'number' ? { connectTimeout: runtime.connectTimeoutMs } : {}),
+        enableKeepAlive: runtime.keepAliveEnabled,
+        keepAliveInitialDelay: runtime.keepAliveInitialDelay,
+        compress: runtime.compress,
         ...(ssl ? { ssl } : {})
       });
+      applyMysqlSocketTimeout(conn, runtime.ioTimeoutMs);
       await conn.query('SELECT 1');
       await conn.end();
       return { ok: true };
@@ -43,22 +96,31 @@ export const MysqlDriver: DbDriver = {
   async open(cfg) {
     if (pools.has(cfg.name)) return { ok: true };
     try {
+      const runtime = resolveMysqlRuntimeOptions(cfg);
       const ssl = buildTlsOptions(cfg.ssl, cfg.host);
       const pool = mysql.createPool({
         host: cfg.host, port: cfg.port,
         user: cfg.user, password: cfg.password,
         database: cfg.database,
-        connectionLimit: 5,
+        ...(runtime.socketPath ? { socketPath: runtime.socketPath } : {}),
+        ...(runtime.charset ? { charset: runtime.charset } : {}),
+        connectionLimit: runtime.sessionLimit,
         waitForConnections: true,
         multipleStatements: true,
-        connectTimeout: 5000,
+        ...(typeof runtime.connectTimeoutMs === 'number' ? { connectTimeout: runtime.connectTimeoutMs } : {}),
         dateStrings: true,
+        enableKeepAlive: runtime.keepAliveEnabled,
+        keepAliveInitialDelay: runtime.keepAliveInitialDelay,
+        compress: runtime.compress,
         ...(ssl ? { ssl } : {})
       });
+      pool.on('connection', (connection: any) => applyMysqlSocketTimeout(connection, runtime.ioTimeoutMs));
       const c = await pool.getConnection();
+      applyMysqlSocketTimeout(c, runtime.ioTimeoutMs);
       await c.query('SELECT 1');
       c.release();
       pools.set(cfg.name, pool);
+      configs.set(cfg.name, cfg);
       return { ok: true };
     } catch (e: any) {
       return { ok: false, error: e?.message ?? String(e) };
@@ -68,6 +130,7 @@ export const MysqlDriver: DbDriver = {
   async close(name) {
     const pool = pools.get(name);
     if (pool) { try { await pool.end(); } catch { /* ignore */ } pools.delete(name); }
+    configs.delete(name);
   },
 
   async listDatabases(name) {
